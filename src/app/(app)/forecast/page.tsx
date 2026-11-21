@@ -109,10 +109,16 @@ export default async function ForecastPage() {
       {typicalMonth && (
         <Section id="monthly-spending" title={t.common.monthlySpending} className="md:col-span-6">
           <Card className="grid gap-2 p-4">
-            <p>
-              <Amount v={typicalMonth.automatic} whole className="font-medium" /> {t.forecast.perMonth} ·{" "}
-              {adjusted ? t.forecast.monthsAdjusted(adjusted) : t.forecast.automatic}
-            </p>
+            {/* The button sits on the summary's line, so the card isn't a mostly empty box. */}
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+              <p>
+                <Amount v={typicalMonth.automatic} whole className="font-medium" /> {t.forecast.perMonth} ·{" "}
+                {adjusted ? t.forecast.monthsAdjusted(adjusted) : t.forecast.automatic}
+              </p>
+              <Button asChild variant="outline">
+                <Link href="/forecast/spending">{t.forecast.adjust}</Link>
+              </Button>
+            </div>
             {possible.map((x) => (
               <p key={x.month} className="text-ink-muted text-sm">
                 {t.forecast.lastYear(
@@ -121,9 +127,6 @@ export default async function ForecastPage() {
                 )}
               </p>
             ))}
-            <Button asChild variant="outline" className="justify-self-end">
-              <Link href="/forecast/spending">{t.forecast.adjust}</Link>
-            </Button>
           </Card>
         </Section>
       )}

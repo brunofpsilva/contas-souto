@@ -85,7 +85,7 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
                 </h2>
                 <Amount v={g.unpaid + g.paid} className="text-ink-muted text-sm" />
               </div>
-              <Card>
+              <Card className="overflow-hidden">
                 <ul className="divide-y">
                   {g.expenses.map((e) => (
                     <ExpenseRow key={e.id} e={e} dates={dates} />

@@ -20,14 +20,14 @@ export function ExpenseRow({ e, dates }: { e: ExpenseView & { overdue: boolean }
   const paid = e.status === "paid";
   const milestone = milestoneOf(e);
   const date = milestone ? milestoneDate(milestone, dates) : null;
-  // The month is already in the group title.
-  const details = [t.categories[e.category], e.room].filter(Boolean);
+  // The month is already in the group title; a room named like the category ("Cozinha · Cozinha") shows once.
+  const details = [...new Set([t.categories[e.category], e.room].filter(Boolean))];
 
   return (
     <li>
       <Link
         href={`/expenses/${e.id}/edit`}
-        className="focus-visible:ring-ring/50 flex min-h-14 min-w-0 items-center gap-3 rounded-lg px-4 py-2 outline-none focus-visible:ring-3"
+        className="focus-visible:ring-ring/50 hover:bg-surface-muted/50 flex min-h-14 min-w-0 items-center gap-3 px-4 py-2 transition-colors outline-none focus-visible:ring-3 focus-visible:ring-inset"
       >
         <span className="grid min-w-0 flex-1 gap-0.5">
           <span className={cn("font-medium wrap-break-word", paid && "text-ink-muted")}>{e.description}</span>
