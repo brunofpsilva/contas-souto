@@ -44,3 +44,4 @@ next-env.d.ts
 # versão antiga (só para referência local)
 casa-nova.zip
 
+.neon

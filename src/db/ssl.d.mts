@@ -1,1 +1,1 @@
-export function sslFor(url: string): "require" | false | undefined;
+export function sslFor(url: string): "require" | "allow" | "prefer" | "verify-full" | false;

@@ -10,6 +10,8 @@ describe("sslFor", () => {
     expect(sslFor("postgresql://u:p@abc.proxy.rlwy.net:25818/railway")).toBe("require");
   });
   test("sslmode in the URL wins", () => {
-    expect(sslFor("postgresql://u:p@abc.proxy.rlwy.net:25818/railway?sslmode=disable")).toBeUndefined();
+    expect(sslFor("postgresql://u:p@abc.proxy.rlwy.net:25818/railway?sslmode=disable")).toBe(false);
+    expect(sslFor("postgresql://u:p@ep-x-pooler.aws.neon.tech/neondb?channel_binding=require&sslmode=require")).toBe("require");
+    expect(sslFor("postgres://u:p@localhost:5432/x?sslmode=require")).toBe("require");
   });
 });
