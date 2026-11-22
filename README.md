@@ -1,5 +1,7 @@
 # Contas Souto
 
+[![CI](https://github.com/brunofpsilva/contas-souto/actions/workflows/ci.yml/badge.svg)](https://github.com/brunofpsilva/contas-souto/actions/workflows/ci.yml)
+
 A small personal web app that forecasts whether a household will have enough money to pay for buying and finishing a house.
 
 <p>
