@@ -21,7 +21,7 @@ It reads account balances and transactions from [Wallet by BudgetBakers](https:/
 
 Next.js 16 (App Router, TypeScript) · Postgres + Drizzle ORM · next-auth v4 (Google) · Tailwind 4 + shadcn/ui · Recharts · Vitest · Node 24.
 
-Hosted on Vercel, with Postgres on Railway and an hourly sync triggered by GitHub Actions.
+Hosted on Vercel, with Postgres on Neon and an hourly sync triggered by GitHub Actions.
 
 ## Getting started
 
