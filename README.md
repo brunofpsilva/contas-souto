@@ -4,7 +4,7 @@ A small personal web app that forecasts whether a household will have enough mon
 
 It reads account balances and transactions from [Wallet by BudgetBakers](https://budgetbakers.com), adds the planned house expenses, and projects the balance month by month up to the key dates (the deed signing and the end of construction).
 
-> This is a personal project built for one household. The UI is in Portuguese or English (chosen in Settings) and some rules (salary cycles, Wallet category ids) are specific to how we use Wallet. Feel free to read or fork it, but expect to adapt it.
+> This is a personal project built for one household. The UI is in Portuguese or English (chosen in Settings) and some rules (salary cycles, Wallet category ids) are specific to how we use Wallet. The source is available to read, but there is no license: all rights are reserved.
 
 ## Features
 
