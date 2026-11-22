@@ -8,7 +8,11 @@ export function sslFor(url) {
   const u = new URL(url);
   const mode = u.searchParams.get("sslmode");
   if (mode) return mode === "disable" ? false : mode;
-  const host = u.hostname;
-  if (host === "localhost" || host === "127.0.0.1" || host === "::1" || host.endsWith(".railway.internal")) return false;
+  if (isLocalDatabase(url) || u.hostname.endsWith(".railway.internal")) return false;
   return "require";
+}
+
+/** Whether the database runs on this machine (the demo seed refuses anything else). */
+export function isLocalDatabase(url) {
+  return ["localhost", "127.0.0.1", "[::1]"].includes(new URL(url).hostname);
 }

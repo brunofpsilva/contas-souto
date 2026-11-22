@@ -2,6 +2,15 @@
 
 A small personal web app that forecasts whether a household will have enough money to pay for buying and finishing a house.
 
+<p>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/home-dark.png"><img src="docs/screenshots/home-light.png" width="200" alt="Home: is there enough money, total committed, and the balance at each key date"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/forecast-dark.png"><img src="docs/screenshots/forecast-light.png" width="200" alt="Forecast: projected balance chart up to the deed and the end of construction"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/expenses-dark.png"><img src="docs/screenshots/expenses-light.png" width="200" alt="Expenses: house expenses to pay, grouped by month"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/budget-dark.png"><img src="docs/screenshots/budget-light.png" width="200" alt="Budget: spending per room against its limit"></picture>
+</p>
+
+<sub>Screenshots use made-up demo data (<code>npm run db:seed:demo</code>) and follow your GitHub theme (light or dark).</sub>
+
 It reads account balances and transactions from [Wallet by BudgetBakers](https://budgetbakers.com), adds the planned house expenses, and projects the balance month by month up to the key dates (the deed signing and the end of construction).
 
 > This is a personal project built for one household. The UI is in Portuguese or English (chosen in Settings) and some rules (salary cycles, Wallet category ids) are specific to how we use Wallet. The source is available to read, but there is no license: all rights are reserved.
@@ -40,7 +49,9 @@ npm run dev              # http://localhost:3000
 | `npm run lint` | ESLint |
 | `npm run db:generate` | new migration after changing `src/db/schema.ts` |
 | `npm run db:migrate` | apply migrations in `drizzle/` |
+| `npm run db:seed:demo` | wipe a **local** database and fill it with made-up demo data (refuses any other host) |
 | `npm run db:studio` | browse the database |
+| `npm run screenshots` | retake `docs/screenshots/` with Playwright (steps at the top of `scripts/screenshots.mjs`) |
 | `npm run cron:sync` | ask the app at `APP_URL` to sync, like the cron does |
 
 ## Environment variables
@@ -83,9 +94,9 @@ src/
   i18n/         texts in Portuguese and English, and the language cookie
   lib/          forecast, key dates, salary cycles, Wallet client, validation, formats and labels
   proxy.ts      redirects to /login without an authorised session
-docs/           UX/UI redesign notes (glossary, writing guide, design tokens)
+docs/           UX/UI redesign notes (glossary, writing guide, design tokens) and README screenshots
 drizzle/        SQL migrations
-scripts/        build, migrate and cron helpers
+scripts/        build, migrate, cron, demo seed and screenshot helpers
 test/           Vitest tests
 ```
 

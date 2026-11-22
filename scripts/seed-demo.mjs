@@ -1,0 +1,181 @@
+// Fills a LOCAL database with made-up demo data (household, rooms, expenses, Wallet accounts and
+// 12 months of transactions), dated relative to today. Used for the README screenshots.
+// Wipes every table first, so it refuses any database that is not on this machine.
+//   DATABASE_URL=postgres://postgres:postgres@localhost:5432/contas_souto npm run db:seed:demo
+import postgres from "postgres";
+import { isLocalDatabase, sslFor } from "../src/db/ssl.mjs";
+
+const url = process.env.DATABASE_URL;
+if (!url) {
+  console.error("DATABASE_URL is not set.");
+  process.exit(1);
+}
+if (!isLocalDatabase(url)) {
+  console.error(`Refusing to seed ${new URL(url).hostname}: the demo seed wipes the database and only runs on localhost.`);
+  process.exit(1);
+}
+
+const ALEX = "alex@example.com";
+const SAM = "sam@example.com";
+
+// Same ids as src/lib/trend-rules.ts, so the forecast reads them as salaries and rent.
+const SALARY = "5c5c2710-0064-8000-8000-000000000000";
+const RENT = "5c5c1f43-0050-8000-8000-000000000000";
+const SPENDING = [
+  // [category id, name, group, usual amount per cycle]
+  ["demo-groceries", "Groceries", "food_and_beverages", 520],
+  ["demo-restaurants", "Restaurants", "food_and_beverages", 210],
+  ["demo-fuel", "Fuel", "transportation", 160],
+  ["demo-utilities", "Energy and water", "housing", 125],
+  ["demo-phone", "Phone and internet", "communication_pc", 55],
+  ["demo-health", "Health", "life_entertainment", 70],
+  ["demo-shopping", "Shopping", "shopping", 180],
+  ["demo-leisure", "Leisure", "life_entertainment", 110],
+];
+
+// Deterministic "random" (mulberry32), so the screenshots look the same every run.
+let seed = 42;
+function rand() {
+  seed = (seed + 0x6d2b79f5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+const vary = (amount, spread) => Math.round(amount * (1 - spread + 2 * spread * rand()) * 100) / 100;
+
+const pad = (n) => String(n).padStart(2, "0");
+const monthOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+const today = new Date();
+const shift = (months, day = 1) => new Date(today.getFullYear(), today.getMonth() + months, day, 12);
+// shortcut: the salary cycle starts on the 26th (ignores the weekend/December rule in src/lib/cycle.ts), close enough for demo data.
+const cycleOffset = today.getDate() >= 26 ? 1 : 0;
+const cycle = (offset) => monthOf(shift(cycleOffset + offset));
+
+const deed = shift(cycleOffset + 3, 15);
+const constructionEnd = shift(cycleOffset + 9, 30);
+const day = (d) => `${monthOf(d)}-${pad(d.getDate())}`;
+
+const sql = postgres(url, { max: 1, onnotice: () => {}, ssl: sslFor(url) });
+try {
+  await sql.begin(async (tx) => {
+    await tx`truncate users, rooms, expenses, accounts, transactions, settings, spending_overrides, syncs restart identity cascade`;
+
+    await tx`insert into users ${tx([
+      { email: ALEX, name: "Alex Morgan" },
+      { email: SAM, name: "Sam Rivera" },
+    ])}`;
+    await tx`insert into settings ${tx({ id: 1, reserve: 3000, deed_date: day(deed), construction_end_date: day(constructionEnd), updated_by: ALEX })}`;
+
+    const rooms = await tx`insert into rooms ${tx(
+      [
+        ["Kitchen", 15000],
+        ["Living room", 5000],
+        ["Bedroom", 3500],
+        ["Bathroom", 4500],
+        ["Garden", null],
+      ].map(([name, budget]) => ({ name, budget, created_by: ALEX })),
+    )} returning id, name`;
+    const room = Object.fromEntries(rooms.map((r) => [r.name, r.id]));
+
+    // [description, amount, cycle offset or "deed"/"end", category, paid, room]
+    const expenses = [
+      ["Reservation deposit", 5000, -4, "deed_and_taxes", true, null],
+      ["Architect", 3200, -3, "renovation", true, null],
+      ["Structural survey", 450, -2, "renovation", true, null],
+      ["Fridge", 980, -1, "appliances", true, "Kitchen"],
+      ["Down payment", 20000, "deed", "deed_and_taxes", false, null],
+      ["Property transfer tax", 5400, "deed", "deed_and_taxes", false, null],
+      ["Stamp duty", 1800, "deed", "deed_and_taxes", false, null],
+      ["Notary and land registry", 950, "deed", "deed_and_taxes", false, null],
+      ["Final payment to the builder", 14000, "end", "renovation", false, null],
+      ["Kitchen cabinets", 8900, 7, "kitchen", false, "Kitchen"],
+      ["Oven and hob", 1350, 8, "appliances", false, "Kitchen"],
+      ["Bathroom tiles", 2300, 5, "renovation", false, "Bathroom"],
+      ["Shower screen", 480, 8, "renovation", false, "Bathroom"],
+      ["Sofa", 1690, 9, "furniture", false, "Living room"],
+      ["Dining table", 720, 9, "furniture", false, "Living room"],
+      ["Bed and mattress", 1240, 9, "furniture", false, "Bedroom"],
+      ["Wardrobe", 1100, 9, "furniture", false, "Bedroom"],
+      ["Garden lights", 260, 9, "decoration", false, "Garden"],
+      ["Curtains", 380, 9, "decoration", false, null],
+      ["Electricity and water contracts", 160, 9, "utilities", false, null],
+      ["Moving company", 650, 10, "moving", false, null],
+    ];
+    await tx`insert into expenses ${tx(
+      expenses.map(([description, amount, when, category, paid, roomName], i) => ({
+        description,
+        amount,
+        month: when === "deed" ? monthOf(deed) : when === "end" ? monthOf(constructionEnd) : cycle(when),
+        category,
+        status: paid ? "paid" : "planned",
+        at_deed: when === "deed",
+        at_construction_end: when === "end",
+        room_id: roomName ? room[roomName] : null,
+        created_by: i % 2 ? SAM : ALEX,
+        paid_by: paid ? ALEX : null,
+        paid_at: paid ? shift(cycleOffset + when, 10) : null,
+      })),
+    )}`;
+
+    const now = new Date();
+    await tx`insert into accounts ${tx(
+      [
+        ["demo-current", "Current account", "current", 7850],
+        ["demo-savings", "Savings", "savings", 52300],
+        ["demo-meal", "Meal card", "general", 214.6],
+        ["demo-credit", "Credit card", "credit_card", -412.35],
+      ].map(([id, name, type, balance]) => ({ id, name, type, balance, synced_at: now })),
+    )}`;
+
+    // 12 full cycles plus the current one up to today.
+    const rows = [];
+    for (let offset = -12; offset <= 0; offset++) {
+      const month = cycle(offset);
+      const [y, m] = month.split("-").map(Number);
+      // In the current cycle, only up to yesterday (or the 1st, if the cycle has just started).
+      const lastDay = offset < 0 ? 25 : cycleOffset ? 1 : Math.max(1, today.getDate() - 1);
+      const at = (d) => new Date(y, m - 1, Math.min(d, lastDay), 12);
+      const add = (amount, categoryId, categoryName, categoryGroup, date, note = "") =>
+        rows.push({
+          id: `demo-${rows.length + 1}`,
+          account_id: "demo-current",
+          date,
+          month,
+          amount,
+          category_id: categoryId,
+          category_name: categoryName,
+          category_group: categoryGroup,
+          note,
+          synced_at: now,
+        });
+
+      add(1720, SALARY, "Salary", "income", at(1), "Alex");
+      add(1580, SALARY, "Salary", "income", at(1), "Sam");
+      add(-850, RENT, "Rent", "housing", at(2));
+      for (const [id, name, group, usual] of SPENDING) {
+        // Spread each category over a few transactions in the cycle.
+        const parts = 3;
+        for (let p = 0; p < parts; p++) {
+          const d = 2 + Math.floor(rand() * 23);
+          if (d > lastDay) continue;
+          add(-vary(usual / parts, 0.35), id, name, group, at(d));
+        }
+      }
+    }
+    await tx`insert into transactions ${tx(rows)}`;
+    await tx`insert into syncs ${tx({
+      source: "cron",
+      started_at: now,
+      finished_at: now,
+      ok: true,
+      account_count: 4,
+      transaction_count: rows.length,
+    })}`;
+    console.log(`Demo data seeded: 5 rooms, ${expenses.length} expenses, 4 accounts, ${rows.length} transactions.`);
+  });
+} catch (e) {
+  console.error("Seed error:", e);
+  process.exitCode = 1;
+} finally {
+  await sql.end();
+}

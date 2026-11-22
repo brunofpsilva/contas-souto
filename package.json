@@ -12,8 +12,10 @@
     "test:watch": "vitest",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node --env-file-if-exists=.env scripts/migrate.mjs",
+    "db:seed:demo": "node --env-file-if-exists=.env scripts/seed-demo.mjs",
     "db:studio": "drizzle-kit studio",
-    "cron:sync": "node --env-file-if-exists=.env scripts/cron-sync.mjs"
+    "cron:sync": "node --env-file-if-exists=.env scripts/cron-sync.mjs",
+    "screenshots": "node scripts/screenshots.mjs"
   },
   "dependencies": {
     "@neon/config": "^1.14.6",
@@ -40,6 +42,7 @@
     "drizzle-kit": "0.31.11",
     "eslint": "9.39.5",
     "eslint-config-next": "16.4.6",
+    "playwright": "1.65.0",
     "tailwindcss": "4.3.3",
     "typescript": "6.0.3",
     "vite": "8.3.4",
