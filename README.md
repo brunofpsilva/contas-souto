@@ -1,6 +1,6 @@
 # Contas Souto
 
-A small private web app that forecasts whether a household will have enough money to pay for buying and finishing a house.
+A small personal web app that forecasts whether a household will have enough money to pay for buying and finishing a house.
 
 It reads account balances and transactions from [Wallet by BudgetBakers](https://budgetbakers.com), adds the planned house expenses, and projects the balance month by month up to the key dates (the deed signing and the end of construction).
 
