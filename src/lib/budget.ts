@@ -10,6 +10,8 @@ export interface BudgetRoom {
 }
 
 export interface BudgetExpense {
+  /** Installments of the same expense count once in `expenseCount`; without it, each row is one expense. */
+  expenseId?: number;
   amount: number;
   status: Status;
   roomId: number | null;
@@ -45,21 +47,21 @@ export interface BudgetSummary {
 const round = (v: number) => Math.round(v * 100) / 100;
 
 export function computeBudget(rooms: readonly BudgetRoom[], expenses: readonly BudgetExpense[]): BudgetSummary {
-  const sums = new Map<number | null, { paid: number; unpaid: number; n: number }>();
+  const sums = new Map<number | null, { paid: number; unpaid: number; ids: Set<unknown> }>();
   const ids = new Set(rooms.map((r) => r.id));
   for (const e of expenses) {
     // A room that no longer exists counts as no room (the database already does this on delete).
     const key = e.roomId != null && ids.has(e.roomId) ? e.roomId : null;
-    const s = sums.get(key) ?? { paid: 0, unpaid: 0, n: 0 };
+    const s = sums.get(key) ?? { paid: 0, unpaid: 0, ids: new Set() };
     if (e.status === "paid") s.paid += e.amount;
     else s.unpaid += e.amount;
-    s.n++;
+    s.ids.add(e.expenseId ?? e);
     sums.set(key, s);
   }
 
   const totals = (id: number | null): BudgetTotals => {
-    const s = sums.get(id) ?? { paid: 0, unpaid: 0, n: 0 };
-    return { paid: round(s.paid), unpaid: round(s.unpaid), total: round(s.paid + s.unpaid), expenseCount: s.n };
+    const s = sums.get(id) ?? { paid: 0, unpaid: 0, ids: new Set() };
+    return { paid: round(s.paid), unpaid: round(s.unpaid), total: round(s.paid + s.unpaid), expenseCount: s.ids.size };
   };
 
   const rows = rooms.map((r): BudgetRow => {

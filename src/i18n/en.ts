@@ -145,12 +145,14 @@ export const en: Messages = {
     },
     overdue: (month) => `Overdue · ${month}`,
     paidBadge: "Paid",
+    installment: (i, n) => `Installment ${i}/${n}`,
     added: "Expense added.",
     createdBy: (name) => `Created by ${name}`,
     paidBy: (name, date) => `Paid by ${name} on ${date}`,
     delete: "Delete expense",
     deleteConfirm: (description) => `Delete ${quote(description)}?`,
     gone: "This expense no longer exists.",
+    changed: "Someone else changed this expense in the meantime. Open it again to see the changes.",
   },
 
   expenseForm: {
@@ -168,6 +170,12 @@ export const en: Messages = {
     followsDate: (date) => `${date} · follows the date`,
     addAnother: "Add and create another",
     roomGone: "This room no longer exists. Please choose another one.",
+    total: "Total",
+    installments: "Installments",
+    installmentsHint: "The total is split into equal parts. You can adjust each one.",
+    installmentTitle: (i) => `Installment ${i}`,
+    paid: "Paid",
+    paidKept: "Paid installments aren't removed. Untick “Paid” first.",
   },
 
   validation: {
@@ -189,6 +197,8 @@ export const en: Messages = {
     invalidMonth: "Invalid month.",
     spendingInvalid: (month) => `The amount for ${month} must be a number equal to or greater than zero.`,
     spendingTooLarge: (month) => `The amount for ${month} is too large.`,
+    paymentsRequired: "At least one payment is needed.",
+    paymentsTooMany: (max) => `At most ${max} installments.`,
   },
 
   forecast: {

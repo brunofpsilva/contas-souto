@@ -153,12 +153,14 @@ export const pt = {
     },
     overdue: (month: string) => `Atrasada · ${month}`,
     paidBadge: "Paga",
+    installment: (i: number, n: number) => `Prestação ${i}/${n}`,
     added: "Despesa adicionada.",
     createdBy: (name: string) => `Criada por ${name}`,
     paidBy: (name: string, date: string) => `Paga por ${name} a ${date}`,
     delete: "Apagar despesa",
     deleteConfirm: (description: string) => `Apagar ${quote(description)}?`,
     gone: "Esta despesa já não existe.",
+    changed: "Outra pessoa alterou esta despesa entretanto. Abre-a de novo para ver as alterações.",
   },
 
   expenseForm: {
@@ -176,6 +178,12 @@ export const pt = {
     followsDate: (date: string) => `${date} · muda com a data`,
     addAnother: "Adicionar e criar outra",
     roomGone: "Esta divisão já não existe. É preciso escolher outra.",
+    total: "Total",
+    installments: "Prestações",
+    installmentsHint: "O total divide-se em partes iguais. Podes ajustar cada uma.",
+    installmentTitle: (i: number) => `${i}.ª prestação`,
+    paid: "Paga",
+    paidKept: "As prestações pagas não se apagam. Desmarca «Paga» primeiro.",
   },
 
   validation: {
@@ -197,6 +205,8 @@ export const pt = {
     invalidMonth: "Mês inválido.",
     spendingInvalid: (month: string) => `O valor de ${month} tem de ser um número igual ou maior que zero.`,
     spendingTooLarge: (month: string) => `O valor de ${month} é demasiado grande.`,
+    paymentsRequired: "É preciso pelo menos um pagamento.",
+    paymentsTooMany: (max: number) => `No máximo ${max} prestações.`,
   },
 
   forecast: {

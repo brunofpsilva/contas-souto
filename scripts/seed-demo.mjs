@@ -58,7 +58,7 @@ const day = (d) => `${monthOf(d)}-${pad(d.getDate())}`;
 const sql = postgres(url, { max: 1, onnotice: () => {}, ssl: sslFor(url) });
 try {
   await sql.begin(async (tx) => {
-    await tx`truncate users, rooms, expenses, accounts, transactions, settings, spending_overrides, syncs restart identity cascade`;
+    await tx`truncate users, rooms, expenses, payments, accounts, transactions, settings, spending_overrides, syncs restart identity cascade`;
 
     await tx`insert into users ${tx([
       { email: ALEX, name: "Alex Morgan" },
@@ -77,7 +77,7 @@ try {
     )} returning id, name`;
     const room = Object.fromEntries(rooms.map((r) => [r.name, r.id]));
 
-    // [description, amount, cycle offset or "deed"/"end", category, paid, room]
+    // [description, amount, cycle offset or "deed"/"end", category, paid, room, installments (monthly from the offset)]
     const expenses = [
       ["Reservation deposit", 5000, -4, "deed_and_taxes", true, null],
       ["Architect", 3200, -3, "renovation", true, null],
@@ -89,7 +89,7 @@ try {
       ["Notary and land registry", 950, "deed", "deed_and_taxes", false, null],
       ["Final payment to the builder", 14000, "end", "renovation", false, null],
       ["Kitchen cabinets", 8900, 7, "kitchen", false, "Kitchen"],
-      ["Oven and hob", 1350, 8, "appliances", false, "Kitchen"],
+      ["Oven and hob", 1350, 0, "appliances", false, "Kitchen", 3],
       ["Bathroom tiles", 2300, 5, "renovation", false, "Bathroom"],
       ["Shower screen", 480, 8, "renovation", false, "Bathroom"],
       ["Sofa", 1690, 9, "furniture", false, "Living room"],
@@ -101,20 +101,28 @@ try {
       ["Electricity and water contracts", 160, 9, "utilities", false, null],
       ["Moving company", 650, 10, "moving", false, null],
     ];
-    await tx`insert into expenses ${tx(
-      expenses.map(([description, amount, when, category, paid, roomName], i) => ({
+    const ids = await tx`insert into expenses ${tx(
+      expenses.map(([description, , , category, , roomName], i) => ({
         description,
-        amount,
-        month: when === "deed" ? monthOf(deed) : when === "end" ? monthOf(constructionEnd) : cycle(when),
         category,
-        status: paid ? "paid" : "planned",
-        at_deed: when === "deed",
-        at_construction_end: when === "end",
         room_id: roomName ? room[roomName] : null,
         created_by: i % 2 ? SAM : ALEX,
-        paid_by: paid ? ALEX : null,
-        paid_at: paid ? shift(cycleOffset + when, 10) : null,
       })),
+    )} returning id`;
+    await tx`insert into payments ${tx(
+      expenses.flatMap(([, amount, when, , paid, , n = 1], i) =>
+        Array.from({ length: n }, (_, k) => ({
+          expense_id: ids[i].id,
+          // As splitAmount in src/lib/installments.ts: equal parts, the cents left over in the last one.
+          amount: (k === n - 1 ? Math.round(amount * 100) - Math.floor(Math.round(amount * 100) / n) * (n - 1) : Math.floor(Math.round(amount * 100) / n)) / 100,
+          month: when === "deed" ? monthOf(deed) : when === "end" ? monthOf(constructionEnd) : cycle(when + k),
+          status: paid ? "paid" : "planned",
+          at_deed: when === "deed",
+          at_construction_end: when === "end",
+          paid_by: paid ? ALEX : null,
+          paid_at: paid ? shift(cycleOffset + when, 10) : null,
+        })),
+      ),
     )}`;
 
     const now = new Date();

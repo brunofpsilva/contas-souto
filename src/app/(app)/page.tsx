@@ -8,7 +8,7 @@ import { Section } from "@/components/section";
 import { Alert } from "@/components/ui/alert";
 import { Card } from "@/components/ui/card";
 import { getT } from "@/i18n/server";
-import { getAccounts, getMilestoneDates, getTrend, listExpenses } from "@/lib/data";
+import { getAccounts, getMilestoneDates, getTrend, listPayments } from "@/lib/data";
 import { computeForecast } from "@/lib/forecast";
 import { formatDateTime, shortDate, statusText } from "@/lib/format";
 import { milestoneCards } from "@/lib/home";
@@ -27,7 +27,7 @@ const LINK = "text-brand focus-visible:ring-ring/50 rounded-sm font-medium under
 export default async function HomePage() {
   const [t, expenses, accounts, status, dates, trend] = await Promise.all([
     getT(),
-    listExpenses(),
+    listPayments(),
     getAccounts(),
     syncStatus(),
     getMilestoneDates(),

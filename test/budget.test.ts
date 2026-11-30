@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { en } from "@/i18n/en";
 import { pt } from "@/i18n/pt";
 import { computeBudget } from "@/lib/budget";
-import { parseRoomId, validateBudget, validateExpense, validateRoomName, validateRooms } from "@/lib/validation";
+import { parseRoomId, readExpenseForm, validateBudget, validateExpense, validateRoomName, validateRooms } from "@/lib/validation";
 
 const rooms = [
   { id: 1, name: "Geral", budget: 1000 },
@@ -57,7 +57,11 @@ describe("room of the expense", () => {
   });
 
   test("validateExpense keeps the chosen room", () => {
-    const r = validateExpense({ description: "Sofá", amount: "800", month: "2026-12", room: "4" }, {}, pt);
+    const r = validateExpense(
+      readExpenseForm(Object.entries({ description: "Sofá", room: "4", "payment.0.amount": "800", "payment.0.month": "2026-12" })),
+      {},
+      pt,
+    );
     expect(r.ok && r.expense.roomId).toBe(4);
   });
 });

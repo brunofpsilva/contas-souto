@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Section } from "@/components/section";
 import { getT } from "@/i18n/server";
 import { computeBudget } from "@/lib/budget";
-import { listExpenses, listRooms } from "@/lib/data";
+import { listPayments, listRooms } from "@/lib/data";
 import { NewRoomForm, RoomsForm } from "./rooms-form";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -10,7 +10,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function EditRoomsPage() {
-  const [t, rooms, expenses] = await Promise.all([getT(), listRooms(), listExpenses()]);
+  const [t, rooms, expenses] = await Promise.all([getT(), listRooms(), listPayments()]);
   // Only to know how many expenses each room has (shown when deleting).
   const rows = computeBudget(rooms, expenses).rooms;
 

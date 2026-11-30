@@ -5,8 +5,8 @@ import { SignOutButton } from "@/components/sign-out-button";
 import { Card } from "@/components/ui/card";
 import { getLocale, getT } from "@/i18n/server";
 import { requireUser } from "@/lib/auth";
-import { getAccounts, getMilestoneDates, listExpenses } from "@/lib/data";
-import { milestoneOf } from "@/lib/forecast";
+import { getAccounts, getMilestoneDates, listPayments } from "@/lib/data";
+import { countExpenses, milestoneOf } from "@/lib/forecast";
 import { formatDateTime } from "@/lib/format";
 import type { Milestone } from "@/lib/milestones";
 import { syncStatus } from "@/lib/sync";
@@ -29,13 +29,13 @@ export default async function SettingsPage() {
     getAccounts(),
     syncStatus(),
     getMilestoneDates(),
-    listExpenses(),
+    listPayments(),
     cookies(),
   ]);
 
   const ofMilestone = (kind: Milestone, date: string | null): MilestoneData => {
     const list = expenses.filter((e) => milestoneOf(e) === kind);
-    return { date, expenseCount: list.length, total: Math.round(list.reduce((s, e) => s + e.amount, 0) * 100) / 100 };
+    return { date, expenseCount: countExpenses(list), total: Math.round(list.reduce((s, e) => s + e.amount, 0) * 100) / 100 };
   };
 
   const last = status.lastOk;

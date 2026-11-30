@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { updateExpense } from "@/actions/expenses";
@@ -18,20 +18,21 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function EditExpensePage({ params }: PageProps<"/expenses/[id]/edit">) {
   const id = Number((await params).id);
   if (!Number.isInteger(id) || id <= 0) notFound();
-  const [t, [e], dates, rooms, names] = await Promise.all([
+  const p = schema.payments;
+  const [t, [e], payments, dates, rooms, names] = await Promise.all([
     getT(),
     db.select().from(schema.expenses).where(eq(schema.expenses.id, id)).limit(1),
+    db.select().from(p).where(eq(p.expenseId, id)).orderBy(asc(p.month), asc(p.id)),
     getMilestoneDates(),
     listRooms(),
     userNames(),
   ]);
   if (!e) notFound();
 
-  const name = (email: string | null) => (email ? (names.get(email) ?? email) : null);
-  const history = [
-    e.createdBy && t.expenses.createdBy(name(e.createdBy)!),
-    e.status === "paid" && e.paidBy && e.paidAt && t.expenses.paidBy(name(e.paidBy)!, shortDate(t, dayOf(e.paidAt))),
-  ].filter(Boolean);
+  const name = (email: string) => names.get(email) ?? email;
+  const paidNotes = Object.fromEntries(
+    payments.flatMap((x) => (x.status === "paid" && x.paidBy && x.paidAt ? [[String(x.id), t.expenses.paidBy(name(x.paidBy), shortDate(t, dayOf(x.paidAt)))]] : [])),
+  );
 
   return (
     <>
@@ -40,20 +41,25 @@ export default async function EditExpensePage({ params }: PageProps<"/expenses/[
         submitText={t.common.save}
         dates={dates}
         rooms={rooms}
+        paidNotes={paidNotes}
         initial={{
           description: e.description,
-          amount: toInputAmount(t, e.amount),
-          month: e.month,
-          when: e.atDeed ? "deed" : e.atConstructionEnd ? "construction" : "month",
           category: e.category,
           room: e.roomId != null ? String(e.roomId) : NO_ROOM,
-          status: e.status,
           note: e.note,
+          version: e.updatedAt.toISOString(),
+          payments: payments.map((x) => ({
+            id: String(x.id),
+            amount: toInputAmount(t, x.amount),
+            month: x.month,
+            when: x.atDeed ? "deed" : x.atConstructionEnd ? "construction" : "month",
+            paid: x.status === "paid",
+          })),
         }}
       />
       <div className="grid max-w-xl gap-2 border-t pt-4">
         <DeleteExpense id={e.id} description={e.description} />
-        {history.length > 0 && <p className="text-ink-muted text-sm">{history.join(" · ")}</p>}
+        {e.createdBy && <p className="text-ink-muted text-sm">{t.expenses.createdBy(name(e.createdBy))}</p>}
       </div>
     </>
   );

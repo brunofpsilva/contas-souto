@@ -26,7 +26,7 @@ export async function syncNow(_previous: ActionState): Promise<ActionState> {
 
 /**
  * Saves the deed and end of construction dates and the minimum reserve (a single "Save").
- * Expenses paid at a milestone move to the month of the new date. If the date is cleared,
+ * Payments made at a milestone move to the month of the new date. If the date is cleared,
  * they are no longer tied to the milestone and keep the month they had.
  */
 export async function saveDatesAndReserve(_previous: ActionState, form: FormData): Promise<ActionState> {
@@ -41,7 +41,7 @@ export async function saveDatesAndReserve(_previous: ActionState, form: FormData
   const reserve = validateReserve(form.get("reserve"), t);
   if (!reserve.ok) return reply(false, reserve.error);
 
-  const e = schema.expenses;
+  const p = schema.payments;
   const author = () => ({ updatedBy: me.email, updatedAt: new Date() });
   const values = { deedDate: dates.deed, constructionEndDate: dates.construction, reserve: reserve.amount };
 
@@ -53,14 +53,17 @@ export async function saveDatesAndReserve(_previous: ActionState, form: FormData
     const n: Record<Milestone, number> = { deed: 0, construction: 0 };
     for (const kind of MILESTONES) {
       const date = dates[kind];
-      const marked = kind === "deed" ? e.atDeed : e.atConstructionEnd;
+      const marked = kind === "deed" ? p.atDeed : p.atConstructionEnd;
       const untie = kind === "deed" ? { atDeed: false } : { atConstructionEnd: false };
       const updated = await tx
-        .update(e)
-        .set(date ? { month: monthOfDate(date), ...author() } : { ...untie, ...author() })
-        .where(date ? and(eq(marked, true), ne(e.month, monthOfDate(date))) : eq(marked, true))
-        .returning({ id: e.id });
-      n[kind] = updated.length;
+        .update(p)
+        .set(date ? { month: monthOfDate(date) } : untie)
+        .where(date ? and(eq(marked, true), ne(p.month, monthOfDate(date))) : eq(marked, true))
+        .returning({ expenseId: p.expenseId });
+      // Counted and stamped per expense: an expense in installments counts once.
+      const ids = [...new Set(updated.map((u) => u.expenseId))];
+      if (ids.length) await tx.update(schema.expenses).set(author()).where(inArray(schema.expenses.id, ids));
+      n[kind] = ids.length;
     }
     return n;
   });

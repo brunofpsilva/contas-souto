@@ -2,7 +2,13 @@ import { describe, expect, test } from "vitest";
 import { en } from "@/i18n/en";
 import { pt } from "@/i18n/pt";
 import { computeAvailable, markIncluded } from "@/lib/accounts";
-import { parseAmount, validateExpense, validateReserve, validateSpendingOverrides } from "@/lib/validation";
+import { parseAmount, readExpenseForm, validateExpense, validateReserve, validateSpendingOverrides } from "@/lib/validation";
+
+// An expense with a single payment, written as the old flat form (amount, month, when, status).
+const form = ({ amount = "", month = "", when = "month", status = "", ...rest }: Record<string, string>) =>
+  readExpenseForm(
+    Object.entries({ ...rest, "payment.0.amount": amount, "payment.0.month": month, "payment.0.when": when, ...(status === "paid" ? { "payment.0.paid": "on" } : {}) }),
+  );
 
 describe("parseAmount", () => {
   test.each([
@@ -28,56 +34,48 @@ describe("parseAmount", () => {
 
 describe("validateExpense (rules from the old version)", () => {
   test("refuses an empty description, a negative amount and a badly formatted month", () => {
-    const r = validateExpense({ description: "", amount: "-1", month: "11/2026" }, {}, pt);
+    const r = validateExpense(form({ description: "", amount: "-1", month: "11/2026" }), {}, pt);
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(Object.keys(r.errors).sort()).toEqual(["amount", "description", "month"]);
+    if (!r.ok) expect(Object.keys(r.errors).sort()).toEqual(["amount.0", "description", "month.0"]);
   });
 
   test("normalises unknown category and status", () => {
-    const r = validateExpense({ description: " Sofá ", amount: "1 200,5", month: "2026-12", category: "?", status: "?" }, {}, pt);
+    const r = validateExpense(form({ description: " Sofá ", amount: "1 200,5", month: "2026-12", category: "?", status: "?" }), {}, pt);
     expect(r).toEqual({
       ok: true,
-      expense: {
-        description: "Sofá",
-        amount: 1200.5,
-        month: "2026-12",
-        category: "other",
-        status: "planned",
-        note: "",
-        atDeed: false,
-        atConstructionEnd: false,
-        roomId: null,
-      },
+      expense: { description: "Sofá", category: "other", note: "", roomId: null },
+      payments: [{ id: null, amount: 1200.5, month: "2026-12", status: "planned", atDeed: false, atConstructionEnd: false }],
     });
   });
 
   test("accepts valid values", () => {
-    const r = validateExpense({ description: "Frigorífico", amount: "899", month: "2027-01", category: "appliances", status: "paid" }, {}, pt);
-    expect(r.ok && r.expense).toMatchObject({ category: "appliances", status: "paid" });
+    const r = validateExpense(form({ description: "Frigorífico", amount: "899", month: "2027-01", category: "appliances", status: "paid" }), {}, pt);
+    expect(r.ok && r.expense).toMatchObject({ category: "appliances" });
+    expect(r.ok && r.payments[0]).toMatchObject({ status: "paid", amount: 899 });
   });
 
   test("refuses texts that are too long", () => {
-    const r = validateExpense({ description: "x".repeat(121), amount: "1", month: "2026-12", note: "y".repeat(201) }, {}, pt);
+    const r = validateExpense(form({ description: "x".repeat(121), amount: "1", month: "2026-12", note: "y".repeat(201) }), {}, pt);
     expect(r.ok).toBe(false);
     if (!r.ok) expect(Object.keys(r.errors).sort()).toEqual(["description", "note"]);
   });
 
   test("the errors come in the chosen language", () => {
-    const r = validateExpense({ description: "", amount: "1", month: "2026-12" }, {}, en);
+    const r = validateExpense(form({ description: "", amount: "1", month: "2026-12" }), {}, en);
     expect(!r.ok && r.errors.description).toBe("The description is required.");
   });
 });
 
 describe("validateExpense at the deed", () => {
   test("gets the deed date's month, ignoring the month typed", () => {
-    const r = validateExpense({ description: "IMT", amount: "5000", when: "deed", month: "2026-11" }, { deedDate: "2027-01-15" }, pt);
-    expect(r.ok && r.expense).toMatchObject({ month: "2027-01", atDeed: true });
+    const r = validateExpense(form({ description: "IMT", amount: "5000", when: "deed", month: "2026-11" }), { deedDate: "2027-01-15" }, pt);
+    expect(r.ok && r.payments[0]).toMatchObject({ month: "2027-01", atDeed: true });
   });
 
   test("without a deed date the deed can't be chosen", () => {
-    const r = validateExpense({ description: "IMT", amount: "5000", when: "deed", month: "2026-11" }, {}, pt);
+    const r = validateExpense(form({ description: "IMT", amount: "5000", when: "deed", month: "2026-11" }), {}, pt);
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.errors.month).toMatch(/data da escritura/);
+    if (!r.ok) expect(r.errors["month.0"]).toMatch(/data da escritura/);
   });
 });
 
@@ -139,21 +137,21 @@ describe("spending overrides", () => {
 describe("validateExpense at the end of construction", () => {
   test("gets the construction date's cycle and isn't at the deed", () => {
     const r = validateExpense(
-      { description: "Empreiteiro", amount: "15000", when: "construction", month: "2026-11" },
+      form({ description: "Empreiteiro", amount: "15000", when: "construction", month: "2026-11" }),
       { deedDate: "2026-12-15", constructionEndDate: "2027-03-10" },
       pt,
     );
-    expect(r.ok && r.expense).toMatchObject({ month: "2027-03", atConstructionEnd: true, atDeed: false });
+    expect(r.ok && r.payments[0]).toMatchObject({ month: "2027-03", atConstructionEnd: true, atDeed: false });
   });
 
   test("without a construction date it can't be chosen", () => {
-    const r = validateExpense({ description: "Empreiteiro", amount: "1", when: "construction", month: "2026-11" }, { deedDate: "2026-12-15" }, pt);
+    const r = validateExpense(form({ description: "Empreiteiro", amount: "1", when: "construction", month: "2026-11" }), { deedDate: "2026-12-15" }, pt);
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.errors.month).toMatch(/fim da obra/);
+    if (!r.ok) expect(r.errors["month.0"]).toMatch(/fim da obra/);
   });
 
   test("a date after payday falls in the next cycle", () => {
-    const r = validateExpense({ description: "IMT", amount: "1", when: "deed", month: "" }, { deedDate: "2026-12-28" }, pt);
-    expect(r.ok && r.expense.month).toBe("2027-01");
+    const r = validateExpense(form({ description: "IMT", amount: "1", when: "deed", month: "" }), { deedDate: "2026-12-28" }, pt);
+    expect(r.ok && r.payments[0].month).toBe("2027-01");
   });
 });
