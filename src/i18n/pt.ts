@@ -127,16 +127,15 @@ export const pt = {
   home: {
     committed: "Total comprometido",
     balanceIfAllPaid: "Saldo depois de pagar tudo",
-    payAll: "Pagar tudo",
+    summary: "Resumo",
+    seeBudget: "Ver orçamento",
+    until: (month: string) => `Até ${month}`,
     noDates: "Sem datas definidas.",
     datesPassed: "As datas já passaram.",
     milestones: "Marcos",
     seeForecast: "Ver previsão",
     daysLeft: (n: number) =>
       n === 0 ? "Hoje" : n === 1 ? "Amanhã" : n > 1 ? `Faltam ${n} dias` : n === -1 ? "Ontem" : `Há ${-n} dias`,
-    toPayUntil: "A pagar até lá",
-    /** `after` is milestones.*.after: "A pagar depois da escritura". */
-    toPaySince: (after: string) => `A pagar ${after}`,
     balanceAfter: "Saldo depois",
     nothingToPay: "Nada",
   },

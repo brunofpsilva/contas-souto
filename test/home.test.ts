@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { en } from "@/i18n/en";
 import { pt } from "@/i18n/pt";
 import { computeForecast, type ForecastExpense } from "@/lib/forecast";
-import { milestoneCards } from "@/lib/home";
+import { afterMilestones, milestoneCards } from "@/lib/home";
 
 const today = new Date("2026-10-20T12:00:00Z"); // October cycle (the next one starts on the 26th)
 const e = (amount: number, month: string): ForecastExpense => ({ amount, month, status: "planned" });
@@ -25,7 +25,17 @@ describe("milestoneCards", () => {
     ];
     const f = computeForecast({ today, available: 40000, expenses, ...dates });
     expect(milestoneCards(f, expenses, TODAY)).toEqual([
-      { kind: "deed", date: "2026-12-15", daysLeft: 56, since: null, toPay: 15000, toPayCount: 3, balanceAfter: 25000, tone: "neutral" },
+      {
+        kind: "deed",
+        date: "2026-12-15",
+        daysLeft: 56,
+        since: null,
+        toPay: 15000,
+        toPayCount: 3,
+        items: [expenses[0], expenses[1], expenses[2]],
+        balanceAfter: 25000,
+        tone: "neutral",
+      },
       {
         kind: "construction",
         date: "2027-03-20",
@@ -33,6 +43,7 @@ describe("milestoneCards", () => {
         since: "deed",
         toPay: 15500,
         toPayCount: 2,
+        items: [expenses[3], expenses[4]],
         balanceAfter: 9500,
         tone: "neutral",
       },
@@ -50,6 +61,29 @@ describe("milestoneCards", () => {
     const f = computeForecast({ today, available: null, expenses: [atDeed(100)], deedDate: dates.deedDate });
     expect(milestoneCards(f, [atDeed(100)], TODAY)[0]).toMatchObject({ toPay: 100, balanceAfter: null, tone: "neutral" });
     expect(milestoneCards(computeForecast({ today, available: 100, expenses: [e(50, "2026-11")] }), [e(50, "2026-11")], TODAY)).toEqual([]);
+  });
+
+  test("the expenses after the last milestone make a last step, so the timeline adds up to all that is unpaid", () => {
+    const expenses = [e(1000, "2026-11"), atDeed(12000), atConstruction(15000), e(300, "2027-05"), e(200, "2027-04"), e(50, "2027-03")];
+    const f = computeForecast({ today, available: 40000, reserve: 20000, expenses, ...dates });
+    // The March one goes with the end of construction (same month); April and May are after it.
+    expect(afterMilestones(f, expenses)).toEqual({
+      since: "construction",
+      month: "2027-05",
+      toPay: 500,
+      toPayCount: 2,
+      items: [expenses[3], expenses[4]],
+      balance: 11450,
+      tone: "warning",
+    });
+    const inCards = milestoneCards(f, expenses, TODAY).reduce((s, c) => s + c.toPay, 0);
+    expect(inCards + afterMilestones(f, expenses)!.toPay).toBe(f.summary.unpaid);
+  });
+
+  test("no last step without milestones or with nothing after them", () => {
+    expect(afterMilestones(computeForecast({ today, available: 100, expenses: [e(50, "2027-05")] }), [e(50, "2027-05")])).toBeNull();
+    const f = computeForecast({ today, available: 100, expenses: [atDeed(50)], deedDate: dates.deedDate });
+    expect(afterMilestones(f, [atDeed(50)])).toBeNull();
   });
 
   test("days left", () => {
