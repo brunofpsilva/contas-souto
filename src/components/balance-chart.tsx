@@ -4,6 +4,7 @@ import { Area, AreaChart, CartesianGrid, ReferenceLine, Tooltip, XAxis, YAxis, t
 import { Amount } from "@/components/amount";
 import { useT } from "@/i18n/client";
 import { axisMonth, capitalize, compactNumber, monthYear } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 export interface BalancePoint {
   /** "today" or the month (YYYY-MM). */
@@ -25,10 +26,13 @@ export function BalanceChart({
   points,
   reserve,
   milestones,
+  className,
 }: {
   points: BalancePoint[];
   reserve: number;
   milestones: { key: string; title: string }[];
+  /** Overrides the height (by default 13rem, 16rem from sm up). */
+  className?: string;
 }) {
   const t = useT();
   const min = Math.min(0, ...points.map((p) => p.balance));
@@ -36,7 +40,7 @@ export function BalanceChart({
   const axisLabel = (key: string) => (key === "today" ? t.forecast.todayAxis : axisMonth(t, key));
 
   return (
-    <div className="private-axis h-52 w-full touch-pan-y sm:h-64" role="img" aria-label={t.forecast.chartAria}>
+    <div className={cn("private-axis h-52 w-full touch-pan-y sm:h-64", className)} role="img" aria-label={t.forecast.chartAria}>
       <AreaChart
         responsive
         data={points}

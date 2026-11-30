@@ -2,7 +2,7 @@ import { TriangleAlert } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Amount } from "@/components/amount";
-import { BalanceChart, type BalancePoint } from "@/components/balance-chart";
+import { BalanceChart } from "@/components/balance-chart";
 import { ForecastSums } from "@/components/forecast-sums";
 import { HowCalculated } from "@/components/how-calculated";
 import { MonthByMonth } from "@/components/month-by-month";
@@ -15,7 +15,7 @@ import type { Messages } from "@/i18n/config";
 import { getT } from "@/i18n/server";
 import { getAccounts, getMilestoneDates, getTrend, listPayments } from "@/lib/data";
 import { computeForecast } from "@/lib/forecast";
-import { forecastRows, forecastSums, possibleSpending } from "@/lib/forecast-view";
+import { balancePoints, forecastRows, forecastSums, possibleSpending } from "@/lib/forecast-view";
 import { capitalize, formatEuros, longMonth } from "@/lib/format";
 import type { TrendWarning } from "@/lib/trend";
 
@@ -65,10 +65,6 @@ export default async function ForecastPage() {
     trend,
     spending.map((g) => g.month),
   );
-  const points: BalancePoint[] = [
-    { key: "today", balance: sums.balanceToday, income: 0, spending: 0, expenses: 0 },
-    ...f.months.map((m) => ({ key: m.month, balance: m.balance ?? 0, income: m.expectedIncome, spending: m.expectedSpending, expenses: m.expenses })),
-  ];
   // The amount of a whole month (the current month only has what is left) and how many were adjusted by hand.
   const typicalMonth = spending.find((g) => g.month !== f.currentMonth) ?? spending[0];
   const adjusted = spending.filter((g) => g.override != null).length;
@@ -90,7 +86,7 @@ export default async function ForecastPage() {
       <div className="grid gap-3 md:col-span-12 md:grid-cols-12 md:items-start md:gap-6">
         <Section id="projected-balance" title={t.common.projectedBalance} className="md:col-span-7">
           <Card className="py-3 pr-2 pl-1">
-            <BalanceChart points={points} reserve={f.reserve} milestones={f.milestones.map((x) => ({ key: x.month, title: t.milestones[x.kind].title }))} />
+            <BalanceChart points={balancePoints(f, sums.balanceToday)} reserve={f.reserve} milestones={f.milestones.map((x) => ({ key: x.month, title: t.milestones[x.kind].title }))} />
           </Card>
         </Section>
         {/* The space at the top lines the card up with the chart's, which has a title. */}

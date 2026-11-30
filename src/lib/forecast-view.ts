@@ -19,6 +19,14 @@ export interface ForecastSums {
   balance: number;
 }
 
+/** The balance chart's points: today, then the end of each month of the forecast. */
+export function balancePoints(f: Forecast, balanceToday: number) {
+  return [
+    { key: "today", balance: balanceToday, income: 0, spending: 0, expenses: 0 },
+    ...f.months.map((m) => ({ key: m.month, balance: m.balance ?? 0, income: m.expectedIncome, spending: m.expectedSpending, expenses: m.expenses })),
+  ];
+}
+
 /**
  * The sums from today to the last milestone (or to the end of the forecast, without milestones):
  * what comes in, what goes out and the balance that is left. It is the real sum the old "Total"
