@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Card } from "@/components/ui/card";
 import { getT } from "@/i18n/server";
-import { getAccounts, getMilestoneDates, getTrend, listExpenses } from "@/lib/data";
+import { getAccounts, getMilestoneDates, getTrend, listPayments } from "@/lib/data";
 import { computeForecast } from "@/lib/forecast";
 import { possibleSpending } from "@/lib/forecast-view";
 import { capitalize, formatEuros, longMonth } from "@/lib/format";
@@ -12,7 +12,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function MonthlySpendingPage() {
-  const [t, expenses, accounts, dates, trend] = await Promise.all([getT(), listExpenses(), getAccounts(), getMilestoneDates(), getTrend()]);
+  const [t, expenses, accounts, dates, trend] = await Promise.all([getT(), listPayments(), getAccounts(), getMilestoneDates(), getTrend()]);
   const f = computeForecast({
     expenses,
     available: accounts.available,

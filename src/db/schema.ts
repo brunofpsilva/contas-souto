@@ -46,24 +46,14 @@ export const rooms = pgTable(
   (t) => [check("rooms_budget_positive", sql`${t.budget} >= 0`), uniqueIndex("rooms_name_unique").on(sql`lower(${t.name})`)],
 );
 
+/** What was bought. How and when it is paid is in `payments` (one or more per expense). */
 export const expenses = pgTable(
   "expenses",
   {
     id: integer().primaryKey().generatedAlwaysAsIdentity(),
     description: varchar({ length: DESCRIPTION_MAX }).notNull(),
-    amount: numeric({ precision: 12, scale: 2, mode: "number" }).notNull(),
-    /** YYYY-MM */
-    month: char({ length: 7 }).notNull(),
     category: categoryEnum().notNull().default("other"),
-    status: statusEnum().notNull().default("planned"),
     note: varchar({ length: NOTE_MAX }).notNull().default(""),
-    /**
-     * Paid at the deed signing: the month follows the deed date (the actions update it whenever
-     * the date changes). Without a date set, the stored month counts.
-     */
-    atDeed: boolean().notNull().default(false),
-    /** Paid at the end of construction (to the contractor): like `atDeed`, with the construction date. */
-    atConstructionEnd: boolean().notNull().default(false),
     /** Room of the house; null = no room (also when the room is deleted). */
     roomId: integer().references(() => rooms.id, { onDelete: "set null" }),
 
@@ -71,18 +61,41 @@ export const expenses = pgTable(
     createdAt: now(),
     updatedBy: text().references(() => users.email),
     updatedAt: now(),
+  },
+  (t) => [index("expenses_room_idx").on(t.roomId)],
+);
+
+/** A payment of an expense: the whole amount at once, or one of several installments. */
+export const payments = pgTable(
+  "payments",
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    expenseId: integer()
+      .notNull()
+      .references(() => expenses.id, { onDelete: "cascade" }),
+    amount: numeric({ precision: 12, scale: 2, mode: "number" }).notNull(),
+    /** YYYY-MM */
+    month: char({ length: 7 }).notNull(),
+    status: statusEnum().notNull().default("planned"),
+    /**
+     * Paid at the deed signing: the month follows the deed date (the actions update it whenever
+     * the date changes). Without a date set, the stored month counts.
+     */
+    atDeed: boolean().notNull().default(false),
+    /** Paid at the end of construction (to the contractor): like `atDeed`, with the construction date. */
+    atConstructionEnd: boolean().notNull().default(false),
     paidBy: text().references(() => users.email),
     paidAt: timestamp({ withTimezone: true }),
   },
   (t) => [
-    check("expenses_amount_positive", sql`${t.amount} >= 0`),
-    check("expenses_month_format", sql`${t.month} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`),
-    // A planned expense doesn't store who paid.
-    check("expenses_paid_consistent", sql`${t.status} = 'paid' OR (${t.paidAt} IS NULL AND ${t.paidBy} IS NULL)`),
+    check("payments_amount_positive", sql`${t.amount} >= 0`),
+    check("payments_month_format", sql`${t.month} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`),
+    // A planned payment doesn't store who paid.
+    check("payments_paid_consistent", sql`${t.status} = 'paid' OR (${t.paidAt} IS NULL AND ${t.paidBy} IS NULL)`),
     // Paid at the deed or at the end of construction, never both.
-    check("expenses_one_milestone", sql`NOT (${t.atDeed} AND ${t.atConstructionEnd})`),
-    index("expenses_status_month_idx").on(t.status, t.month),
-    index("expenses_room_idx").on(t.roomId),
+    check("payments_one_milestone", sql`NOT (${t.atDeed} AND ${t.atConstructionEnd})`),
+    index("payments_status_month_idx").on(t.status, t.month),
+    index("payments_expense_idx").on(t.expenseId),
   ],
 );
 
@@ -177,6 +190,7 @@ export const syncs = pgTable(
 
 export type Expense = typeof expenses.$inferSelect;
 export type NewExpense = typeof expenses.$inferInsert;
+export type Payment = typeof payments.$inferSelect;
 export type Room = typeof rooms.$inferSelect;
 export type Account = typeof accounts.$inferSelect;
 export type Transaction = typeof transactions.$inferSelect;

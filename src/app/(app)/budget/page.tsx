@@ -9,7 +9,7 @@ import { Card } from "@/components/ui/card";
 import type { Messages } from "@/i18n/config";
 import { getT } from "@/i18n/server";
 import { computeBudget, type BudgetTotals } from "@/lib/budget";
-import { listExpenses, listRooms } from "@/lib/data";
+import { listPayments, listRooms } from "@/lib/data";
 import type { Category } from "@/lib/domain";
 import { totalsByCategory } from "@/lib/grouping";
 
@@ -21,7 +21,7 @@ const ROW =
   "focus-visible:ring-ring/50 hover:bg-surface-muted/50 grid gap-1.5 px-4 py-3 outline-none focus-visible:ring-3 focus-visible:ring-inset";
 
 export default async function BudgetPage() {
-  const [t, rooms, expenses] = await Promise.all([getT(), listRooms(), listExpenses()]);
+  const [t, rooms, expenses] = await Promise.all([getT(), listRooms(), listPayments()]);
   const b = computeBudget(rooms, expenses);
   const o = b.overall;
   const hasLimit = rooms.some((r) => r.budget != null);

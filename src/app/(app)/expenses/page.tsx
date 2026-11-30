@@ -8,8 +8,9 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { getT } from "@/i18n/server";
 import { cycleOf } from "@/lib/cycle";
-import { getMilestoneDates, listExpenses, listRooms } from "@/lib/data";
+import { getMilestoneDates, listPayments, listRooms } from "@/lib/data";
 import { NO_ROOM } from "@/lib/domain";
+import { countExpenses } from "@/lib/forecast";
 import { capitalize, longMonth } from "@/lib/format";
 import { groupByMonth } from "@/lib/grouping";
 import { newExpenseHref } from "@/lib/routes";
@@ -26,7 +27,7 @@ type Filter = (typeof FILTERS)[number];
 export default async function ExpensesPage({ searchParams }: PageProps<"/expenses">) {
   const { show, room } = await searchParams;
   const filter: Filter = FILTERS.find((f) => f === show) ?? "unpaid";
-  const [t, all, dates, rooms] = await Promise.all([getT(), listExpenses(), getMilestoneDates(), listRooms()]);
+  const [t, all, dates, rooms] = await Promise.all([getT(), listPayments(), getMilestoneDates(), listRooms()]);
   const currentMonth = cycleOf(new Date());
   // ?room=ID or ?room=none (no room); anything else doesn't filter.
   const ofRoom = room === NO_ROOM ? { id: null, name: t.budget.noRoom } : rooms.find((r) => String(r.id) === room);
@@ -73,7 +74,7 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
       ) : (
         <>
           <p className="text-ink-muted flex items-baseline justify-between gap-3 px-1 text-sm">
-            <span>{t.expenseCount(list.length)}</span>
+            <span>{t.expenseCount(countExpenses(list))}</span>
             <Amount v={total} className="text-ink font-medium" />
           </p>
 

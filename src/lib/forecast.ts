@@ -23,11 +23,18 @@ import { monthOfDate, type Milestone } from "./milestones";
 import { addMonths, type Month } from "./months";
 
 export interface ForecastExpense {
+  /** Installments of the same expense count once in the counts; without it, each row is one expense. */
+  expenseId?: number;
   amount: number;
   month: string; // YYYY-MM
   status: Status;
   atDeed?: boolean;
   atConstructionEnd?: boolean;
+}
+
+/** How many expenses the payments belong to (an expense in 3 installments counts once). */
+export function countExpenses(list: readonly { expenseId?: number }[]): number {
+  return new Set(list.map((e, i) => e.expenseId ?? `row:${i}`)).size;
 }
 
 export interface Range {
@@ -248,9 +255,9 @@ export function computeForecast({
   const summary: ForecastSummary = {
     available,
     unpaid: sum(unpaid),
-    unpaidCount: unpaid.length,
+    unpaidCount: countExpenses(unpaid),
     paid: sum(paid),
-    paidCount: paid.length,
+    paidCount: countExpenses(paid),
     finalBalance: lastMonth ? lastMonth.balance : available,
     status: "ok",
     alertMonth: null,
@@ -285,9 +292,9 @@ export function computeForecast({
       before: b?.before ?? null,
       after: b?.after ?? null,
       unpaid: sum(ownUnpaid),
-      unpaidCount: ownUnpaid.length,
+      unpaidCount: countExpenses(ownUnpaid),
       paid: sum(ownPaid),
-      paidCount: ownPaid.length,
+      paidCount: countExpenses(ownPaid),
     };
   });
   const totalAtMilestones = months.reduce((s, x) => s + x.atMilestones, 0);

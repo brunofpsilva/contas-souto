@@ -1,6 +1,6 @@
 // Validation of the data that comes from the forms. Error messages come in the language of `t`.
 import { LOCALES, messagesFor, type Messages } from "@/i18n/config";
-import { CATEGORIES, DESCRIPTION_MAX, NOTE_MAX, ROOM_NAME_MAX, type Category, type Status } from "./domain";
+import { CATEGORIES, DESCRIPTION_MAX, NOTE_MAX, PAYMENTS_MAX, ROOM_NAME_MAX, type Category, type Status } from "./domain";
 import { monthYear } from "./format";
 import { monthOfDate } from "./milestones";
 import { isValidMonth } from "./months";
@@ -29,56 +29,119 @@ export function parseAmount(input: unknown): number | null {
   return Number.isFinite(n) ? Math.round(n * 100) / 100 : null;
 }
 
+/** A payment as typed in the form. */
+export interface PaymentValues {
+  /** Id of a saved payment; empty for a new one. */
+  id: string;
+  amount: string;
+  month: string;
+  /** "month", "deed" or "construction" */
+  when: string;
+  paid: boolean;
+}
+
+/** An expense as typed in the form (also sent back on errors, so nothing typed is lost). */
+export interface ExpenseValues {
+  description: string;
+  category: string;
+  /** Room id, or "none" (no room) */
+  room: string;
+  note: string;
+  /** When the expense was last changed (ISO), as the edit form loaded it; empty for a new one. */
+  version: string;
+  payments: PaymentValues[];
+}
+
+const PAYMENT_FIELD = /^payment\.(\d{1,3})\.(id|amount|month|when|paid)$/;
+
+/** Reads the form: the expense's fields and the payments "payment.N.field", in the order of N. */
+export function readExpenseForm(entries: Iterable<[string, unknown]>): ExpenseValues {
+  const fields = new Map<string, string>();
+  const rows = new Map<number, PaymentValues>();
+  for (const [key, value] of entries) {
+    const m = PAYMENT_FIELD.exec(key);
+    if (!m) {
+      fields.set(key, String(value ?? ""));
+      continue;
+    }
+    const n = Number(m[1]);
+    const row = rows.get(n) ?? { id: "", amount: "", month: "", when: "month", paid: false };
+    if (m[2] === "paid") row.paid = value === "on" || value === "true";
+    else row[m[2] as "id" | "amount" | "month" | "when"] = String(value ?? "");
+    rows.set(n, row);
+  }
+  return {
+    description: fields.get("description") ?? "",
+    category: fields.get("category") ?? "",
+    room: fields.get("room") ?? "",
+    note: fields.get("note") ?? "",
+    version: fields.get("version") ?? "",
+    payments: [...rows.entries()].sort(([a], [b]) => a - b).map(([, r]) => r),
+  };
+}
+
 export interface ExpenseData {
   description: string;
-  amount: number;
-  month: string;
   category: Category;
-  status: Status;
   note: string;
-  atDeed: boolean;
-  atConstructionEnd: boolean;
   /** null = no room. The action checks that the room exists. */
   roomId: number | null;
 }
 
-export type ExpenseErrors = Partial<Record<keyof ExpenseData, string>>;
+export interface PaymentData {
+  /** Saved payment to update; null = a new one. */
+  id: number | null;
+  amount: number;
+  month: string;
+  status: Status;
+  atDeed: boolean;
+  atConstructionEnd: boolean;
+}
+
+/** Keys: description, note, roomId, payments, and per payment "amount.N" and "month.N". */
+export type ExpenseErrors = Partial<Record<string, string>>;
 
 /**
- * `deedDate` and `constructionEndDate` (YYYY-MM-DD) are the dates stored in the settings: an
- * expense "at the deed" or "at the end of construction" gets that date's month. Without the
+ * `deedDate` and `constructionEndDate` (YYYY-MM-DD) are the dates stored in the settings: a
+ * payment "at the deed" or "at the end of construction" gets that date's month. Without the
  * date set, that milestone can't be chosen.
  */
 export function validateExpense(
-  input: Record<string, unknown>,
+  input: ExpenseValues,
   { deedDate = null, constructionEndDate = null }: { deedDate?: string | null; constructionEndDate?: string | null },
   t: Messages,
-): { ok: true; expense: ExpenseData } | { ok: false; errors: ExpenseErrors } {
+): { ok: true; expense: ExpenseData; payments: PaymentData[] } | { ok: false; errors: ExpenseErrors } {
   const v = t.validation;
   const errors: ExpenseErrors = {};
-  const description = String(input.description ?? "").trim();
-  const amount = parseAmount(input.amount);
-  const atDeed = input.when === "deed";
-  const atConstructionEnd = input.when === "construction";
-  const milestoneDate = atDeed ? deedDate : atConstructionEnd ? constructionEndDate : null;
-  const month = milestoneDate ? monthOfDate(milestoneDate) : String(input.month ?? "").trim();
+  const description = input.description.trim();
   const category = CATEGORIES.find((c) => c === input.category) ?? "other";
-  const status: Status = input.status === "paid" ? "paid" : "planned";
-  const note = String(input.note ?? "").trim();
+  const note = input.note.trim();
   const roomId = parseRoomId(input.room);
 
   if (!description) errors.description = v.descriptionRequired;
   else if (description.length > DESCRIPTION_MAX) errors.description = v.descriptionTooLong(DESCRIPTION_MAX);
-  if (amount == null) errors.amount = v.amountNotNumber;
-  else if (amount < 0) errors.amount = v.amountNegative;
-  else if (amount >= 1e10) errors.amount = v.amountTooLarge;
-  if (atDeed && !deedDate) errors.month = t.milestones.deed.missingDate;
-  else if (atConstructionEnd && !constructionEndDate) errors.month = t.milestones.construction.missingDate;
-  else if (!isValidMonth(month)) errors.month = v.monthRequired;
   if (note.length > NOTE_MAX) errors.note = v.noteTooLong(NOTE_MAX);
+  if (!input.payments.length) errors.payments = v.paymentsRequired;
+  else if (input.payments.length > PAYMENTS_MAX) errors.payments = v.paymentsTooMany(PAYMENTS_MAX);
+
+  const payments = input.payments.map((p, i): PaymentData => {
+    const amount = parseAmount(p.amount);
+    const atDeed = p.when === "deed";
+    const atConstructionEnd = p.when === "construction";
+    const milestoneDate = atDeed ? deedDate : atConstructionEnd ? constructionEndDate : null;
+    const month = milestoneDate ? monthOfDate(milestoneDate) : p.month.trim();
+    if (amount == null) errors[`amount.${i}`] = v.amountNotNumber;
+    else if (amount < 0) errors[`amount.${i}`] = v.amountNegative;
+    else if (amount >= 1e10) errors[`amount.${i}`] = v.amountTooLarge;
+    if (atDeed && !deedDate) errors[`month.${i}`] = t.milestones.deed.missingDate;
+    else if (atConstructionEnd && !constructionEndDate) errors[`month.${i}`] = t.milestones.construction.missingDate;
+    else if (!isValidMonth(month)) errors[`month.${i}`] = v.monthRequired;
+    const id = /^\d{1,9}$/.test(p.id) && Number(p.id) > 0 ? Number(p.id) : null;
+    return { id, amount: amount ?? 0, month, status: p.paid ? "paid" : "planned", atDeed, atConstructionEnd };
+  });
 
   if (Object.keys(errors).length) return { ok: false, errors };
-  return { ok: true, expense: { description, amount: amount!, month, category, status, note, atDeed, atConstructionEnd, roomId } };
+  return { ok: true, expense: { description, category, note, roomId }, payments };
 }
 
 /** Id of the room chosen in the form; anything else ("none", empty) means no room. */

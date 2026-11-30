@@ -30,14 +30,12 @@ export default async function NewExpensePage({ searchParams }: PageProps<"/expen
         rooms={rooms}
         initial={{
           description: "",
-          amount: "",
-          month: cycleOf(new Date()),
-          when: "month",
           category: "other",
           // Coming from a list filtered by room (?room=ID), it is already chosen.
           room: typeof room === "string" ? room : NO_ROOM,
-          status: "planned",
           note: "",
+          version: "",
+          payments: [{ id: "", amount: "", month: cycleOf(new Date()), when: "month", paid: false }],
         }}
       />
     </>

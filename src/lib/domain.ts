@@ -23,6 +23,8 @@ export type SyncSource = (typeof SYNC_SOURCES)[number];
 export const DESCRIPTION_MAX = 120;
 export const NOTE_MAX = 200;
 export const ROOM_NAME_MAX = 40;
+/** Most payments (installments) an expense can have. */
+export const PAYMENTS_MAX = 60;
 
 /** Form and URL value for expenses with no room (not a table row; it can't be deleted). */
 export const NO_ROOM = "none";

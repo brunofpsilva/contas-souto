@@ -1,5 +1,5 @@
 // Reads shared by the pages.
-import { asc } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { computeAvailable, markIncluded } from "./accounts";
 import type { BudgetRoom } from "./budget";
@@ -70,49 +70,58 @@ export async function userNames(): Promise<Map<string, string>> {
   return new Map(rows.map((u) => [u.email, u.name.split(" ")[0] || u.name]));
 }
 
-export interface ExpenseView {
+export interface PaymentView {
   id: number;
+  expenseId: number;
   description: string;
   amount: number;
   month: string;
   category: Category;
   status: Status;
-  note: string;
   atDeed: boolean;
   atConstructionEnd: boolean;
   /** null = no room */
   roomId: number | null;
   room: string | null;
-  createdBy: string | null;
-  createdAt: Date;
-  paidBy: string | null;
-  paidAt: Date | null;
+  /** Position among the expense's payments (1-based) and how many it has: "2/3". */
+  installment: number;
+  installments: number;
 }
 
-/** Every expense, with its room and the names of who created it and who marked it as paid. */
-export async function listExpenses(): Promise<ExpenseView[]> {
-  const [rows, names, rooms] = await Promise.all([
-    db.select().from(schema.expenses).orderBy(asc(schema.expenses.month), asc(schema.expenses.id)),
-    userNames(),
+/** Every payment (one per expense, or one per installment), with its expense and room. */
+export async function listPayments(): Promise<PaymentView[]> {
+  const p = schema.payments;
+  const e = schema.expenses;
+  const [rows, rooms] = await Promise.all([
+    db
+      .select({ payment: p, description: e.description, category: e.category, roomId: e.roomId })
+      .from(p)
+      .innerJoin(e, eq(e.id, p.expenseId))
+      .orderBy(asc(p.month), asc(p.id)),
     listRooms(),
   ]);
   const roomNames = new Map(rooms.map((r) => [r.id, r.name]));
-  const name = (email: string | null) => (email ? (names.get(email) ?? email) : null);
-  return rows.map((e) => ({
-    id: e.id,
-    description: e.description,
-    amount: e.amount,
-    month: e.month,
-    category: e.category,
-    status: e.status,
-    note: e.note,
-    atDeed: e.atDeed,
-    atConstructionEnd: e.atConstructionEnd,
-    roomId: e.roomId,
-    room: e.roomId != null ? (roomNames.get(e.roomId) ?? null) : null,
-    createdBy: name(e.createdBy),
-    createdAt: e.createdAt,
-    paidBy: name(e.paidBy),
-    paidAt: e.paidAt,
-  }));
+  // Rows come by month, so counting them in order gives each installment's position.
+  const seen = new Map<number, number>();
+  for (const r of rows) seen.set(r.payment.expenseId, (seen.get(r.payment.expenseId) ?? 0) + 1);
+  const position = new Map<number, number>();
+  return rows.map(({ payment: x, ...r }) => {
+    const installment = (position.get(x.expenseId) ?? 0) + 1;
+    position.set(x.expenseId, installment);
+    return {
+      id: x.id,
+      expenseId: x.expenseId,
+      description: r.description,
+      amount: x.amount,
+      month: x.month,
+      category: r.category,
+      status: x.status,
+      atDeed: x.atDeed,
+      atConstructionEnd: x.atConstructionEnd,
+      roomId: r.roomId,
+      room: r.roomId != null ? (roomNames.get(r.roomId) ?? null) : null,
+      installment,
+      installments: seen.get(x.expenseId)!,
+    };
+  });
 }

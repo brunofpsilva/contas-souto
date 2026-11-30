@@ -1,7 +1,7 @@
 // What the Home screen shows under the total: one card per upcoming milestone (pure function,
 // tested). Balances come from the forecast; no new sums.
 import { daysBetween } from "./cycle";
-import { milestoneOf, type Forecast, type ForecastExpense } from "./forecast";
+import { countExpenses, milestoneOf, type Forecast, type ForecastExpense } from "./forecast";
 import type { Milestone } from "./milestones";
 
 export interface MilestoneCard {
@@ -33,7 +33,7 @@ const round = (v: number) => Math.round(v * 100) / 100;
  */
 export function milestoneCards(f: Forecast, expenses: readonly ForecastExpense[], today: string): MilestoneCard[] {
   const cards = f.milestones;
-  const totals = cards.map(() => ({ amount: 0, count: 0 }));
+  const totals = cards.map(() => ({ amount: 0, list: [] as ForecastExpense[] }));
   for (const e of expenses) {
     if (e.status === "paid") continue;
     const own = milestoneOf(e);
@@ -42,7 +42,7 @@ export function milestoneCards(f: Forecast, expenses: readonly ForecastExpense[]
     const i = ownIndex >= 0 ? ownIndex : cards.findIndex((m) => m.month >= month);
     if (i < 0) continue;
     totals[i].amount += e.amount;
-    totals[i].count++;
+    totals[i].list.push(e);
   }
   return cards.map((m, i) => {
     const balanceAfter = m.after?.base ?? null;
@@ -53,7 +53,7 @@ export function milestoneCards(f: Forecast, expenses: readonly ForecastExpense[]
       daysLeft: daysBetween(today, m.date),
       since: i > 0 ? cards[i - 1].kind : null,
       toPay: round(totals[i].amount),
-      toPayCount: totals[i].count,
+      toPayCount: countExpenses(totals[i].list),
       balanceAfter,
       tone,
     };
