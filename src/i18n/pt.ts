@@ -143,17 +143,17 @@ export const pt = {
 
   expenses: {
     filterLabel: "Filtrar despesas",
-    filterByRoom: "Filtrar por divisão",
-    allRooms: "Todas as divisões",
     filters: { unpaid: "Por pagar", paid: "Pagas", all: "Todas" },
-    empty: {
-      unpaid: { all: "Nada por pagar.", inRoom: (room: string) => `Nada por pagar em ${room}.` },
-      paid: { all: "Ainda não há despesas pagas.", inRoom: (room: string) => `Sem despesas pagas em ${room}.` },
-      all: { all: "Ainda não há despesas.", inRoom: (room: string) => `Sem despesas em ${room}.` },
-    },
+    facets: { month: "Mês", milestone: "Marco", room: "Divisão" },
+    noMilestone: "Sem marco",
+    clearFilters: "Limpar filtros",
+    noMatch: "Nenhuma despesa com estes filtros.",
+    empty: { unpaid: "Nada por pagar.", paid: "Ainda não há despesas pagas.", all: "Ainda não há despesas." },
     overdue: (month: string) => `Atrasada · ${month}`,
     paidBadge: "Paga",
     installment: (i: number, n: number) => `Prestação ${i}/${n}`,
+    /** Before the whole amount of an expense in installments: "de 1 350,00 €". */
+    ofTotal: "de",
     added: "Despesa adicionada.",
     createdBy: (name: string) => `Criada por ${name}`,
     paidBy: (name: string, date: string) => `Paga por ${name} a ${date}`,

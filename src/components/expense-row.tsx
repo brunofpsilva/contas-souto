@@ -49,7 +49,15 @@ export function ExpenseRow({ e, dates }: { e: PaymentView & { overdue: boolean }
             {details.length > 0 && <span className="wrap-break-word">{details.join(" · ")}</span>}
           </span>
         </span>
-        <Amount v={e.amount} className={cn("font-medium", paid && "text-ink-muted")} />
+        {/* In installments, the whole expense goes under this payment, smaller (as in pay-later apps). */}
+        <span className="grid shrink-0 justify-items-end">
+          <Amount v={e.amount} className={cn("font-medium", paid && "text-ink-muted")} />
+          {e.installments > 1 && (
+            <span className="text-ink-muted text-sm whitespace-nowrap">
+              {t.expenses.ofTotal} <Amount v={e.total} />
+            </span>
+          )}
+        </span>
       </Link>
     </li>
   );

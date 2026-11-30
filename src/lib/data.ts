@@ -86,6 +86,8 @@ export interface PaymentView {
   /** Position among the expense's payments (1-based) and how many it has: "2/3". */
   installment: number;
   installments: number;
+  /** The whole expense (sum of its payments); equals `amount` when paid at once. */
+  total: number;
 }
 
 /** Every payment (one per expense, or one per installment), with its expense and room. */
@@ -103,7 +105,11 @@ export async function listPayments(): Promise<PaymentView[]> {
   const roomNames = new Map(rooms.map((r) => [r.id, r.name]));
   // Rows come by month, so counting them in order gives each installment's position.
   const seen = new Map<number, number>();
-  for (const r of rows) seen.set(r.payment.expenseId, (seen.get(r.payment.expenseId) ?? 0) + 1);
+  const totals = new Map<number, number>();
+  for (const { payment: x } of rows) {
+    seen.set(x.expenseId, (seen.get(x.expenseId) ?? 0) + 1);
+    totals.set(x.expenseId, (totals.get(x.expenseId) ?? 0) + x.amount);
+  }
   const position = new Map<number, number>();
   return rows.map(({ payment: x, ...r }) => {
     const installment = (position.get(x.expenseId) ?? 0) + 1;
@@ -122,6 +128,7 @@ export async function listPayments(): Promise<PaymentView[]> {
       room: r.roomId != null ? (roomNames.get(r.roomId) ?? null) : null,
       installment,
       installments: seen.get(x.expenseId)!,
+      total: Math.round(totals.get(x.expenseId)! * 100) / 100,
     };
   });
 }
