@@ -10,11 +10,13 @@ import { getT } from "@/i18n/server";
 import { cycleOf } from "@/lib/cycle";
 import { getMilestoneDates, listPayments, listRooms } from "@/lib/data";
 import { NO_ROOM } from "@/lib/domain";
+import { applySelection, countBy, FACETS, NO_MILESTONE, readSelection, selectionQuery, type Facet, type Selection } from "@/lib/expense-filters";
 import { countExpenses } from "@/lib/forecast";
 import { capitalize, longMonth } from "@/lib/format";
-import { groupByMonth } from "@/lib/grouping";
+import { groupByMonth, shownMonth } from "@/lib/grouping";
+import { MILESTONES, type Milestone } from "@/lib/milestones";
 import { newExpenseHref } from "@/lib/routes";
-import { RoomFilter } from "./room-filter";
+import { FilterMenu } from "./filter-menu";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getT()).nav.expenses };
@@ -23,49 +25,87 @@ export async function generateMetadata(): Promise<Metadata> {
 // On opening, the list shows what is still to pay (?show=paid and ?show=all show the rest).
 const FILTERS = ["unpaid", "paid", "all"] as const;
 type Filter = (typeof FILTERS)[number];
+const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+const NO_FILTERS: Selection = { month: [], milestone: [], room: [] };
 
 export default async function ExpensesPage({ searchParams }: PageProps<"/expenses">) {
-  const { show, room } = await searchParams;
-  const filter: Filter = FILTERS.find((f) => f === show) ?? "unpaid";
+  const params = await searchParams;
+  const filter: Filter = FILTERS.find((f) => f === params.show) ?? "unpaid";
   const [t, all, dates, rooms] = await Promise.all([getT(), listPayments(), getMilestoneDates(), listRooms()]);
   const currentMonth = cycleOf(new Date());
-  // ?room=ID or ?room=none (no room); anything else doesn't filter.
-  const ofRoom = room === NO_ROOM ? { id: null, name: t.budget.noRoom } : rooms.find((r) => String(r.id) === room);
-  const roomKey = ofRoom ? (ofRoom.id == null ? NO_ROOM : String(ofRoom.id)) : "";
+  const show = filter === "unpaid" ? null : filter;
 
-  const list = all.filter((e) => (filter === "all" || (filter === "paid") === (e.status === "paid")) && (!ofRoom || e.roomId === ofRoom.id));
+  // ?month=YYYY-MM, ?milestone=deed|construction|none, ?room=ID|none; each can repeat.
+  const roomValues = [...rooms.map((r) => String(r.id)), NO_ROOM];
+  const milestoneValues: string[] = [...MILESTONES, NO_MILESTONE];
+  const sel = readSelection(params, (f, v) => (f === "month" ? MONTH.test(v) : (f === "room" ? roomValues : milestoneValues).includes(v)));
+  const filtered = FACETS.some((f) => sel[f].length > 0);
+
+  const byStatus = all.filter((e) => filter === "all" || (filter === "paid") === (e.status === "paid"));
+  const list = applySelection(byStatus, sel, currentMonth);
   const groups = groupByMonth(list, currentMonth);
   const total = Math.round(list.reduce((s, e) => s + e.amount, 0) * 100) / 100;
 
-  const href = (f: Filter, r: string) => {
-    const q = new URLSearchParams();
-    if (f !== "unpaid") q.set("show", f);
-    if (r) q.set("room", r);
-    const query = q.toString();
+  const href = (s: Selection, f: Filter = filter) => {
+    const query = selectionQuery(f === "unpaid" ? null : f, s);
     return query ? `/expenses?${query}` : "/expenses";
   };
-  const roomOptions = [
-    { value: "", text: t.expenses.allRooms },
-    ...rooms.map((r) => ({ value: String(r.id), text: r.name })),
-    { value: NO_ROOM, text: t.budget.noRoom },
-  ].map((o) => ({ ...o, href: href(filter, o.value) }));
-  const empty = t.expenses.empty[filter];
+  const text: Record<Facet, (v: string) => string> = {
+    month: (v) => capitalize(longMonth(t, v)),
+    milestone: (v) => (v === NO_MILESTONE ? t.expenses.noMilestone : t.milestones[v as Milestone].title),
+    room: (v) => (v === NO_ROOM ? t.budget.noRoom : (rooms.find((r) => String(r.id) === v)?.name ?? v)),
+  };
+  const values: Record<Facet, string[]> = {
+    // Months with expenses in this view, plus any already picked.
+    month: [...new Set([...byStatus.map((e) => shownMonth(e, currentMonth)), ...sel.month])].sort(),
+    milestone: milestoneValues,
+    room: roomValues,
+  };
+  // Without rooms, a room filter would only have "No room".
+  const menus = FACETS.filter((f) => f !== "room" || rooms.length > 0 || sel.room.length > 0);
+  // Adding from a list of a single room brings that room already chosen.
+  const oneRoom = sel.room.length === 1 ? sel.room[0] : null;
 
   return (
     <div className="grid gap-4">
-      <div className="grid gap-2 sm:grid-cols-[minmax(0,22rem)_minmax(0,16rem)] sm:justify-between">
+      {/* One bar: what to show, then the filter chips next to it (they wrap on a phone). */}
+      <div className="flex flex-wrap items-center gap-x-4">
         <SegmentedLinks
           label={t.expenses.filterLabel}
-          options={FILTERS.map((f) => ({ href: href(f, roomKey), text: t.expenses.filters[f], active: f === filter }))}
+          className="w-full sm:w-80"
+          options={FILTERS.map((f) => ({ href: href(sel, f), text: t.expenses.filters[f], active: f === filter }))}
         />
-        {(rooms.length > 0 || ofRoom) && <RoomFilter key={roomKey} value={roomKey} options={roomOptions} />}
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2">
+          {menus.map((f) => {
+            const counts = countBy(byStatus, sel, f, currentMonth);
+            return (
+              <FilterMenu
+                key={f}
+                name={f}
+                label={t.expenses.facets[f]}
+                base={selectionQuery(show, { ...sel, [f]: [] })}
+                options={values[f].map((v) => ({ value: v, text: text[f](v), count: counts.get(v) ?? 0 }))}
+                selected={sel[f]}
+              />
+            );
+          })}
+          {filtered && (
+            <Link
+              href={href(NO_FILTERS)}
+              scroll={false}
+              className="text-brand flex h-11 items-center rounded-lg px-2 text-sm font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              {t.expenses.clearFilters}
+            </Link>
+          )}
+        </div>
       </div>
 
       {groups.length === 0 ? (
         <Card className="grid justify-items-start gap-3 p-4">
-          <p>{ofRoom ? empty.inRoom(ofRoom.name) : empty.all}</p>
+          <p>{filtered ? t.expenses.noMatch : t.expenses.empty[filter]}</p>
           <Button asChild variant="outline" className="max-sm:w-full">
-            <Link href={newExpenseHref(ofRoom?.id != null ? String(ofRoom.id) : null)}>
+            <Link href={newExpenseHref(oneRoom)}>
               <Plus aria-hidden />
               {t.common.addExpense}
             </Link>

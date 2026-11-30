@@ -135,17 +135,16 @@ export const en: Messages = {
 
   expenses: {
     filterLabel: "Filter expenses",
-    filterByRoom: "Filter by room",
-    allRooms: "All rooms",
     filters: { unpaid: "To pay", paid: "Paid", all: "All" },
-    empty: {
-      unpaid: { all: "Nothing to pay.", inRoom: (room) => `Nothing to pay in ${room}.` },
-      paid: { all: "No paid expenses yet.", inRoom: (room) => `No paid expenses in ${room}.` },
-      all: { all: "No expenses yet.", inRoom: (room) => `No expenses in ${room}.` },
-    },
+    facets: { month: "Month", milestone: "Milestone", room: "Room" },
+    noMilestone: "No milestone",
+    clearFilters: "Clear filters",
+    noMatch: "No expenses match these filters.",
+    empty: { unpaid: "Nothing to pay.", paid: "No paid expenses yet.", all: "No expenses yet." },
     overdue: (month) => `Overdue · ${month}`,
     paidBadge: "Paid",
     installment: (i, n) => `Installment ${i}/${n}`,
+    ofTotal: "of",
     added: "Expense added.",
     createdBy: (name) => `Created by ${name}`,
     paidBy: (name, date) => `Paid by ${name} on ${date}`,

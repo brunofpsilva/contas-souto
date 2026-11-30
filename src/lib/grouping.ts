@@ -18,11 +18,16 @@ export interface MonthGroup<T> {
 
 const round = (v: number) => Math.round(v * 100) / 100;
 
+/** Month an expense is listed under: an unpaid one from a past month shows in the current month. */
+export function shownMonth(e: Pick<GroupableExpense, "month" | "status">, currentMonth: string): string {
+  return e.status !== "paid" && e.month < currentMonth ? currentMonth : e.month;
+}
+
 export function groupByMonth<T extends GroupableExpense>(list: readonly T[], currentMonth: string): MonthGroup<T>[] {
   const groups = new Map<string, MonthGroup<T>>();
   for (const e of list) {
-    const overdue = e.status !== "paid" && e.month < currentMonth;
-    const month = overdue ? currentMonth : e.month;
+    const month = shownMonth(e, currentMonth);
+    const overdue = month !== e.month;
     let g = groups.get(month);
     if (!g) {
       g = { month, expenses: [], unpaid: 0, paid: 0 };

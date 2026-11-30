@@ -178,7 +178,7 @@ function TabItem({ tab, active }: { tab: (typeof TABS)[number]; active: boolean 
 type LinkProps = Omit<React.ComponentProps<typeof Link>, "href">;
 
 /**
- * Link to "New expense". In the list filtered by room (/expenses?room=ID), the room comes
+ * Link to "New expense". In the list filtered by one room (/expenses?room=ID), the room comes
  * already chosen. Reading the address parameters needs a Suspense boundary.
  */
 function NewExpenseLink(props: LinkProps) {
@@ -191,6 +191,6 @@ function NewExpenseLink(props: LinkProps) {
 
 function LinkWithRoom(props: LinkProps) {
   const path = usePathname();
-  const room = useSearchParams().get("room");
-  return <Link href={newExpenseHref(path === "/expenses" ? room : null)} {...props} />;
+  const rooms = useSearchParams().getAll("room");
+  return <Link href={newExpenseHref(path === "/expenses" && rooms.length === 1 ? rooms[0] : null)} {...props} />;
 }
