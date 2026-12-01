@@ -5,7 +5,7 @@
 A small personal web app that forecasts whether a household will have enough money to pay for buying and finishing a house.
 
 <p>
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/home-dark.png"><img src="docs/screenshots/home-light.png" width="200" alt="Home: is there enough money, total committed, and the balance at each key date"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/home-dark.png"><img src="docs/screenshots/home-light.png" width="200" alt="Home: is there enough money, total committed, and what is paid at each milestone"></picture>
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/forecast-dark.png"><img src="docs/screenshots/forecast-light.png" width="200" alt="Forecast: projected balance chart up to the deed and the end of construction"></picture>
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/expenses-dark.png"><img src="docs/screenshots/expenses-light.png" width="200" alt="Expenses: house expenses to pay, grouped by month"></picture>
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/budget-dark.png"><img src="docs/screenshots/budget-light.png" width="200" alt="Budget: spending per room against its limit"></picture>
