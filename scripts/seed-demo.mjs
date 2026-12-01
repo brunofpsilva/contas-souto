@@ -101,10 +101,29 @@ try {
       ["Electricity and water contracts", 160, 9, "utilities", false, null],
       ["Moving company", 650, 10, "moving", false, null],
     ];
+    // Who is paid, by description; the rest have no payee.
+    const payee = {
+      "Reservation deposit": "Northgate Homes",
+      "Down payment": "Northgate Homes",
+      "Final payment to the builder": "Brightwall Builders",
+      "Bathroom tiles": "Brightwall Builders",
+      Architect: "Studio Lume",
+      "Structural survey": "Studio Lume",
+      "Property transfer tax": "Tax office",
+      "Stamp duty": "Tax office",
+      "Kitchen cabinets": "Oakline Kitchens",
+      "Oven and hob": "Oakline Kitchens",
+      Fridge: "ApplianceHub",
+      Sofa: "Casa Furniture",
+      "Dining table": "Casa Furniture",
+      "Bed and mattress": "Casa Furniture",
+      Wardrobe: "Casa Furniture",
+    };
     const ids = await tx`insert into expenses ${tx(
       expenses.map(([description, , , category, , roomName], i) => ({
         description,
         category,
+        payee: payee[description] ?? "",
         room_id: roomName ? room[roomName] : null,
         created_by: i % 2 ? SAM : ALEX,
       })),
