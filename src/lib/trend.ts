@@ -388,8 +388,9 @@ export function computeTrend({
         const target = c.direction === "in" ? income : outgoings;
         for (const s of scenarios) {
           let v = c.value[s];
-          if (c.id === "spending") v = override ?? autoSpending;
-          else if (c.id === "rent") v = override != null ? 0 : autoRent;
+          // Future cycles keep the component's range; the current one and a hand-written amount have one value.
+          if (c.id === "spending") v = override ?? (k === current ? autoSpending : v);
+          else if (c.id === "rent") v = override != null ? 0 : k === current ? autoRent : v;
           else if (k === current) v = Math.max(0, v - c.actualThisMonth);
           target[s] += v;
         }
