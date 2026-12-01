@@ -108,10 +108,12 @@ export function MilestoneTable({ rows, reserve }: { rows: MilestoneRow[]; reserv
                   {withBalance && (
                     <td className="py-3 pr-4 pl-3 text-right">
                       <Amount v={x.balance} whole private className={cn("block text-base font-medium", TONE[x.tone])} />
-                      {/* Only when the scenarios differ (there are day-to-day flows). */}
+                      {/* P10 of the simulation, when it differs from the balance (there are day-to-day flows). */}
                       {x.worst != null && x.worst !== x.balance && (
-                        <span className={cn("block text-xs whitespace-nowrap", x.worst < reserve ? "text-warning" : "text-ink-muted")}>
-                          {t.home.worstCase} <Amount v={x.worst} whole private />
+                        // A short label, so the column stays as narrow as the balance on phones.
+                        <span className={cn("block text-xs whitespace-nowrap tabular-nums", x.worst < reserve ? "text-warning" : "text-ink-muted")}>
+                          <span aria-hidden>{t.home.worstShort}</span>
+                          <span className="sr-only">{t.home.worstCase}</span> <Amount v={x.worst} whole private />
                         </span>
                       )}
                     </td>

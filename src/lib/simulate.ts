@@ -1,8 +1,10 @@
 // Monte Carlo forecast (pure functions, tested): instead of "enough / not enough", the chance of
 // reaching each milestone with the reserve intact, and the P10–P90 band of the balance chart.
 //
-// - 2000 paths. In each future cycle one of the window's real cycles is drawn (with replacement)
-//   and its day-to-day (other income − spending − rent) replaces the usual amount. Fixed salaries,
+// - 2000 paths. The window's real cycles are drawn (with replacement) in blocks of 3 consecutive
+//   ones, because bad months tend to come together (works, rising prices, an expensive summer);
+//   the window wraps around. Only cycles with transactions are drawn. A drawn cycle's day-to-day
+//   (other income − spending − rent) replaces the usual amount. Fixed salaries,
 //   annual income and hand-written amounts stay as in the forecast. Without fixed salaries, the
 //   salaries of the drawn cycle count too.
 // - Current cycle: only the spending still to come is drawn, from what was spent over the same
@@ -41,6 +43,8 @@ export interface Simulation {
 }
 
 export const RUNS = 2000;
+/** Consecutive cycles drawn together. */
+export const BLOCK = 3;
 const SEED = 20261201;
 
 /** Mulberry32: a small seeded generator of numbers in [0, 1). */
@@ -63,7 +67,7 @@ function percentiles(values: number[]): Percentiles {
   return { p10: at(0.1), p50: at(0.5), p90: at(0.9) };
 }
 
-export type SimulationTrend = Pick<Trend, "components" | "currentCycle" | "spendingByCycle" | "flows">;
+export type SimulationTrend = Pick<Trend, "components" | "currentCycle" | "spendingByCycle" | "flows" | "window">;
 
 /**
  * Each month's day-to-day split in two: the part that stays as in the forecast and, for each
@@ -99,10 +103,11 @@ export function dayToDay(trend: SimulationTrend, months: readonly string[]): { f
   });
 }
 
-export function simulate(f: Forecast, trend: SimulationTrend, { runs = RUNS, seed = SEED } = {}): Simulation | null {
+export function simulate(f: Forecast, trend: SimulationTrend, { runs = RUNS, seed = SEED, block = BLOCK } = {}): Simulation | null {
   const available = f.summary.available;
-  const size = trend.currentCycle.byCycle.length;
-  if (available == null || !f.hasFlows || !f.months.length || !size) return null;
+  // Indexes of the window cycles with transactions: an empty cycle would count as no spending at all.
+  const cycles = trend.currentCycle.byCycle.flatMap((c, i) => (trend.window.withData.includes(c.month) ? [i] : []));
+  if (available == null || !f.hasFlows || !f.months.length || !cycles.length) return null;
 
   const flows = dayToDay(
     trend,
@@ -116,8 +121,10 @@ export function simulate(f: Forecast, trend: SimulationTrend, { runs = RUNS, see
   for (let r = 0; r < runs; r++) {
     let balance = available;
     let kept = true;
+    let start = 0;
     f.months.forEach((m, i) => {
-      const j = Math.floor(random() * size);
+      if (i % block === 0) start = Math.floor(random() * cycles.length);
+      const j = cycles[(start + (i % block)) % cycles.length];
       balance += flows[i].fixed + (flows[i].drawn[j] ?? 0) - m.expenses;
       // Before the month's milestones, then after each one, in date order.
       let running = balance + m.atMilestones;

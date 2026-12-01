@@ -101,7 +101,8 @@ export type Tone = "ok" | "warning" | "bad" | "neutral";
  * Sentence for the overall status. With `f`, if the alert comes from a milestone's payments (the
  * balance only drops below the limit after it), it says "at the deed" or "at the end of
  * construction" instead of the month. With a simulation, when there is something to pay, it gives
- * the chance of reaching the last milestone with the reserve intact (shown between 1% and 99%).
+ * the chance of reaching the last milestone with the reserve intact. It comes from 12 months of
+ * data, so it is shown in steps of 5, between 5% and 95%.
  */
 export function statusText(
   t: Messages,
@@ -111,7 +112,7 @@ export function statusText(
 ): { text: string; tone: Tone } {
   const end = sim?.milestones.at(-1);
   if (end && (s.status === "ok" || s.status === "short" || s.status === "below-reserve")) {
-    const percent = Math.min(99, Math.max(1, Math.round(end.probability * 100)));
+    const percent = Math.min(95, Math.max(5, Math.round(end.probability * 20) * 5));
     return {
       text: t.forecastStatus.chance(percent, t.milestones[end.kind].reach, (f?.reserve ?? 0) > 0),
       tone: percent >= 80 ? "ok" : percent >= 50 ? "warning" : "bad",

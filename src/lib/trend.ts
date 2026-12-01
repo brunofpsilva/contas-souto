@@ -118,7 +118,8 @@ export interface Trend {
   currentCycle: CurrentCycle;
   peaks: SpendingPeak[];
   spendingByCycle: CycleSpending[];
-  window: { from: Month; to: Month };
+  /** Window cycles, and those with transactions (the others count as zero in the medians). */
+  window: { from: Month; to: Month; withData: Month[] };
   components: TrendComponent[];
   annual: AnnualIncome[];
   /** Income and outgoings expected from the current month on (empty without transactions). */
@@ -414,5 +415,5 @@ export function computeTrend({
     }
   }
 
-  return { currentMonth: current, currentCycle, peaks, spendingByCycle, window: { from, to }, components, annual, flows, monthlyNet, warnings };
+  return { currentMonth: current, currentCycle, peaks, spendingByCycle, window: { from, to, withData: windowMonths.filter((k) => monthsWithData.has(k)) }, components, annual, flows, monthlyNet, warnings };
 }
