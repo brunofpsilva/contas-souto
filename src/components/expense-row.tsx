@@ -21,7 +21,7 @@ export function ExpenseRow({ e, dates }: { e: PaymentView & { overdue: boolean }
   const milestone = milestoneOf(e);
   const date = milestone ? milestoneDate(milestone, dates) : null;
   // The month is already in the group title; a room named like the category ("Cozinha · Cozinha") shows once.
-  const details = [...new Set([t.categories[e.category], e.room].filter(Boolean))];
+  const details = [...new Set([e.payee, t.categories[e.category], e.room].filter(Boolean))];
   if (e.installments > 1) details.unshift(t.expenses.installment(e.installment, e.installments));
 
   return (
