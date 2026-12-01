@@ -102,7 +102,7 @@ export const pt = {
       at: "na escritura",
       reach: "à escritura",
       after: "depois da escritura",
-      balance: "Saldo depois da escritura",
+      balance: "Saldo após a escritura",
       noDate: "Sem data da escritura.",
       missingDate: "Sem data da escritura. Define-se em Definições.",
       invalidDate: "A data da escritura não é válida.",
