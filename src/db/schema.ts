@@ -14,7 +14,7 @@ import {
   uniqueIndex,
   varchar,
 } from "drizzle-orm/pg-core";
-import { CATEGORIES, DESCRIPTION_MAX, NOTE_MAX, ROOM_NAME_MAX, STATUSES, SYNC_SOURCES } from "../lib/domain";
+import { CATEGORIES, DESCRIPTION_MAX, NOTE_MAX, PAYEE_MAX, ROOM_NAME_MAX, STATUSES, SYNC_SOURCES } from "../lib/domain";
 
 export const categoryEnum = pgEnum("expense_category", CATEGORIES);
 export const statusEnum = pgEnum("expense_status", STATUSES);
@@ -54,6 +54,8 @@ export const expenses = pgTable(
     description: varchar({ length: DESCRIPTION_MAX }).notNull(),
     category: categoryEnum().notNull().default("other"),
     note: varchar({ length: NOTE_MAX }).notNull().default(""),
+    /** Who is paid (free text, spelled like earlier expenses); "" = no payee. */
+    payee: varchar({ length: PAYEE_MAX }).notNull().default(""),
     /** Room of the house; null = no room (also when the room is deleted). */
     roomId: integer().references(() => rooms.id, { onDelete: "set null" }),
 

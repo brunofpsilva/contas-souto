@@ -1,5 +1,5 @@
 // Reads shared by the pages.
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, ne } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { computeAvailable, markIncluded } from "./accounts";
 import type { BudgetRoom } from "./budget";
@@ -64,6 +64,13 @@ export async function listRooms(): Promise<BudgetRoom[]> {
   return db.select({ id: r.id, name: r.name, budget: r.budget }).from(r).orderBy(asc(r.id));
 }
 
+/** Payees already used, by name (for the form's suggestions and to keep one spelling). */
+export async function listPayees(): Promise<string[]> {
+  const e = schema.expenses;
+  const rows = await db.selectDistinct({ payee: e.payee }).from(e).where(ne(e.payee, "")).orderBy(asc(e.payee));
+  return rows.map((r) => r.payee);
+}
+
 /** Map email -> first name, to show who did what. */
 export async function userNames(): Promise<Map<string, string>> {
   const rows = await db.select({ email: schema.users.email, name: schema.users.name }).from(schema.users);
@@ -83,6 +90,8 @@ export interface PaymentView {
   /** null = no room */
   roomId: number | null;
   room: string | null;
+  /** "" = no payee */
+  payee: string;
   /** Position among the expense's payments (1-based) and how many it has: "2/3". */
   installment: number;
   installments: number;
@@ -96,7 +105,7 @@ export async function listPayments(): Promise<PaymentView[]> {
   const e = schema.expenses;
   const [rows, rooms] = await Promise.all([
     db
-      .select({ payment: p, description: e.description, category: e.category, roomId: e.roomId })
+      .select({ payment: p, description: e.description, category: e.category, roomId: e.roomId, payee: e.payee })
       .from(p)
       .innerJoin(e, eq(e.id, p.expenseId))
       .orderBy(asc(p.month), asc(p.id)),
@@ -126,6 +135,7 @@ export async function listPayments(): Promise<PaymentView[]> {
       atConstructionEnd: x.atConstructionEnd,
       roomId: r.roomId,
       room: r.roomId != null ? (roomNames.get(r.roomId) ?? null) : null,
+      payee: r.payee,
       installment,
       installments: seen.get(x.expenseId)!,
       total: Math.round(totals.get(x.expenseId)! * 100) / 100,

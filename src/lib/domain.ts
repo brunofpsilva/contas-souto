@@ -23,6 +23,7 @@ export type SyncSource = (typeof SYNC_SOURCES)[number];
 export const DESCRIPTION_MAX = 120;
 export const NOTE_MAX = 200;
 export const ROOM_NAME_MAX = 40;
+export const PAYEE_MAX = 60;
 /** Most payments (installments) an expense can have. */
 export const PAYMENTS_MAX = 60;
 

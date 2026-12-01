@@ -43,7 +43,7 @@ describe("validateExpense (rules from the old version)", () => {
     const r = validateExpense(form({ description: " Sofá ", amount: "1 200,5", month: "2026-12", category: "?", status: "?" }), {}, pt);
     expect(r).toEqual({
       ok: true,
-      expense: { description: "Sofá", category: "other", note: "", roomId: null },
+      expense: { description: "Sofá", category: "other", note: "", roomId: null, payee: "" },
       payments: [{ id: null, amount: 1200.5, month: "2026-12", status: "planned", atDeed: false, atConstructionEnd: false }],
     });
   });

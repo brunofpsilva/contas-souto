@@ -8,7 +8,7 @@ import { RefreshButton } from "@/components/refresh-button";
 import { Section } from "@/components/section";
 import { Card } from "@/components/ui/card";
 import { getT } from "@/i18n/server";
-import { computeBudget } from "@/lib/budget";
+import { computeBudget, totalsByPayee } from "@/lib/budget";
 import { getAccounts, getMilestoneDates, getTrend, listPayments, listRooms } from "@/lib/data";
 import { computeForecast } from "@/lib/forecast";
 import { balancePoints } from "@/lib/forecast-view";
@@ -21,13 +21,13 @@ import { MilestoneTable, type MilestoneRow } from "./milestone-table";
 
 const TILE = "focus-visible:ring-ring/50 grid min-h-11 content-center rounded-sm outline-none focus-visible:ring-3";
 const LINK = "text-brand focus-visible:ring-ring/50 flex min-h-11 items-center rounded-sm text-sm font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-3";
-/** Rooms shown on Home; the rest are in the Budget tab. */
+/** Rooms (and payees) shown on Home; the rest are in the Budget (Expenses) tab. */
 const TOP_ROOMS = 4;
 
 /**
  * Home answers: how much is committed to the house, how much of it is paid, and is there enough
  * money for the rest? Next to it, the projected balance; under it, what is paid at each milestone
- * and the rooms that cost the most. The expense lists are in the other tabs.
+ * and the rooms and payees that cost the most. The expense lists are in the other tabs.
  */
 export default async function HomePage() {
   const [t, expenses, accounts, status, dates, trend, rooms] = await Promise.all([
@@ -85,6 +85,7 @@ export default async function HomePage() {
   ];
   const budget = computeBudget(rooms, expenses);
   const topRooms = [...budget.rooms].sort((a, b) => b.total - a.total).slice(0, TOP_ROOMS);
+  const topPayees = totalsByPayee(expenses).slice(0, TOP_ROOMS);
 
   return (
     // Phones: one column in code order (summary, milestones, chart, rooms).
@@ -202,56 +203,89 @@ export default async function HomePage() {
         </Section>
       )}
 
-      {topRooms.length > 0 && (
-        <Section
-          id="rooms"
-          title={t.budget.rooms}
-          className="md:col-span-7 md:col-start-6 md:row-start-2"
-          action={
-            <Link href="/budget" className={LINK}>
-              {t.home.seeBudget}
-            </Link>
-          }
-        >
-          {/* A meter list: name and amount on one line, the bar under them, bars aligned. */}
-          <Card className="overflow-hidden">
-            <ul className="divide-y">
-              {topRooms.map((r) => {
-                const over = r.remaining != null && r.remaining < 0;
-                return (
-                  <li key={r.id}>
+      {/* Rooms and payees stack in the right column, so a short one leaves no gap under it. */}
+      <div className="grid gap-6 md:col-span-7 md:col-start-6 md:row-start-2">
+        {topRooms.length > 0 && (
+          <Section
+            id="rooms"
+            title={t.budget.rooms}
+            action={
+              <Link href="/budget" className={LINK}>
+                {t.home.seeBudget}
+              </Link>
+            }
+          >
+            {/* A meter list: name and amount on one line, the bar under them, bars aligned. */}
+            <Card className="overflow-hidden">
+              <ul className="divide-y">
+                {topRooms.map((r) => {
+                  const over = r.remaining != null && r.remaining < 0;
+                  return (
+                    <li key={r.id}>
+                      <Link
+                        href={`/expenses?show=all&room=${r.id}`}
+                        className="focus-visible:ring-ring/50 hover:bg-surface-muted/50 grid gap-2 px-4 py-3 outline-none focus-visible:ring-3 focus-visible:ring-inset"
+                      >
+                        <span className="flex items-baseline justify-between gap-3">
+                          <span className="font-medium wrap-break-word">{r.name}</span>
+                          <span className="text-ink-muted text-sm whitespace-nowrap">
+                            <Amount v={r.total} whole className={cn("text-ink font-medium", over && "text-warning")} />{" "}
+                            {r.budget != null ? (
+                              <>
+                                {t.budget.of} <Amount v={r.budget} whole />
+                              </>
+                            ) : (
+                              t.budget.noLimit
+                            )}
+                          </span>
+                        </span>
+                        <BudgetBar paid={r.paid} unpaid={r.unpaid} limit={r.budget} scale={r.budget == null ? topRooms[0].total : undefined} />
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </Card>
+            {budget.overall.overCount > 0 && (
+              <p className="text-warning flex items-center gap-1.5 px-1 text-sm font-medium">
+                <TriangleAlert className="size-4 shrink-0" aria-hidden />
+                {t.budget.roomsOver(budget.overall.overCount)}
+              </p>
+            )}
+          </Section>
+        )}
+
+        {topPayees.length > 0 && (
+          <Section
+            id="payees"
+            title={t.home.payees}
+            action={
+              <Link href="/expenses?show=all" className={LINK}>
+                {t.home.seeAllPayees}
+              </Link>
+            }
+          >
+            <Card className="overflow-hidden">
+              <ul className="divide-y">
+                {topPayees.map((p) => (
+                  <li key={p.name}>
                     <Link
-                      href={`/expenses?show=all&room=${r.id}`}
+                      href={`/expenses?${new URLSearchParams({ show: "all", payee: p.name })}`}
                       className="focus-visible:ring-ring/50 hover:bg-surface-muted/50 grid gap-2 px-4 py-3 outline-none focus-visible:ring-3 focus-visible:ring-inset"
                     >
                       <span className="flex items-baseline justify-between gap-3">
-                        <span className="font-medium wrap-break-word">{r.name}</span>
-                        <span className="text-ink-muted text-sm whitespace-nowrap">
-                          <Amount v={r.total} whole className={cn("text-ink font-medium", over && "text-warning")} />{" "}
-                          {r.budget != null ? (
-                            <>
-                              {t.budget.of} <Amount v={r.budget} whole />
-                            </>
-                          ) : (
-                            t.budget.noLimit
-                          )}
-                        </span>
+                        <span className="font-medium wrap-break-word">{p.name}</span>
+                        <Amount v={p.total} whole className="text-sm font-medium whitespace-nowrap" />
                       </span>
-                      <BudgetBar paid={r.paid} unpaid={r.unpaid} limit={r.budget} scale={r.budget == null ? topRooms[0].total : undefined} />
+                      <BudgetBar paid={p.paid} unpaid={p.unpaid} scale={topPayees[0].total} />
                     </Link>
                   </li>
-                );
-              })}
-            </ul>
-          </Card>
-          {budget.overall.overCount > 0 && (
-            <p className="text-warning flex items-center gap-1.5 px-1 text-sm font-medium">
-              <TriangleAlert className="size-4 shrink-0" aria-hidden />
-              {t.budget.roomsOver(budget.overall.overCount)}
-            </p>
-          )}
-        </Section>
-      )}
+                ))}
+              </ul>
+            </Card>
+          </Section>
+        )}
+      </div>
     </div>
   );
 }

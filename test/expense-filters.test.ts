@@ -1,17 +1,18 @@
 import { describe, expect, test } from "vitest";
 import { applySelection, countBy, readSelection, selectionQuery, type Selection } from "@/lib/expense-filters";
 
-const e = (id: number, month: string, roomId: number | null, extra: { paid?: boolean; atDeed?: boolean; expenseId?: number } = {}) => ({
+const e = (id: number, month: string, roomId: number | null, extra: { paid?: boolean; atDeed?: boolean; expenseId?: number; payee?: string } = {}) => ({
   id,
   expenseId: extra.expenseId ?? id,
   month,
   roomId,
+  payee: extra.payee ?? "",
   status: extra.paid ? ("paid" as const) : ("planned" as const),
   atDeed: extra.atDeed ?? false,
   atConstructionEnd: false,
 });
 const list = [e(1, "2026-10", 1), e(2, "2026-12", 1, { atDeed: true }), e(3, "2026-12", 2), e(4, "2026-12", null), e(5, "2026-10", 2, { paid: true })];
-const none: Selection = { month: [], milestone: [], room: [] };
+const none: Selection = { month: [], milestone: [], room: [], payee: [] };
 const ids = (xs: { id: number }[]) => xs.map((x) => x.id);
 
 describe("expense filters", () => {
@@ -42,7 +43,7 @@ describe("expense filters", () => {
 
   test("reads repeated values, drops unknown ones and duplicates", () => {
     const sel = readSelection({ room: ["1", "1", "99"], month: "2026-12", milestone: undefined }, (f, v) => f !== "room" || v === "1");
-    expect(sel).toEqual({ month: ["2026-12"], milestone: [], room: ["1"] });
+    expect(sel).toEqual({ month: ["2026-12"], milestone: [], room: ["1"], payee: [] });
     expect(selectionQuery("all", sel)).toBe("show=all&month=2026-12&room=1");
   });
 });

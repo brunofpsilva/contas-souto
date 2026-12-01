@@ -1,6 +1,6 @@
 // Validation of the data that comes from the forms. Error messages come in the language of `t`.
 import { LOCALES, messagesFor, type Messages } from "@/i18n/config";
-import { CATEGORIES, DESCRIPTION_MAX, NOTE_MAX, PAYMENTS_MAX, ROOM_NAME_MAX, type Category, type Status } from "./domain";
+import { CATEGORIES, DESCRIPTION_MAX, NOTE_MAX, PAYEE_MAX, PAYMENTS_MAX, ROOM_NAME_MAX, type Category, type Status } from "./domain";
 import { monthYear } from "./format";
 import { monthOfDate } from "./milestones";
 import { isValidMonth } from "./months";
@@ -46,6 +46,8 @@ export interface ExpenseValues {
   category: string;
   /** Room id, or "none" (no room) */
   room: string;
+  /** Who is paid; empty = no payee. */
+  payee: string;
   note: string;
   /** When the expense was last changed (ISO), as the edit form loaded it; empty for a new one. */
   version: string;
@@ -74,6 +76,7 @@ export function readExpenseForm(entries: Iterable<[string, unknown]>): ExpenseVa
     description: fields.get("description") ?? "",
     category: fields.get("category") ?? "",
     room: fields.get("room") ?? "",
+    payee: fields.get("payee") ?? "",
     note: fields.get("note") ?? "",
     version: fields.get("version") ?? "",
     payments: [...rows.entries()].sort(([a], [b]) => a - b).map(([, r]) => r),
@@ -86,6 +89,8 @@ export interface ExpenseData {
   note: string;
   /** null = no room. The action checks that the room exists. */
   roomId: number | null;
+  /** "" = no payee. The action gives it the spelling already in use (see `knownSpelling`). */
+  payee: string;
 }
 
 export interface PaymentData {
@@ -117,9 +122,11 @@ export function validateExpense(
   const category = CATEGORIES.find((c) => c === input.category) ?? "other";
   const note = input.note.trim();
   const roomId = parseRoomId(input.room);
+  const payee = input.payee.trim().replace(/\s+/g, " ");
 
   if (!description) errors.description = v.descriptionRequired;
   else if (description.length > DESCRIPTION_MAX) errors.description = v.descriptionTooLong(DESCRIPTION_MAX);
+  if (payee.length > PAYEE_MAX) errors.payee = v.payeeTooLong(PAYEE_MAX);
   if (note.length > NOTE_MAX) errors.note = v.noteTooLong(NOTE_MAX);
   if (!input.payments.length) errors.payments = v.paymentsRequired;
   else if (input.payments.length > PAYMENTS_MAX) errors.payments = v.paymentsTooMany(PAYMENTS_MAX);
@@ -141,7 +148,16 @@ export function validateExpense(
   });
 
   if (Object.keys(errors).length) return { ok: false, errors };
-  return { ok: true, expense: { description, category, note, roomId }, payments };
+  return { ok: true, expense: { description, category, note, roomId, payee }, payments };
+}
+
+/**
+ * The spelling already in use for this name, regardless of case and accents, so "empreiteiro"
+ * joins "Empreiteiro" instead of becoming a second payee.
+ */
+export function knownSpelling(name: string, known: readonly string[]): string {
+  const k = nameKey(name);
+  return known.find((x) => nameKey(x) === k) ?? name;
 }
 
 /** Id of the room chosen in the form; anything else ("none", empty) means no room. */
