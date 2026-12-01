@@ -126,7 +126,8 @@ export const pt = {
 
   home: {
     committed: "Total comprometido",
-    balanceIfAllPaid: "Saldo depois de pagar tudo",
+    balanceAtEnd: "Saldo previsto no fim",
+    worstCase: "No pior cenário:",
     summary: "Resumo",
     seeBudget: "Ver orçamento",
     payees: "Por entidade",

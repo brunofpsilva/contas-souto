@@ -49,7 +49,7 @@ export default async function HomePage() {
   const s = f.summary;
   const headline = statusText(t, s, f);
   const committed = s.paid + s.unpaid;
-  const leftOver = (s.available ?? 0) - s.unpaid;
+  const finalBalance = s.finalBalance ?? 0;
   const cards = milestoneCards(f, expenses, dayOf(new Date()));
   const after = afterMilestones(f, expenses);
   const noDates = !dates.deedDate && !dates.constructionEndDate;
@@ -65,6 +65,7 @@ export default async function HomePage() {
       toPay: c.toPay,
       count: c.toPayCount,
       balance: c.balanceAfter,
+      worst: c.worstAfter,
       tone: c.tone,
       items: items(c.items),
     })),
@@ -77,6 +78,7 @@ export default async function HomePage() {
             toPay: after.toPay,
             count: after.toPayCount,
             balance: after.balance,
+            worst: null,
             tone: after.tone,
             items: items(after.items),
           },
@@ -128,14 +130,14 @@ export default async function HomePage() {
                 <span className="text-ink-muted text-sm">{t.common.balanceToday}</span>
                 <Amount v={s.available} whole private className="font-medium" />
               </Link>
-              {/* Today's balance minus everything still to pay: no salaries, no day-to-day spending. */}
+              {/* The forecast's last balance (salaries and spending included): the same model as the status above. */}
               <div className="grid min-h-11 content-center justify-items-end text-right">
-                <span className="text-ink-muted text-sm">{t.home.balanceIfAllPaid}</span>
+                <span className="text-ink-muted text-sm">{t.home.balanceAtEnd}</span>
                 <Amount
-                  v={leftOver}
+                  v={finalBalance}
                   whole
                   private
-                  className={cn("font-medium", leftOver < 0 ? "text-negative" : f.reserve > 0 && leftOver < f.reserve && "text-warning")}
+                  className={cn("font-medium", finalBalance < 0 ? "text-negative" : f.reserve > 0 && finalBalance < f.reserve && "text-warning")}
                 />
               </div>
             </div>
@@ -166,7 +168,7 @@ export default async function HomePage() {
 
       <Section id="milestones" title={t.home.milestones} className="md:col-span-5 md:row-start-2">
         {steps.length > 0 ? (
-          <MilestoneTable rows={steps} />
+          <MilestoneTable rows={steps} reserve={f.reserve} />
         ) : (
           <Card>
             <Link

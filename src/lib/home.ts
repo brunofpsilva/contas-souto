@@ -21,6 +21,8 @@ export interface MilestoneCard<T extends ForecastExpense = ForecastExpense> {
   items: T[];
   /** Projected balance right after this milestone's payments. null without balances. */
   balanceAfter: number | null;
+  /** The same balance in the pessimistic scenario. null without balances. */
+  worstAfter: number | null;
   /** "negative" below zero, "warning" below the reserve. */
   tone: "negative" | "warning" | "neutral";
 }
@@ -58,6 +60,7 @@ export function milestoneCards<T extends ForecastExpense>(f: Forecast, expenses:
       toPayCount: countExpenses(totals[i].list),
       items: totals[i].list,
       balanceAfter,
+      worstAfter: m.after?.pessimistic ?? null,
       tone,
     };
   });

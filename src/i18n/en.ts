@@ -120,7 +120,8 @@ export const en: Messages = {
 
   home: {
     committed: "Total committed",
-    balanceIfAllPaid: "Balance after paying all",
+    balanceAtEnd: "Projected balance at the end",
+    worstCase: "Worst case:",
     summary: "Summary",
     seeBudget: "See budget",
     payees: "By payee",

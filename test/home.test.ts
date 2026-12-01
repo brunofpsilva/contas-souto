@@ -34,6 +34,7 @@ describe("milestoneCards", () => {
         toPayCount: 3,
         items: [expenses[0], expenses[1], expenses[2]],
         balanceAfter: 25000,
+        worstAfter: 25000,
         tone: "neutral",
       },
       {
@@ -45,6 +46,7 @@ describe("milestoneCards", () => {
         toPayCount: 2,
         items: [expenses[3], expenses[4]],
         balanceAfter: 9500,
+        worstAfter: 9500,
         tone: "neutral",
       },
     ]);
@@ -86,8 +88,49 @@ describe("milestoneCards", () => {
     expect(afterMilestones(f, [atDeed(50)])).toBeNull();
   });
 
+  test("the worst case after a milestone is its pessimistic balance", () => {
+    const r = (base: number, optimistic: number, pessimistic: number) => ({ base, optimistic, pessimistic });
+    const flows = ["2026-10", "2026-11", "2026-12"].map((month) => ({ month, income: r(3000, 3200, 2800), outgoings: r(2000, 1800, 2500) }));
+    const f = computeForecast({ today, available: 10000, expenses: [atDeed(5000)], deedDate: dates.deedDate, flows });
+    expect(milestoneCards(f, [atDeed(5000)], TODAY)[0]).toMatchObject({ balanceAfter: 8000, worstAfter: 5900 });
+  });
+
   test("days left", () => {
     expect([0, 1, 5, -1, -3].map(pt.home.daysLeft)).toEqual(["Hoje", "Amanhã", "Faltam 5 dias", "Ontem", "Há 3 dias"]);
     expect([0, 1, 5, -3].map(en.home.daysLeft)).toEqual(["Today", "Tomorrow", "In 5 days", "3 days ago"]);
+  });
+});
+
+describe("Home summary", () => {
+  // The status ("Enough for everything") and the balance under it (summary.finalBalance) come from
+  // the same forecast, with salaries: one can't say "enough" while the other is below the reserve.
+  const flows = (income: number, outgoings: number) =>
+    ["2026-10", "2026-11", "2026-12", "2027-01", "2027-02", "2027-03"].map((month) => ({
+      month,
+      income: { base: income, optimistic: income, pessimistic: income },
+      outgoings: { base: outgoings, optimistic: outgoings, pessimistic: outgoings },
+    }));
+  const cases = [
+    // Salaries cover what today's balance doesn't: before, "enough" sat next to a red −5 000.
+    { available: 10000, reserve: 0, expenses: [e(15000, "2027-03")], flows: flows(3000, 1000) },
+    { available: 10000, reserve: 2000, expenses: [atDeed(9000)], flows: flows(500, 0) },
+    { available: 10000, reserve: 0, expenses: [atDeed(12000)], flows: [] },
+    { available: 10000, reserve: 5000, expenses: [atDeed(6000), atConstruction(1000)], flows: flows(1000, 1500) },
+    { available: 3000, reserve: 0, expenses: [e(4000, "2026-11")], flows: flows(2000, 0) },
+  ];
+
+  test.each(cases)("status and final balance agree (%#)", ({ flows, ...input }) => {
+    const s = computeForecast({ today, ...input, ...dates, flows }).summary;
+    const final = s.finalBalance!;
+    if (s.status === "ok" || s.status === "nothing-to-pay") expect(final).toBeGreaterThanOrEqual(input.reserve);
+    if (final < 0) expect(s.status).toBe("short");
+    else if (final < input.reserve) expect(s.status).not.toMatch(/ok|nothing-to-pay/);
+  });
+
+  test("the case that used to contradict: enough for everything, and the balance at the end is positive", () => {
+    const s = computeForecast({ today, ...cases[0], ...dates }).summary;
+    expect(s.status).toBe("ok");
+    expect(s.available! - s.unpaid).toBe(-5000);
+    expect(s.finalBalance).toBe(10000 + 6 * 2000 - 15000);
   });
 });
