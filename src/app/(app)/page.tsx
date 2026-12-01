@@ -51,7 +51,8 @@ export default async function HomePage() {
   const s = f.summary;
   const headline = statusText(t, s, f, sim);
   const committed = s.paid + s.unpaid;
-  const finalBalance = s.finalBalance ?? 0;
+  // Right after the last milestone, the point the status talks about; without milestones, the end of the forecast.
+  const finalBalance = f.end?.after?.base ?? s.finalBalance ?? 0;
   const cards = milestoneCards(f, expenses, dayOf(new Date()));
   const after = afterMilestones(f, expenses);
   const noDates = !dates.deedDate && !dates.constructionEndDate;
@@ -132,9 +133,9 @@ export default async function HomePage() {
                 <span className="text-ink-muted text-sm">{t.common.balanceToday}</span>
                 <Amount v={s.available} whole private className="font-medium" />
               </Link>
-              {/* The forecast's last balance (salaries and spending included): the same model as the status above. */}
+              {/* The balance after the last milestone (salaries and spending included): the milestone the status above talks about. */}
               <div className="grid min-h-11 content-center justify-items-end text-right">
-                <span className="text-ink-muted text-sm">{t.home.balanceAtEnd}</span>
+                <span className="text-ink-muted text-sm">{f.end ? t.milestones[f.end.kind].balance : t.home.balanceAtEnd}</span>
                 <Amount
                   v={finalBalance}
                   whole
