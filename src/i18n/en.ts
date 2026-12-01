@@ -124,7 +124,7 @@ export const en: Messages = {
     summary: "Summary",
     seeBudget: "See budget",
     payees: "By payee",
-    seeAllPayees: "See all",
+    paidPercent: "% paid",
     until: (month) => `Until ${month}`,
     noDates: "No dates set.",
     datesPassed: "The dates have passed.",

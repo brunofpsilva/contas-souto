@@ -21,13 +21,13 @@ import { MilestoneTable, type MilestoneRow } from "./milestone-table";
 
 const TILE = "focus-visible:ring-ring/50 grid min-h-11 content-center rounded-sm outline-none focus-visible:ring-3";
 const LINK = "text-brand focus-visible:ring-ring/50 flex min-h-11 items-center rounded-sm text-sm font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-3";
-/** Rooms (and payees) shown on Home; the rest are in the Budget (Expenses) tab. */
+/** Rooms shown on Home; the rest are in the Budget tab. */
 const TOP_ROOMS = 4;
 
 /**
  * Home answers: how much is committed to the house, how much of it is paid, and is there enough
  * money for the rest? Next to it, the projected balance; under it, what is paid at each milestone
- * and the rooms and payees that cost the most. The expense lists are in the other tabs.
+ * the rooms that cost the most, and how much of each payee is paid. The expense lists are in the other tabs.
  */
 export default async function HomePage() {
   const [t, expenses, accounts, status, dates, trend, rooms] = await Promise.all([
@@ -85,11 +85,13 @@ export default async function HomePage() {
   ];
   const budget = computeBudget(rooms, expenses);
   const topRooms = [...budget.rooms].sort((a, b) => b.total - a.total).slice(0, TOP_ROOMS);
-  const topPayees = totalsByPayee(expenses).slice(0, TOP_ROOMS);
+  const payees = totalsByPayee(expenses);
+  const sumOf = (f: (p: (typeof payees)[number]) => number) => Math.round(payees.reduce((s, p) => s + f(p), 0) * 100) / 100;
+  const payeesTotal = { paid: sumOf((p) => p.paid), unpaid: sumOf((p) => p.unpaid), total: sumOf((p) => p.total), count: sumOf((p) => p.expenseCount) };
 
   return (
-    // Phones: one column in code order (summary, milestones, chart, rooms).
-    // From md up, two rows on the same 5/7 columns: summary and chart, then milestones and rooms.
+    // Phones: one column in code order (summary, milestones, chart, payees, rooms).
+    // From md up, two rows on the same 5/7 columns (summary and chart, then milestones and rooms), then payees full width.
     <div className="grid gap-6 md:grid-cols-12 md:items-start">
       {/* Summary and chart stretch to the same height, so both cards line up top and bottom. */}
       <Section id="summary" title={t.home.summary} className="md:col-span-5 md:grid-rows-[auto_1fr] md:self-stretch">
@@ -203,89 +205,163 @@ export default async function HomePage() {
         </Section>
       )}
 
-      {/* Rooms and payees stack in the right column, so a short one leaves no gap under it. */}
-      <div className="grid gap-6 md:col-span-7 md:col-start-6 md:row-start-2">
-        {topRooms.length > 0 && (
-          <Section
-            id="rooms"
-            title={t.budget.rooms}
-            action={
-              <Link href="/budget" className={LINK}>
-                {t.home.seeBudget}
-              </Link>
-            }
-          >
-            {/* A meter list: name and amount on one line, the bar under them, bars aligned. */}
-            <Card className="overflow-hidden">
-              <ul className="divide-y">
-                {topRooms.map((r) => {
-                  const over = r.remaining != null && r.remaining < 0;
-                  return (
-                    <li key={r.id}>
+      {/* Full width under everything on md up (above the rooms on phones): a table, so the amounts line up. */}
+      {payees.length > 0 && (
+        <Section
+          id="payees"
+          title={t.home.payees}
+          className="md:col-span-12 md:row-start-3"
+        >
+          <Card className="overflow-hidden">
+            <table className="w-full text-sm">
+              <thead className="text-ink-muted">
+                <tr className="border-b">
+                  <th scope="col" className="py-2 pl-4 text-left font-normal">
+                    {t.expenses.facets.payee}
+                  </th>
+                  {/* On phones, only the amounts: the % would squeeze the names. */}
+                  <th scope="col" className="hidden py-2 pl-3 text-left font-normal whitespace-nowrap sm:table-cell">
+                    {t.home.paidPercent}
+                  </th>
+                  <th scope="col" className="py-2 pl-3 text-right font-normal whitespace-nowrap">
+                    {t.common.paid}
+                  </th>
+                  <th scope="col" className="py-2 pl-3 text-right font-normal whitespace-nowrap">
+                    {t.common.toPay}
+                  </th>
+                  <th scope="col" className="py-2 pr-4 pl-3 text-right font-normal whitespace-nowrap">
+                    {t.expenseForm.total}
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {payees.map((p) => (
+                  <tr key={p.name}>
+                    <th scope="row" className="pl-4 text-left font-normal">
                       <Link
-                        href={`/expenses?show=all&room=${r.id}`}
-                        className="focus-visible:ring-ring/50 hover:bg-surface-muted/50 grid gap-2 px-4 py-3 outline-none focus-visible:ring-3 focus-visible:ring-inset"
+                        href={`/expenses?${new URLSearchParams({ show: "all", payee: p.name })}`}
+                        className="focus-visible:ring-ring/50 grid min-h-12 content-center gap-1 rounded-sm outline-none focus-visible:ring-3 max-sm:py-2"
                       >
-                        <span className="flex items-baseline justify-between gap-3">
-                          <span className="font-medium wrap-break-word">{r.name}</span>
-                          <span className="text-ink-muted text-sm whitespace-nowrap">
-                            <Amount v={r.total} whole className={cn("text-ink font-medium", over && "text-warning")} />{" "}
-                            {r.budget != null ? (
-                              <>
-                                {t.budget.of} <Amount v={r.budget} whole />
-                              </>
-                            ) : (
-                              t.budget.noLimit
-                            )}
+                        <span className="flex items-center gap-2 text-base font-medium wrap-break-word hover:underline">
+                          <span className="min-w-0">{p.name}</span>
+                          {/* How many expenses, as a count after the name (before it, it read as a rank). */}
+                          <span className="bg-surface-muted text-ink-muted shrink-0 rounded-full px-2 text-xs font-medium tabular-nums" aria-hidden>
+                            {p.expenseCount}
                           </span>
+                          <span className="sr-only">{t.expenseCount(p.expenseCount)}</span>
                         </span>
-                        <BudgetBar paid={r.paid} unpaid={r.unpaid} limit={r.budget} scale={r.budget == null ? topRooms[0].total : undefined} />
+                        <PaidMeter paid={p.paid} total={p.total} className="sm:hidden" />
                       </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </Card>
-            {budget.overall.overCount > 0 && (
-              <p className="text-warning flex items-center gap-1.5 px-1 text-sm font-medium">
-                <TriangleAlert className="size-4 shrink-0" aria-hidden />
-                {t.budget.roomsOver(budget.overall.overCount)}
-              </p>
-            )}
-          </Section>
-        )}
+                    </th>
+                    <td className="hidden pl-3 sm:table-cell">
+                      <PaidMeter paid={p.paid} total={p.total} />
+                    </td>
+                    <td className="pl-3 text-right whitespace-nowrap">
+                      <Amount v={p.paid} whole className={cn("text-base", p.paid === 0 && "text-ink-muted")} />
+                    </td>
+                    <td className="pl-3 text-right whitespace-nowrap">
+                      <Amount v={p.unpaid} whole className={cn("text-base", p.unpaid === 0 && "text-ink-muted")} />
+                    </td>
+                    <td className="pr-4 pl-3 text-right whitespace-nowrap">
+                      <Amount v={p.total} whole className="text-base font-semibold" />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+              {/* The sum of the rows (expenses with no payee stay out, as in the rows). */}
+              <tfoot className="bg-surface-muted/50 border-t">
+                <tr>
+                  <th scope="row" className="pl-4 text-left font-semibold">
+                    <span className="grid min-h-12 content-center gap-1 max-sm:py-2">
+                      <span className="flex items-center gap-2 text-base">
+                        {t.expenseForm.total}
+                        <span className="bg-surface-muted text-ink-muted rounded-full px-2 text-xs font-medium tabular-nums" aria-hidden>
+                          {payeesTotal.count}
+                        </span>
+                        <span className="sr-only">{t.expenseCount(payeesTotal.count)}</span>
+                      </span>
+                      <PaidMeter paid={payeesTotal.paid} total={payeesTotal.total} className="font-normal sm:hidden" />
+                    </span>
+                  </th>
+                  <td className="hidden pl-3 sm:table-cell">
+                    <PaidMeter paid={payeesTotal.paid} total={payeesTotal.total} />
+                  </td>
+                  <td className="pl-3 text-right whitespace-nowrap">
+                    <Amount v={payeesTotal.paid} whole className="text-base font-semibold" />
+                  </td>
+                  <td className="pl-3 text-right whitespace-nowrap">
+                    <Amount v={payeesTotal.unpaid} whole className="text-base font-semibold" />
+                  </td>
+                  <td className="pr-4 pl-3 text-right whitespace-nowrap">
+                    <Amount v={payeesTotal.total} whole className="text-base font-semibold" />
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </Card>
+        </Section>
+      )}
 
-        {topPayees.length > 0 && (
-          <Section
-            id="payees"
-            title={t.home.payees}
-            action={
-              <Link href="/expenses?show=all" className={LINK}>
-                {t.home.seeAllPayees}
-              </Link>
-            }
-          >
-            <Card className="overflow-hidden">
-              <ul className="divide-y">
-                {topPayees.map((p) => (
-                  <li key={p.name}>
+      {topRooms.length > 0 && (
+        <Section
+          id="rooms"
+          title={t.budget.rooms}
+          className="md:col-span-7 md:col-start-6 md:row-start-2"
+          action={
+            <Link href="/budget" className={LINK}>
+              {t.home.seeBudget}
+            </Link>
+          }
+        >
+          {/* A meter list: name and amount on one line, the bar under them, bars aligned. */}
+          <Card className="overflow-hidden">
+            <ul className="divide-y">
+              {topRooms.map((r) => {
+                const over = r.remaining != null && r.remaining < 0;
+                return (
+                  <li key={r.id}>
                     <Link
-                      href={`/expenses?${new URLSearchParams({ show: "all", payee: p.name })}`}
+                      href={`/expenses?show=all&room=${r.id}`}
                       className="focus-visible:ring-ring/50 hover:bg-surface-muted/50 grid gap-2 px-4 py-3 outline-none focus-visible:ring-3 focus-visible:ring-inset"
                     >
                       <span className="flex items-baseline justify-between gap-3">
-                        <span className="font-medium wrap-break-word">{p.name}</span>
-                        <Amount v={p.total} whole className="text-sm font-medium whitespace-nowrap" />
+                        <span className="font-medium wrap-break-word">{r.name}</span>
+                        <span className="text-ink-muted text-sm whitespace-nowrap">
+                          <Amount v={r.total} whole className={cn("text-ink font-medium", over && "text-warning")} />{" "}
+                          {r.budget != null ? (
+                            <>
+                              {t.budget.of} <Amount v={r.budget} whole />
+                            </>
+                          ) : (
+                            t.budget.noLimit
+                          )}
+                        </span>
                       </span>
-                      <BudgetBar paid={p.paid} unpaid={p.unpaid} scale={topPayees[0].total} />
+                      <BudgetBar paid={r.paid} unpaid={r.unpaid} limit={r.budget} scale={r.budget == null ? topRooms[0].total : undefined} />
                     </Link>
                   </li>
-                ))}
-              </ul>
-            </Card>
-          </Section>
-        )}
-      </div>
+                );
+              })}
+            </ul>
+          </Card>
+          {budget.overall.overCount > 0 && (
+            <p className="text-warning flex items-center gap-1.5 px-1 text-sm font-medium">
+              <TriangleAlert className="size-4 shrink-0" aria-hidden />
+              {t.budget.roomsOver(budget.overall.overCount)}
+            </p>
+          )}
+        </Section>
+      )}
     </div>
+  );
+}
+
+/** How much of a total is paid: a short bar on a neutral track (only the paid part filled) and the %. */
+function PaidMeter({ paid, total, className }: { paid: number; total: number; className?: string }) {
+  return (
+    <span className={cn("text-ink-muted flex items-center gap-2 text-sm", className)}>
+      <BudgetBar paid={paid} unpaid={0} limit={total} className="w-24 lg:w-40" />
+      <span className="w-10 text-right tabular-nums">{total > 0 ? Math.round((paid / total) * 100) : 0}%</span>
+    </span>
   );
 }
