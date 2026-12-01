@@ -130,7 +130,7 @@ export const pt = {
     summary: "Resumo",
     seeBudget: "Ver orçamento",
     payees: "Por entidade",
-    seeAllPayees: "Ver todas",
+    paidPercent: "% pago",
     until: (month: string) => `Até ${month}`,
     noDates: "Sem datas definidas.",
     datesPassed: "As datas já passaram.",
