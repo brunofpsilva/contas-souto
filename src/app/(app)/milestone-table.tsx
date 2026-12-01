@@ -17,6 +17,8 @@ export interface MilestoneRow {
   toPay: number;
   count: number;
   balance: number | null;
+  /** The balance in the pessimistic scenario (only milestones; null otherwise). */
+  worst: number | null;
   tone: MilestoneCard["tone"];
   items: { id: number; expenseId: number; description: string; amount: number; installment: number; installments: number }[];
 }
@@ -32,7 +34,7 @@ const RAIL = "bg-line absolute left-[21px] w-0.5";
  * with the labels once at the top and the figures aligned on the right. The expense count opens
  * the expenses under the row.
  */
-export function MilestoneTable({ rows }: { rows: MilestoneRow[] }) {
+export function MilestoneTable({ rows, reserve }: { rows: MilestoneRow[]; reserve: number }) {
   const t = useT();
   const [open, setOpen] = useState<string | null>(null);
   const withBalance = rows.some((x) => x.balance != null);
@@ -106,6 +108,12 @@ export function MilestoneTable({ rows }: { rows: MilestoneRow[] }) {
                   {withBalance && (
                     <td className="py-3 pr-4 pl-3 text-right">
                       <Amount v={x.balance} whole private className={cn("block text-base font-medium", TONE[x.tone])} />
+                      {/* Only when the scenarios differ (there are day-to-day flows). */}
+                      {x.worst != null && x.worst !== x.balance && (
+                        <span className={cn("block text-xs whitespace-nowrap", x.worst < reserve ? "text-warning" : "text-ink-muted")}>
+                          {t.home.worstCase} <Amount v={x.worst} whole private />
+                        </span>
+                      )}
                     </td>
                   )}
                 </tr>

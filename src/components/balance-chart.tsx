@@ -11,6 +11,8 @@ export interface BalancePoint {
   key: string;
   /** Projected balance at the end of the month (or today's balance). */
   balance: number;
+  /** Pessimistic and optimistic balance: the band around the line. */
+  range: [number, number];
   income: number;
   spending: number;
   expenses: number;
@@ -19,8 +21,8 @@ export interface BalancePoint {
 const LABEL = { fill: "var(--ink-muted)", fontSize: 12, fontFamily: "var(--font-sans)" };
 
 /**
- * Projected balance from today to the end of the forecast: a single series, with the minimum
- * reserve as a dashed line and a vertical line at each milestone (deed and end of construction).
+ * Projected balance from today to the end of the forecast: a single series inside a shaded band
+ * (pessimistic to optimistic scenario), with the minimum reserve as a dashed line and a vertical line at each milestone (deed and end of construction).
  */
 export function BalanceChart({
   points,
@@ -35,7 +37,8 @@ export function BalanceChart({
   className?: string;
 }) {
   const t = useT();
-  const min = Math.min(0, ...points.map((p) => p.balance));
+  const min = Math.min(0, ...points.map((p) => Math.min(p.balance, p.range[0])));
+  const hasBand = points.some((p) => p.range[0] !== p.range[1]);
   const middle = (points.length - 1) / 2;
   const axisLabel = (key: string) => (key === "today" ? t.forecast.todayAxis : axisMonth(t, key));
 
@@ -105,6 +108,9 @@ export function BalanceChart({
           );
         })}
         <Tooltip content={ChartTooltip} cursor={{ stroke: "var(--ink-muted)", strokeWidth: 1 }} isAnimationActive={false} />
+        {hasBand && (
+          <Area type="linear" dataKey="range" stroke="none" fill="var(--brand)" fillOpacity={0.15} activeDot={false} isAnimationActive={false} />
+        )}
         <Area
           type="linear"
           dataKey="balance"
@@ -113,7 +119,8 @@ export function BalanceChart({
           strokeLinejoin="round"
           strokeLinecap="round"
           fill="var(--brand)"
-          fillOpacity={0.1}
+          // With the band, the fill under the line would cover it.
+          fillOpacity={hasBand ? 0 : 0.1}
           dot={false}
           activeDot={{ r: 5, fill: "var(--brand)", stroke: "var(--surface)", strokeWidth: 2 }}
           isAnimationActive={false}
