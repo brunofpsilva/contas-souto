@@ -100,6 +100,7 @@ export const pt = {
     deed: {
       title: "Escritura",
       at: "na escritura",
+      reach: "à escritura",
       after: "depois da escritura",
       noDate: "Sem data da escritura.",
       missingDate: "Sem data da escritura. Define-se em Definições.",
@@ -108,6 +109,7 @@ export const pt = {
     construction: {
       title: "Fim da obra",
       at: "no fim da obra",
+      reach: "ao fim da obra",
       after: "depois da obra",
       noDate: "Sem data do fim da obra.",
       missingDate: "Sem data do fim da obra. Define-se em Definições.",
@@ -120,6 +122,8 @@ export const pt = {
     short: (when: string) => `Falta dinheiro ${when}`,
     belowReserve: (when: string) => `Abaixo da reserva ${when}`,
     ok: "Chega para tudo",
+    chance: (percent: number, milestone: string, reserve: boolean) =>
+      `${percent}% de probabilidade de chegar ${milestone} ${reserve ? "com a reserva intacta" : "sem faltar dinheiro"}`,
     nothingToPay: "Nada por pagar",
     noBalances: "Sem saldos",
   },

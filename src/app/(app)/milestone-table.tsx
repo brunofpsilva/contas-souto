@@ -17,7 +17,7 @@ export interface MilestoneRow {
   toPay: number;
   count: number;
   balance: number | null;
-  /** The balance in the pessimistic scenario (only milestones; null otherwise). */
+  /** P10 of the simulation: 1 path in 10 ends lower (only milestones; null otherwise). */
   worst: number | null;
   tone: MilestoneCard["tone"];
   items: { id: number; expenseId: number; description: string; amount: number; installment: number; installments: number }[];

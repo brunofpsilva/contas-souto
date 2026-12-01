@@ -15,6 +15,7 @@ import type { Messages } from "@/i18n/config";
 import { getT } from "@/i18n/server";
 import { getAccounts, getMilestoneDates, getTrend, listPayments } from "@/lib/data";
 import { computeForecast } from "@/lib/forecast";
+import { simulate } from "@/lib/simulate";
 import { balancePoints, forecastRows, forecastSums, possibleSpending } from "@/lib/forecast-view";
 import { capitalize, formatEuros, longMonth } from "@/lib/format";
 import type { TrendWarning } from "@/lib/trend";
@@ -86,7 +87,7 @@ export default async function ForecastPage() {
       <div className="grid gap-3 md:col-span-12 md:grid-cols-12 md:items-start md:gap-6">
         <Section id="projected-balance" title={t.common.projectedBalance} className="md:col-span-7">
           <Card className="py-3 pr-2 pl-1">
-            <BalanceChart points={balancePoints(f, sums.balanceToday)} reserve={f.reserve} milestones={f.milestones.map((x) => ({ key: x.month, title: t.milestones[x.kind].title }))} />
+            <BalanceChart points={balancePoints(f, sums.balanceToday, simulate(f, trend))} reserve={f.reserve} milestones={f.milestones.map((x) => ({ key: x.month, title: t.milestones[x.kind].title }))} />
           </Card>
         </Section>
         {/* The space at the top lines the card up with the chart's, which has a title. */}

@@ -34,7 +34,6 @@ describe("milestoneCards", () => {
         toPayCount: 3,
         items: [expenses[0], expenses[1], expenses[2]],
         balanceAfter: 25000,
-        worstAfter: 25000,
         tone: "neutral",
       },
       {
@@ -46,7 +45,6 @@ describe("milestoneCards", () => {
         toPayCount: 2,
         items: [expenses[3], expenses[4]],
         balanceAfter: 9500,
-        worstAfter: 9500,
         tone: "neutral",
       },
     ]);
@@ -92,7 +90,7 @@ describe("milestoneCards", () => {
     const r = (base: number, optimistic: number, pessimistic: number) => ({ base, optimistic, pessimistic });
     const flows = ["2026-10", "2026-11", "2026-12"].map((month) => ({ month, income: r(3000, 3200, 2800), outgoings: r(2000, 1800, 2500) }));
     const f = computeForecast({ today, available: 10000, expenses: [atDeed(5000)], deedDate: dates.deedDate, flows });
-    expect(milestoneCards(f, [atDeed(5000)], TODAY)[0]).toMatchObject({ balanceAfter: 8000, worstAfter: 5900 });
+    expect(milestoneCards(f, [atDeed(5000)], TODAY)[0]).toMatchObject({ balanceAfter: 8000 });
   });
 
   test("days left", () => {

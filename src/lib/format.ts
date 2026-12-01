@@ -4,6 +4,7 @@
 import type { Messages } from "@/i18n/config";
 import type { Forecast, ForecastSummary } from "./forecast";
 import { currentYear } from "./months";
+import type { Simulation } from "./simulate";
 
 const formatters = new Map<string, { cents: Intl.NumberFormat; whole: Intl.NumberFormat }>();
 
@@ -99,9 +100,23 @@ export type Tone = "ok" | "warning" | "bad" | "neutral";
 /**
  * Sentence for the overall status. With `f`, if the alert comes from a milestone's payments (the
  * balance only drops below the limit after it), it says "at the deed" or "at the end of
- * construction" instead of the month.
+ * construction" instead of the month. With a simulation, when there is something to pay, it gives
+ * the chance of reaching the last milestone with the reserve intact (shown between 1% and 99%).
  */
-export function statusText(t: Messages, s: ForecastSummary, f?: Pick<Forecast, "milestones" | "reserve">): { text: string; tone: Tone } {
+export function statusText(
+  t: Messages,
+  s: ForecastSummary,
+  f?: Pick<Forecast, "milestones" | "reserve">,
+  sim?: Pick<Simulation, "milestones"> | null,
+): { text: string; tone: Tone } {
+  const end = sim?.milestones.at(-1);
+  if (end && (s.status === "ok" || s.status === "short" || s.status === "below-reserve")) {
+    const percent = Math.min(99, Math.max(1, Math.round(end.probability * 100)));
+    return {
+      text: t.forecastStatus.chance(percent, t.milestones[end.kind].reach, (f?.reserve ?? 0) > 0),
+      tone: percent >= 80 ? "ok" : percent >= 50 ? "warning" : "bad",
+    };
+  }
   let when = t.forecastStatus.inMonth(monthYear(t, s.alertMonth ?? "2000-01"));
   const limit = s.status === "short" ? 0 : (f?.reserve ?? 0);
   const ofMonth = f?.milestones.filter((m) => m.month === s.alertMonth) ?? [];
