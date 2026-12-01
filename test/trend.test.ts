@@ -56,7 +56,7 @@ describe("computeTrend", () => {
 
   test("salaries: a normal month is the 2nd lowest; spending by the cycles' median", () => {
     const t = computeTrend({ rules: R, transactions: base, today });
-    expect(t.window).toEqual({ from: "2026-04", to: "2026-09" });
+    expect(t.window).toMatchObject({ from: "2026-04", to: "2026-09" });
     const s = t.components.find((c) => c.id === "salaries")!;
     expect(s.value).toEqual({ base: 3521, optimistic: median(salaries), pessimistic: 3436 });
     expect(s.rule).toEqual({ kind: "secondLowest", months: 6 });
@@ -189,7 +189,7 @@ describe("computeTrend", () => {
   test("from payday on, the whole next cycle counts", () => {
     const t = computeTrend({ rules: R, transactions: base, today: new Date("2026-10-26T08:00:00Z") });
     expect(t.currentMonth).toBe("2026-11");
-    expect(t.window).toEqual({ from: "2026-05", to: "2026-10" });
+    expect(t.window).toMatchObject({ from: "2026-05", to: "2026-10" });
     expect(t.currentCycle.spendingLeft).toBe(t.components.find((c) => c.id === "spending")!.value.base);
   });
 

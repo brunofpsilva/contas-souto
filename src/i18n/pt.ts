@@ -123,7 +123,7 @@ export const pt = {
     belowReserve: (when: string) => `Abaixo da reserva ${when}`,
     ok: "Chega para tudo",
     chance: (percent: number, milestone: string, reserve: boolean) =>
-      `${percent}% de probabilidade de chegar ${milestone} ${reserve ? "com a reserva intacta" : "sem faltar dinheiro"}`,
+      `Cerca de ${percent}% de probabilidade de chegar ${milestone} ${reserve ? "com a reserva intacta" : "sem faltar dinheiro"}`,
     nothingToPay: "Nada por pagar",
     noBalances: "Sem saldos",
   },
@@ -132,6 +132,7 @@ export const pt = {
     committed: "Total comprometido",
     balanceAtEnd: "Saldo previsto no fim",
     worstCase: "No pior cenário:",
+    worstShort: "mín.",
     summary: "Resumo",
     seeBudget: "Ver orçamento",
     payees: "Por entidade",

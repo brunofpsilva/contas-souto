@@ -23,7 +23,7 @@ It reads account balances and transactions from [Wallet by BudgetBakers](https:/
 
 ## Features
 
-- **Home**: one answer at the top: the chance of reaching the last key date with the minimum reserve intact (for example "87% chance of reaching the deed signing with the reserve intact"), and how much is left after it. Below it, today's balance, what is still to pay, the next payments and the payees that cost the most.
+- **Home**: one answer at the top: the chance of reaching the last key date with the minimum reserve intact (for example "About 85% chance of reaching the deed signing with the reserve intact"), and how much is left after it. Below it, today's balance, what is still to pay, the next payments and the payees that cost the most.
 - **Expenses**: house expenses, to pay or paid, each tied to a month, to the deed date or to the end of construction, and optionally to a room and a payee (who is paid). Filters by month, milestone, room and payee.
 - **Forecast**: projected balance month by month, with a chart (the line is the usual case; the band is the range where 8 in 10 simulated paths end), the key dates, a minimum-reserve warning and how each figure is estimated. Monthly spending can be adjusted by hand.
 - **Budget**: rooms with a spending limit, compared against what was paid and is still to pay (for comparison only, not part of the forecast), plus totals by category.
@@ -106,7 +106,7 @@ scripts/        build, migrate, cron, demo seed and screenshot helpers
 test/           Vitest tests
 ```
 
-The forecast logic lives in `src/lib/forecast.ts` and `src/lib/trend.ts`; `src/lib/simulate.ts` replays 2000 paths drawn from the last 12 real months (fixed seed) to get the chance of reaching each key date and the chart's P10–P90 band; the Wallet-specific rules are in `src/lib/trend-rules.ts`. What each screen shows from those results is in `src/lib/home.ts` and `src/lib/forecast-view.ts`.
+The forecast logic lives in `src/lib/forecast.ts` and `src/lib/trend.ts`; `src/lib/simulate.ts` replays 2000 paths drawn from the last 12 real months, in blocks of 3 consecutive ones (fixed seed), to get the chance of reaching each key date and the chart's P10–P90 band; the Wallet-specific rules are in `src/lib/trend-rules.ts`. What each screen shows from those results is in `src/lib/home.ts` and `src/lib/forecast-view.ts`.
 
 Migrations `0000`–`0007` were written when the code used Portuguese names; `0008_english_names.sql` renames everything in the database to the names used today. The old Portuguese addresses (`/despesas`, `/previsao`…) redirect to the new ones (`next.config.ts`).
 

@@ -99,6 +99,29 @@ describe("simulate", () => {
     expect(simulate(f, trend)!.milestones[0].probability).toBe(0);
   });
 
+  test("blocks of consecutive cycles widen the band when bad months come together", () => {
+    // 12 cycles: six expensive ones in a row, then six cheap ones.
+    const months = Array.from({ length: 12 }, (_, i) => `${i < 3 ? "2025" : "2026"}-${String(((i + 9) % 12) + 1).padStart(2, "0")}`);
+    const transactions = months.flatMap((m, i) => [salary(m, 2000), tx(m, -(i < 6 ? 1600 : 400))]);
+    const trend = computeTrend({ transactions, today, rules: { ...RULES, fixedSalaries: [], windowMonths: 12 } });
+    // Up to the deed in September 2027: 11 drawn cycles.
+    const f = computeForecast({ today, available: 20000, expenses: [{ ...atDeed(1000), month: "2027-09" }], deedDate: "2027-09-15", flows: trend.flows });
+    const width = (block: number) => {
+      const deed = simulate(f, trend, { block })!.milestones[0];
+      return deed.p90 - deed.p10;
+    };
+    expect(width(3)).toBeGreaterThan(width(1)); // 7200 against 6000
+  });
+
+  test("only cycles with transactions are drawn", () => {
+    // Three of the six window cycles have no transactions: drawing them would mean no spending at all.
+    const transactions = WINDOW.slice(3).flatMap((m) => [salary(m, 2000), tx(m, -1000)]);
+    const trend = computeTrend({ transactions, today, rules: { ...RULES, fixedSalaries: [], windowMonths: 6 } });
+    expect(trend.window.withData).toEqual(WINDOW.slice(3));
+    const deed = simulate(forecastOf(trend, [atDeed(1000)]), trend)!.milestones[0];
+    expect(deed.p10).toBe(deed.p90);
+  });
+
   test("nothing to simulate without balances or without transactions", () => {
     const trend = trendOf([1000, 1000, 1000, 1000, 1000, 1000]);
     expect(simulate(computeForecast({ today, available: null, expenses: [], flows: trend.flows }), trend)).toBeNull();
