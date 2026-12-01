@@ -5,6 +5,10 @@
 A small personal web app that forecasts whether a household will have enough money to pay for buying and finishing a house.
 
 <p>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/home-desktop-dark.png"><img src="docs/screenshots/home-desktop-light.png" width="830" alt="Home on a computer: summary, projected balance chart, milestones and rooms side by side"></picture>
+</p>
+
+<p>
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/home-dark.png"><img src="docs/screenshots/home-light.png" width="200" alt="Home: is there enough money, total committed, and what is paid at each milestone"></picture>
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/forecast-dark.png"><img src="docs/screenshots/forecast-light.png" width="200" alt="Forecast: projected balance chart up to the deed and the end of construction"></picture>
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/expenses-dark.png"><img src="docs/screenshots/expenses-light.png" width="200" alt="Expenses: house expenses to pay, grouped by month"></picture>
@@ -53,7 +57,7 @@ npm run dev              # http://localhost:3000
 | `npm run db:migrate` | apply migrations in `drizzle/` |
 | `npm run db:seed:demo` | wipe a **local** database and fill it with made-up demo data (refuses any other host) |
 | `npm run db:studio` | browse the database |
-| `npm run screenshots` | retake `docs/screenshots/` with Playwright (steps at the top of `scripts/screenshots.mjs`) |
+| `npm run screenshots` | retake `docs/screenshots/` (phone, plus Home on desktop) with Playwright (steps at the top of `scripts/screenshots.mjs`) |
 | `npm run cron:sync` | ask the app at `APP_URL` to sync, like the cron does |
 
 ## Environment variables
