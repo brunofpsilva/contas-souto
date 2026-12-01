@@ -179,13 +179,15 @@ try {
       add(1720, SALARY, "Salary", "income", at(1), "Alex");
       add(1580, SALARY, "Salary", "income", at(1), "Sam");
       add(-850, RENT, "Rent", "housing", at(2));
+      // Some cycles cost more than others, so the forecast has a range to show.
+      const cycleFactor = vary(1, 0.25);
       for (const [id, name, group, usual] of SPENDING) {
         // Spread each category over a few transactions in the cycle.
         const parts = 3;
         for (let p = 0; p < parts; p++) {
           const d = 2 + Math.floor(rand() * 23);
           if (d > lastDay) continue;
-          add(-vary(usual / parts, 0.35), id, name, group, at(d));
+          add(-vary((usual * cycleFactor) / parts, 0.35), id, name, group, at(d));
         }
       }
     }

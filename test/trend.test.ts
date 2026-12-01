@@ -100,6 +100,14 @@ describe("computeTrend", () => {
     expect(flow("2026-10")).toBe(100);
     expect(flow("2026-11")).toBe(median(spending) + 320);
     expect(flow("2026-12")).toBe(3500);
+    // A future cycle keeps the range of spending and rent; an overridden one has a single value.
+    const sp = t.components.find((c) => c.id === "spending")!.value;
+    const rent = t.components.find((c) => c.id === "rent")!.value;
+    const nov = t.flows.find((f) => f.month === "2026-11")!.outgoings;
+    expect(nov.optimistic).toBeCloseTo(sp.optimistic + rent.optimistic);
+    expect(nov.pessimistic).toBeCloseTo(sp.pessimistic + rent.pessimistic);
+    expect(nov.pessimistic).toBeGreaterThan(nov.base);
+    expect(t.flows.find((f) => f.month === "2026-12")!.outgoings).toEqual({ base: 3500, optimistic: 3500, pessimistic: 3500 });
   });
 
   test("in the current cycle, warns about last year's spending that hasn't happened yet", () => {
