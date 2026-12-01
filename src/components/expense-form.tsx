@@ -13,7 +13,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/i18n/client";
 import type { Messages } from "@/i18n/config";
-import { CATEGORIES, DESCRIPTION_MAX, NO_ROOM, NOTE_MAX, PAYMENTS_MAX } from "@/lib/domain";
+import { CATEGORIES, DESCRIPTION_MAX, NO_ROOM, NOTE_MAX, PAYEE_MAX, PAYMENTS_MAX } from "@/lib/domain";
 import { shortDate, toInputAmount } from "@/lib/format";
 import { keepRows, respread } from "@/lib/installments";
 import { milestoneDate, type Milestone, type MilestoneDates } from "@/lib/milestones";
@@ -29,6 +29,7 @@ export function ExpenseForm({
   submitText,
   dates,
   rooms,
+  payees,
   allowAnother = false,
   paidNotes = {},
 }: {
@@ -37,6 +38,8 @@ export function ExpenseForm({
   submitText: string;
   dates: MilestoneDates;
   rooms: { id: number; name: string }[];
+  /** Payees already used, suggested while typing. */
+  payees: string[];
   allowAnother?: boolean;
   /** Who paid each saved payment and when, by payment id. */
   paidNotes?: Record<string, string>;
@@ -75,6 +78,27 @@ export function ExpenseForm({
       </Field>
 
       <Payments initial={v.payments} errors={errors} dates={dates} paidNotes={paidNotes} />
+
+      <Field id="payee" label={f.payee} error={errors.payee}>
+        <Input
+          id="payee"
+          name="payee"
+          list="payees"
+          defaultValue={v.payee}
+          maxLength={PAYEE_MAX}
+          placeholder={f.payeePlaceholder}
+          autoComplete="off"
+          autoCapitalize="words"
+          enterKeyHint="next"
+          aria-invalid={Boolean(errors.payee)}
+          aria-describedby={errors.payee ? "payee-error" : undefined}
+        />
+        <datalist id="payees">
+          {payees.map((p) => (
+            <option key={p} value={p} />
+          ))}
+        </datalist>
+      </Field>
 
       <div className="grid gap-5 sm:grid-cols-2">
         <Field id="category" label={f.category}>

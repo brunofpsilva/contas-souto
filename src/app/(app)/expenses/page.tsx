@@ -26,7 +26,7 @@ export async function generateMetadata(): Promise<Metadata> {
 const FILTERS = ["unpaid", "paid", "all"] as const;
 type Filter = (typeof FILTERS)[number];
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
-const NO_FILTERS: Selection = { month: [], milestone: [], room: [] };
+const NO_FILTERS: Selection = { month: [], milestone: [], room: [], payee: [] };
 
 export default async function ExpensesPage({ searchParams }: PageProps<"/expenses">) {
   const params = await searchParams;
@@ -35,10 +35,13 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
   const currentMonth = cycleOf(new Date());
   const show = filter === "unpaid" ? null : filter;
 
-  // ?month=YYYY-MM, ?milestone=deed|construction|none, ?room=ID|none; each can repeat.
+  // ?month=YYYY-MM, ?milestone=deed|construction|none, ?room=ID|none, ?payee=NAME (empty = none); each can repeat.
   const roomValues = [...rooms.map((r) => String(r.id)), NO_ROOM];
   const milestoneValues: string[] = [...MILESTONES, NO_MILESTONE];
-  const sel = readSelection(params, (f, v) => (f === "month" ? MONTH.test(v) : (f === "room" ? roomValues : milestoneValues).includes(v)));
+  const payees = [...new Set(all.map((e) => e.payee).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const payeeValues = [...payees, ""];
+  const valid: Record<Exclude<Facet, "month">, string[]> = { milestone: milestoneValues, room: roomValues, payee: payeeValues };
+  const sel = readSelection(params, (f, v) => (f === "month" ? MONTH.test(v) : valid[f].includes(v)));
   const filtered = FACETS.some((f) => sel[f].length > 0);
 
   const byStatus = all.filter((e) => filter === "all" || (filter === "paid") === (e.status === "paid"));
@@ -54,15 +57,19 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
     month: (v) => capitalize(longMonth(t, v)),
     milestone: (v) => (v === NO_MILESTONE ? t.expenses.noMilestone : t.milestones[v as Milestone].title),
     room: (v) => (v === NO_ROOM ? t.budget.noRoom : (rooms.find((r) => String(r.id) === v)?.name ?? v)),
+    payee: (v) => v || t.expenses.noPayee,
   };
   const values: Record<Facet, string[]> = {
     // Months with expenses in this view, plus any already picked.
     month: [...new Set([...byStatus.map((e) => shownMonth(e, currentMonth)), ...sel.month])].sort(),
     milestone: milestoneValues,
     room: roomValues,
+    payee: payeeValues,
   };
-  // Without rooms, a room filter would only have "No room".
-  const menus = FACETS.filter((f) => f !== "room" || rooms.length > 0 || sel.room.length > 0);
+  // Without rooms (or payees), the filter would only have "No room" ("No payee").
+  const menus = FACETS.filter(
+    (f) => (f !== "room" || rooms.length > 0 || sel.room.length > 0) && (f !== "payee" || payees.length > 0 || sel.payee.length > 0),
+  );
   // Adding from a list of a single room brings that room already chosen.
   const oneRoom = sel.room.length === 1 ? sel.room[0] : null;
 

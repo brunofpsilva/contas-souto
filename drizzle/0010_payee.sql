@@ -1,0 +1,1 @@
+ALTER TABLE "expenses" ADD COLUMN "payee" varchar(60) DEFAULT '' NOT NULL;

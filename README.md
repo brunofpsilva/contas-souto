@@ -19,8 +19,8 @@ It reads account balances and transactions from [Wallet by BudgetBakers](https:/
 
 ## Features
 
-- **Home**: one answer at the top: is there enough money, and how much is left after the last key date. Below it, today's balance, what is still to pay and the next payments.
-- **Expenses**: house expenses, to pay or paid, each tied to a month, to the deed date or to the end of construction, and optionally to a room.
+- **Home**: one answer at the top: is there enough money, and how much is left after the last key date. Below it, today's balance, what is still to pay, the next payments and the payees that cost the most.
+- **Expenses**: house expenses, to pay or paid, each tied to a month, to the deed date or to the end of construction, and optionally to a room and a payee (who is paid). Filters by month, milestone, room and payee.
 - **Forecast**: projected balance month by month, with a chart, the key dates, a minimum-reserve warning and how each figure is estimated. Monthly spending can be adjusted by hand.
 - **Budget**: rooms with a spending limit, compared against what was paid and is still to pay (for comparison only, not part of the forecast), plus totals by category.
 - **Settings**: key dates, minimum reserve, which Wallet accounts count, a manual balance update, theme (system, light or dark), language (Portuguese or English) and sign out.

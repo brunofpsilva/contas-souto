@@ -84,3 +84,19 @@ export function computeBudget(rooms: readonly BudgetRoom[], expenses: readonly B
     },
   };
 }
+
+/** Totals by payee, biggest first. Expenses with no payee stay out. */
+export function totalsByPayee(expenses: readonly (BudgetExpense & { payee: string })[]): (BudgetTotals & { name: string })[] {
+  const sums = new Map<string, { paid: number; unpaid: number; ids: Set<unknown> }>();
+  for (const e of expenses) {
+    if (!e.payee) continue;
+    const s = sums.get(e.payee) ?? { paid: 0, unpaid: 0, ids: new Set() };
+    if (e.status === "paid") s.paid += e.amount;
+    else s.unpaid += e.amount;
+    s.ids.add(e.expenseId ?? e);
+    sums.set(e.payee, s);
+  }
+  return [...sums]
+    .map(([name, s]) => ({ name, paid: round(s.paid), unpaid: round(s.unpaid), total: round(s.paid + s.unpaid), expenseCount: s.ids.size }))
+    .sort((a, b) => b.total - a.total);
+}

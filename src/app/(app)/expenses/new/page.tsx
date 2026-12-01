@@ -5,7 +5,7 @@ import { ExpenseForm } from "@/components/expense-form";
 import { Alert } from "@/components/ui/alert";
 import { getT } from "@/i18n/server";
 import { cycleOf } from "@/lib/cycle";
-import { getMilestoneDates, listRooms } from "@/lib/data";
+import { getMilestoneDates, listPayees, listRooms } from "@/lib/data";
 import { NO_ROOM } from "@/lib/domain";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -13,7 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function NewExpensePage({ searchParams }: PageProps<"/expenses/new">) {
-  const [t, { added, room }, dates, rooms] = await Promise.all([getT(), searchParams, getMilestoneDates(), listRooms()]);
+  const [t, { added, room }, dates, rooms, payees] = await Promise.all([getT(), searchParams, getMilestoneDates(), listRooms(), listPayees()]);
   return (
     <>
       {added && (
@@ -28,11 +28,13 @@ export default async function NewExpensePage({ searchParams }: PageProps<"/expen
         allowAnother
         dates={dates}
         rooms={rooms}
+        payees={payees}
         initial={{
           description: "",
           category: "other",
           // Coming from a list filtered by room (?room=ID), it is already chosen.
           room: typeof room === "string" ? room : NO_ROOM,
+          payee: "",
           note: "",
           version: "",
           payments: [{ id: "", amount: "", month: cycleOf(new Date()), when: "month", paid: false }],

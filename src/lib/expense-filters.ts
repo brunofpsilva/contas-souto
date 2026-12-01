@@ -1,10 +1,10 @@
-// Filters of the expenses list: month, milestone and room, each with several values
+// Filters of the expenses list: month, milestone, room and payee, each with several values
 // (?month=2026-12&month=2027-01). Values of one filter add up (OR); different filters narrow (AND).
 import { NO_ROOM, type Status } from "./domain";
 import { milestoneOf } from "./forecast";
 import { shownMonth } from "./grouping";
 
-export const FACETS = ["month", "milestone", "room"] as const;
+export const FACETS = ["month", "milestone", "room", "payee"] as const;
 export type Facet = (typeof FACETS)[number];
 export type Selection = Record<Facet, string[]>;
 
@@ -17,12 +17,15 @@ export interface Filterable {
   atDeed: boolean;
   atConstructionEnd: boolean;
   roomId: number | null;
+  /** "" = no payee (also its value in the address: ?payee=). */
+  payee: string;
 }
 
 /** The value an expense has for a filter (the month is the one it is listed under). */
 export function facetValue(e: Filterable, facet: Facet, currentMonth: string): string {
   if (facet === "month") return shownMonth(e, currentMonth);
   if (facet === "milestone") return milestoneOf(e) ?? NO_MILESTONE;
+  if (facet === "payee") return e.payee;
   return e.roomId == null ? NO_ROOM : String(e.roomId);
 }
 

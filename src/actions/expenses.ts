@@ -7,8 +7,8 @@ import { db, schema } from "@/db";
 import type { Payment } from "@/db/schema";
 import { getT } from "@/i18n/server";
 import { requireUser } from "@/lib/auth";
-import { getMilestoneDates } from "@/lib/data";
-import { readExpenseForm, validateExpense, type ExpenseErrors, type ExpenseValues, type PaymentData } from "@/lib/validation";
+import { getMilestoneDates, listPayees } from "@/lib/data";
+import { knownSpelling, readExpenseForm, validateExpense, type ExpenseErrors, type ExpenseValues, type PaymentData } from "@/lib/validation";
 
 export type ExpenseFormState = {
   errors: ExpenseErrors;
@@ -50,6 +50,7 @@ export async function createExpense(_previous: ExpenseFormState, form: FormData)
   const r = validateExpense(values, await getMilestoneDates(), t);
   if (!r.ok) return { errors: r.errors, values };
   if (!(await roomExists(r.expense.roomId))) return { errors: { roomId: t.expenseForm.roomGone }, values };
+  r.expense.payee = knownSpelling(r.expense.payee, await listPayees());
 
   await db.transaction(async (tx) => {
     const [{ id }] = await tx
@@ -75,6 +76,7 @@ export async function updateExpense(id: number, _previous: ExpenseFormState, for
   const r = validateExpense(values, await getMilestoneDates(), t);
   if (!r.ok) return { errors: r.errors, values };
   if (!(await roomExists(r.expense.roomId))) return { errors: { roomId: t.expenseForm.roomGone }, values };
+  r.expense.payee = knownSpelling(r.expense.payee, await listPayees());
 
   // Payments sent with an id are updated, without one are added, and the ones not sent are deleted.
   const outcome = await db.transaction(async (tx) => {
