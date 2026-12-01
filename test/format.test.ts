@@ -99,4 +99,21 @@ describe("statusText", () => {
     const g = computeForecast({ today, available: 1000, expenses: [...exp, { amount: 2000, month: "2026-12", status: "planned" }], ...dates });
     expect(statusText(pt, g.summary, g).text).toBe("Falta dinheiro em dezembro de 2026");
   });
+
+  test("with a simulation, the chance of reaching the last milestone", () => {
+    const exp = [{ amount: 800, month: "2026-12", status: "planned" as const, atDeed: true }];
+    const f = computeForecast({ today, available: 2000, reserve: 500, expenses: exp, deedDate: "2026-12-05" });
+    const sim = (probability: number) => ({ milestones: [{ kind: "deed" as const, probability, p10: 0, p50: 0, p90: 0 }] });
+    expect(statusText(pt, f.summary, f, sim(0.872))).toEqual({ text: "87% de probabilidade de chegar à escritura com a reserva intacta", tone: "ok" });
+    expect(statusText(en, f.summary, f, sim(0.6))).toEqual({ text: "60% chance of reaching the deed signing with the reserve intact", tone: "warning" });
+    // Never 0% or 100%.
+    expect(statusText(pt, f.summary, f, sim(1)).text).toMatch(/^99% /);
+    expect(statusText(pt, f.summary, f, sim(0)).text).toMatch(/^1% /);
+    expect(statusText(pt, f.summary, f, sim(0.2)).tone).toBe("bad");
+    const noReserve = { ...f, reserve: 0 };
+    expect(statusText(pt, f.summary, noReserve, sim(0.9)).text).toBe("90% de probabilidade de chegar à escritura sem faltar dinheiro");
+    // Nothing to pay: the usual sentence.
+    const empty = computeForecast({ today, available: 2000, expenses: [], deedDate: "2026-12-05" });
+    expect(statusText(pt, empty.summary, empty, sim(0.9)).text).toBe("Nada por pagar");
+  });
 });

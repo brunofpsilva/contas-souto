@@ -11,7 +11,7 @@ export interface BalancePoint {
   key: string;
   /** Projected balance at the end of the month (or today's balance). */
   balance: number;
-  /** Pessimistic and optimistic balance: the band around the line. */
+  /** The band around the line: P10 and P90 of the simulation. */
   range: [number, number];
   income: number;
   spending: number;
@@ -22,7 +22,7 @@ const LABEL = { fill: "var(--ink-muted)", fontSize: 12, fontFamily: "var(--font-
 
 /**
  * Projected balance from today to the end of the forecast: a single series inside a shaded band
- * (pessimistic to optimistic scenario), with the minimum reserve as a dashed line and a vertical line at each milestone (deed and end of construction).
+ * (P10 to P90 of the simulation), with the minimum reserve as a dashed line and a vertical line at each milestone (deed and end of construction).
  */
 export function BalanceChart({
   points,

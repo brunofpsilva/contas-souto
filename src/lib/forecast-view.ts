@@ -4,6 +4,7 @@
 import type { Messages } from "@/i18n/config";
 import type { Forecast } from "./forecast";
 import { capitalize, longMonth, shortDate } from "./format";
+import type { Simulation } from "./simulate";
 import { peaksForCycle, type AnnualIncome, type CurrentCycle, type CycleSpending, type Trend } from "./trend";
 
 const round = (v: number) => Math.round(v * 100) / 100;
@@ -19,14 +20,17 @@ export interface ForecastSums {
   balance: number;
 }
 
-/** The balance chart's points: today, then the end of each month of the forecast. */
-export function balancePoints(f: Forecast, balanceToday: number) {
+/**
+ * The balance chart's points: today, then the end of each month of the forecast. The band is the
+ * simulation's P10–P90 or, without one, the pessimistic to optimistic scenario.
+ */
+export function balancePoints(f: Forecast, balanceToday: number, sim?: Pick<Simulation, "months"> | null) {
   return [
     { key: "today", balance: balanceToday, range: [balanceToday, balanceToday] as [number, number], income: 0, spending: 0, expenses: 0 },
-    ...f.months.map((m) => ({
+    ...f.months.map((m, i) => ({
       key: m.month,
       balance: m.balance ?? 0,
-      range: [m.balancePessimistic ?? 0, m.balanceOptimistic ?? 0] as [number, number],
+      range: (sim ? [sim.months[i].p10, sim.months[i].p90] : [m.balancePessimistic ?? 0, m.balanceOptimistic ?? 0]) as [number, number],
       income: m.expectedIncome,
       spending: m.expectedSpending,
       expenses: m.expenses,

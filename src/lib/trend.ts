@@ -14,8 +14,8 @@
 //   balance already includes the rest). The day-to-day spending still to come is the median of
 //   what was spent, in the window's cycles, over the same last days of the cycle (by the real
 //   date, which may be in the note).
-// - The optimistic/pessimistic scenarios are shown as the band in the balance chart and as the
-//   worst case under each milestone on Home.
+// - The optimistic/pessimistic scenarios only explain the range of each component; the chart's band
+//   and the chance of reaching the milestones come from the simulation (simulate.ts).
 //
 // Everything shown on screen is returned as ids and numbers; the words come from src/i18n.
 

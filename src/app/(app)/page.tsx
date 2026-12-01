@@ -11,6 +11,7 @@ import { getT } from "@/i18n/server";
 import { computeBudget, totalsByPayee } from "@/lib/budget";
 import { getAccounts, getMilestoneDates, getTrend, listPayments, listRooms } from "@/lib/data";
 import { computeForecast } from "@/lib/forecast";
+import { simulate } from "@/lib/simulate";
 import { balancePoints } from "@/lib/forecast-view";
 import { capitalize, formatDateTime, shortDate, statusText } from "@/lib/format";
 import { afterMilestones, milestoneCards } from "@/lib/home";
@@ -46,8 +47,9 @@ export default async function HomePage() {
     ...dates,
     flows: trend.flows,
   });
+  const sim = simulate(f, trend);
   const s = f.summary;
-  const headline = statusText(t, s, f);
+  const headline = statusText(t, s, f, sim);
   const committed = s.paid + s.unpaid;
   const finalBalance = s.finalBalance ?? 0;
   const cards = milestoneCards(f, expenses, dayOf(new Date()));
@@ -65,7 +67,7 @@ export default async function HomePage() {
       toPay: c.toPay,
       count: c.toPayCount,
       balance: c.balanceAfter,
-      worst: c.worstAfter,
+      worst: sim?.milestones.find((x) => x.kind === c.kind)?.p10 ?? null,
       tone: c.tone,
       items: items(c.items),
     })),
@@ -198,7 +200,7 @@ export default async function HomePage() {
         >
           <Card className="py-3 pr-2 pl-1">
             <BalanceChart
-              points={balancePoints(f, s.available)}
+              points={balancePoints(f, s.available, sim)}
               reserve={f.reserve}
               milestones={f.milestones.map((x) => ({ key: x.month, title: t.milestones[x.kind].title }))}
               className="md:h-full md:min-h-52"

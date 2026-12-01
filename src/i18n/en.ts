@@ -94,6 +94,7 @@ export const en: Messages = {
     deed: {
       title: "Deed",
       at: "at the deed signing",
+      reach: "the deed signing",
       after: "after the deed",
       noDate: "No deed date.",
       missingDate: "No deed date yet. Set it in Settings.",
@@ -102,6 +103,7 @@ export const en: Messages = {
     construction: {
       title: "End of construction",
       at: "at the end of construction",
+      reach: "the end of construction",
       after: "after construction",
       noDate: "No end of construction date.",
       missingDate: "No end of construction date yet. Set it in Settings.",
@@ -114,6 +116,7 @@ export const en: Messages = {
     short: (when) => `Not enough money ${when}`,
     belowReserve: (when) => `Below the reserve ${when}`,
     ok: "Enough for everything",
+    chance: (percent, milestone, reserve) => `${percent}% chance of reaching ${milestone} ${reserve ? "with the reserve intact" : "without running short"}`,
     nothingToPay: "Nothing to pay",
     noBalances: "No balances",
   },
