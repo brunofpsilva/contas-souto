@@ -86,10 +86,12 @@ export default async function HomePage() {
   const budget = computeBudget(rooms, expenses);
   const topRooms = [...budget.rooms].sort((a, b) => b.total - a.total).slice(0, TOP_ROOMS);
   const payees = totalsByPayee(expenses);
+  const sumOf = (f: (p: (typeof payees)[number]) => number) => Math.round(payees.reduce((s, p) => s + f(p), 0) * 100) / 100;
+  const payeesTotal = { paid: sumOf((p) => p.paid), unpaid: sumOf((p) => p.unpaid), total: sumOf((p) => p.total), count: sumOf((p) => p.expenseCount) };
 
   return (
-    // Phones: one column in code order (summary, milestones, chart, rooms).
-    // From md up, two rows on the same 5/7 columns: summary and chart, then milestones and rooms.
+    // Phones: one column in code order (summary, milestones, chart, payees, rooms).
+    // From md up, two rows on the same 5/7 columns (summary and chart, then milestones and rooms), then payees full width.
     <div className="grid gap-6 md:grid-cols-12 md:items-start">
       {/* Summary and chart stretch to the same height, so both cards line up top and bottom. */}
       <Section id="summary" title={t.home.summary} className="md:col-span-5 md:grid-rows-[auto_1fr] md:self-stretch">
@@ -203,6 +205,103 @@ export default async function HomePage() {
         </Section>
       )}
 
+      {/* Full width under everything on md up (above the rooms on phones): a table, so the amounts line up. */}
+      {payees.length > 0 && (
+        <Section
+          id="payees"
+          title={t.home.payees}
+          className="md:col-span-12 md:row-start-3"
+        >
+          <Card className="overflow-hidden">
+            <table className="w-full text-sm">
+              <thead className="text-ink-muted">
+                <tr className="border-b">
+                  <th scope="col" className="py-2 pl-4 text-left font-normal">
+                    {t.expenses.facets.payee}
+                  </th>
+                  {/* On phones, only the amounts: the % would squeeze the names. */}
+                  <th scope="col" className="hidden py-2 pl-3 text-left font-normal whitespace-nowrap sm:table-cell">
+                    {t.home.paidPercent}
+                  </th>
+                  <th scope="col" className="py-2 pl-3 text-right font-normal whitespace-nowrap">
+                    {t.common.paid}
+                  </th>
+                  <th scope="col" className="py-2 pl-3 text-right font-normal whitespace-nowrap">
+                    {t.common.toPay}
+                  </th>
+                  <th scope="col" className="py-2 pr-4 pl-3 text-right font-normal whitespace-nowrap">
+                    {t.expenseForm.total}
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {payees.map((p) => (
+                  <tr key={p.name}>
+                    <th scope="row" className="pl-4 text-left font-normal">
+                      <Link
+                        href={`/expenses?${new URLSearchParams({ show: "all", payee: p.name })}`}
+                        className="focus-visible:ring-ring/50 grid min-h-12 content-center gap-1 rounded-sm outline-none focus-visible:ring-3 max-sm:py-2"
+                      >
+                        <span className="flex items-center gap-2 text-base font-medium wrap-break-word hover:underline">
+                          <span className="min-w-0">{p.name}</span>
+                          {/* How many expenses, as a count after the name (before it, it read as a rank). */}
+                          <span className="bg-surface-muted text-ink-muted shrink-0 rounded-full px-2 text-xs font-medium tabular-nums" aria-hidden>
+                            {p.expenseCount}
+                          </span>
+                          <span className="sr-only">{t.expenseCount(p.expenseCount)}</span>
+                        </span>
+                        <PaidMeter paid={p.paid} total={p.total} className="sm:hidden" />
+                      </Link>
+                    </th>
+                    <td className="hidden pl-3 sm:table-cell">
+                      <PaidMeter paid={p.paid} total={p.total} />
+                    </td>
+                    <td className="pl-3 text-right whitespace-nowrap">
+                      <Amount v={p.paid} whole className={cn("text-base", p.paid === 0 && "text-ink-muted")} />
+                    </td>
+                    <td className="pl-3 text-right whitespace-nowrap">
+                      <Amount v={p.unpaid} whole className={cn("text-base", p.unpaid === 0 && "text-ink-muted")} />
+                    </td>
+                    <td className="pr-4 pl-3 text-right whitespace-nowrap">
+                      <Amount v={p.total} whole className="text-base font-semibold" />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+              {/* The sum of the rows (expenses with no payee stay out, as in the rows). */}
+              <tfoot className="bg-surface-muted/50 border-t">
+                <tr>
+                  <th scope="row" className="pl-4 text-left font-semibold">
+                    <span className="grid min-h-12 content-center gap-1 max-sm:py-2">
+                      <span className="flex items-center gap-2 text-base">
+                        {t.expenseForm.total}
+                        <span className="bg-surface-muted text-ink-muted rounded-full px-2 text-xs font-medium tabular-nums" aria-hidden>
+                          {payeesTotal.count}
+                        </span>
+                        <span className="sr-only">{t.expenseCount(payeesTotal.count)}</span>
+                      </span>
+                      <PaidMeter paid={payeesTotal.paid} total={payeesTotal.total} className="font-normal sm:hidden" />
+                    </span>
+                  </th>
+                  <td className="hidden pl-3 sm:table-cell">
+                    <PaidMeter paid={payeesTotal.paid} total={payeesTotal.total} />
+                  </td>
+                  <td className="pl-3 text-right whitespace-nowrap">
+                    <Amount v={payeesTotal.paid} whole className="text-base font-semibold" />
+                  </td>
+                  <td className="pl-3 text-right whitespace-nowrap">
+                    <Amount v={payeesTotal.unpaid} whole className="text-base font-semibold" />
+                  </td>
+                  <td className="pr-4 pl-3 text-right whitespace-nowrap">
+                    <Amount v={payeesTotal.total} whole className="text-base font-semibold" />
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </Card>
+        </Section>
+      )}
+
       {topRooms.length > 0 && (
         <Section
           id="rooms"
@@ -253,75 +352,16 @@ export default async function HomePage() {
           )}
         </Section>
       )}
-
-      {/* Full width under everything: a table, so the amounts line up and compare without a scale. */}
-      {payees.length > 0 && (
-        <Section
-          id="payees"
-          title={t.home.payees}
-          className="md:col-span-12"
-        >
-          <Card className="overflow-hidden">
-            <table className="w-full text-sm">
-              <thead className="text-ink-muted">
-                <tr className="border-b">
-                  <th scope="col" className="py-2 pl-4 text-left font-normal">
-                    {t.expenses.facets.payee}
-                  </th>
-                  {/* On phones, only the amounts: the % would squeeze the names. */}
-                  <th scope="col" className="hidden py-2 pl-3 text-left font-normal whitespace-nowrap sm:table-cell">
-                    {t.home.paidPercent}
-                  </th>
-                  <th scope="col" className="py-2 pl-3 text-right font-normal whitespace-nowrap">
-                    {t.common.paid}
-                  </th>
-                  <th scope="col" className="py-2 pl-3 text-right font-normal whitespace-nowrap">
-                    {t.common.toPay}
-                  </th>
-                  <th scope="col" className="py-2 pr-4 pl-3 text-right font-normal whitespace-nowrap">
-                    {t.expenseForm.total}
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {payees.map((p) => (
-                  <tr key={p.name}>
-                    <th scope="row" className="pl-4 text-left font-normal">
-                      <Link
-                        href={`/expenses?${new URLSearchParams({ show: "all", payee: p.name })}`}
-                        className="focus-visible:ring-ring/50 flex min-h-12 items-center gap-2 rounded-sm text-base font-medium wrap-break-word outline-none hover:underline focus-visible:ring-3"
-                      >
-                        <span className="min-w-0">{p.name}</span>
-                        {/* How many expenses, as a count after the name (before it, it read as a rank). */}
-                        <span className="bg-surface-muted text-ink-muted shrink-0 rounded-full px-2 text-xs font-medium tabular-nums" aria-hidden>
-                          {p.expenseCount}
-                        </span>
-                        <span className="sr-only">{t.expenseCount(p.expenseCount)}</span>
-                      </Link>
-                    </th>
-                    {/* How far along: only the paid part is filled, on a neutral track. */}
-                    <td className="hidden pl-3 sm:table-cell">
-                      <span className="text-ink-muted flex items-center gap-2">
-                        <BudgetBar paid={p.paid} unpaid={0} limit={p.total} className="w-24 lg:w-40" />
-                        <span className="w-10 text-right tabular-nums">{p.total > 0 ? Math.round((p.paid / p.total) * 100) : 0}%</span>
-                      </span>
-                    </td>
-                    <td className="pl-3 text-right whitespace-nowrap">
-                      <Amount v={p.paid} whole className={cn("text-base", p.paid === 0 && "text-ink-muted")} />
-                    </td>
-                    <td className="pl-3 text-right whitespace-nowrap">
-                      <Amount v={p.unpaid} whole className={cn("text-base", p.unpaid === 0 && "text-ink-muted")} />
-                    </td>
-                    <td className="pr-4 pl-3 text-right whitespace-nowrap">
-                      <Amount v={p.total} whole className="text-base font-semibold" />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </Card>
-        </Section>
-      )}
     </div>
+  );
+}
+
+/** How much of a total is paid: a short bar on a neutral track (only the paid part filled) and the %. */
+function PaidMeter({ paid, total, className }: { paid: number; total: number; className?: string }) {
+  return (
+    <span className={cn("text-ink-muted flex items-center gap-2 text-sm", className)}>
+      <BudgetBar paid={paid} unpaid={0} limit={total} className="w-24 lg:w-40" />
+      <span className="w-10 text-right tabular-nums">{total > 0 ? Math.round((paid / total) * 100) : 0}%</span>
+    </span>
   );
 }
