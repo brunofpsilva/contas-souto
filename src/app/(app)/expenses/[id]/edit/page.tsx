@@ -31,8 +31,10 @@ export default async function EditExpensePage({ params }: PageProps<"/expenses/[
   if (!e) notFound();
 
   const name = (email: string) => names.get(email) ?? email;
+  // "Paga por…" for the expense; "Pago por…" for one of several payments (Portuguese agreement).
+  const paidBy = payments.length > 1 ? t.expenses.paymentPaidBy : t.expenses.paidBy;
   const paidNotes = Object.fromEntries(
-    payments.flatMap((x) => (x.status === "paid" && x.paidBy && x.paidAt ? [[String(x.id), t.expenses.paidBy(name(x.paidBy), shortDate(t, dayOf(x.paidAt)))]] : [])),
+    payments.flatMap((x) => (x.status === "paid" && x.paidBy && x.paidAt ? [[String(x.id), paidBy(name(x.paidBy), shortDate(t, dayOf(x.paidAt)))]] : [])),
   );
 
   return (

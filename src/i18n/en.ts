@@ -158,6 +158,7 @@ export const en: Messages = {
     added: "Expense added.",
     createdBy: (name) => `Created by ${name}`,
     paidBy: (name, date) => `Paid by ${name} on ${date}`,
+    paymentPaidBy: (name, date) => `Paid by ${name} on ${date}`,
     delete: "Delete expense",
     deleteConfirm: (description) => `Delete ${quote(description)}?`,
     gone: "This expense no longer exists.",
@@ -186,6 +187,7 @@ export const en: Messages = {
     installmentsHint: "The total is split into equal parts. You can adjust each one.",
     installmentTitle: (i) => `Installment ${i}`,
     paid: "Paid",
+    paymentPaid: "Paid",
     paidKept: "Paid installments aren't removed. Untick “Paid” first.",
   },
 

@@ -161,12 +161,14 @@ export const pt = {
     empty: { unpaid: "Nada por pagar.", paid: "Ainda não há despesas pagas.", all: "Ainda não há despesas." },
     overdue: (month: string) => `Atrasada · ${month}`,
     paidBadge: "Paga",
-    installment: (i: number, n: number) => `Prestação ${i}/${n}`,
+    installment: (i: number, n: number) => `Pagamento ${i}/${n}`,
     /** Before the whole amount of an expense in installments: "de 1 350,00 €". */
     ofTotal: "de",
     added: "Despesa adicionada.",
     createdBy: (name: string) => `Criada por ${name}`,
     paidBy: (name: string, date: string) => `Paga por ${name} a ${date}`,
+    /** The same, for one of several payments of an expense. */
+    paymentPaidBy: (name: string, date: string) => `Pago por ${name} a ${date}`,
     delete: "Apagar despesa",
     deleteConfirm: (description: string) => `Apagar ${quote(description)}?`,
     gone: "Esta despesa já não existe.",
@@ -191,11 +193,13 @@ export const pt = {
     payee: "Entidade (a quem se paga)",
     payeePlaceholder: "Ex.: Empreiteiro, IKEA",
     total: "Total",
-    installments: "Prestações",
+    installments: "Pagamentos",
     installmentsHint: "O total divide-se em partes iguais. Podes ajustar cada uma.",
-    installmentTitle: (i: number) => `${i}.ª prestação`,
+    installmentTitle: (i: number) => `${i}.º pagamento`,
     paid: "Paga",
-    paidKept: "As prestações pagas não se apagam. Desmarca «Paga» primeiro.",
+    /** The same checkbox, on one of several payments. */
+    paymentPaid: "Pago",
+    paidKept: "Os pagamentos marcados como pagos não se apagam. Desmarca «Pago» primeiro.",
   },
 
   validation: {
@@ -219,7 +223,7 @@ export const pt = {
     spendingInvalid: (month: string) => `O valor de ${month} tem de ser um número igual ou maior que zero.`,
     spendingTooLarge: (month: string) => `O valor de ${month} é demasiado grande.`,
     paymentsRequired: "É preciso pelo menos um pagamento.",
-    paymentsTooMany: (max: number) => `No máximo ${max} prestações.`,
+    paymentsTooMany: (max: number) => `No máximo ${max} pagamentos.`,
   },
 
   forecast: {
