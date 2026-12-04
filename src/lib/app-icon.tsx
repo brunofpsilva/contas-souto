@@ -1,9 +1,10 @@
-// Drawing of the app icon (used by icon.tsx and apple-icon.tsx).
+// Drawing of the app icon (used by icon.tsx, apple-icon.tsx and the iPhone launch screens).
 // The text stays within the central 70%, so it also works as a "maskable" icon.
 // The colours are the light theme's brand colours (an icon has only one version).
 import { COLORS } from "./theme";
 
-export function AppIcon({ size }: { size: number }) {
+/** `radius` rounds the corners; by default only the small icon (the browser tab's) has them. */
+export function AppIcon({ size, radius }: { size: number; radius?: number }) {
   const small = size < 64;
   return (
     <div
@@ -16,7 +17,7 @@ export function AppIcon({ size }: { size: number }) {
         justifyContent: "center",
         background: COLORS.light.brand,
         color: COLORS.light.onBrand,
-        borderRadius: small ? size * 0.2 : 0,
+        borderRadius: radius ?? (small ? size * 0.2 : 0),
         fontWeight: 700,
         letterSpacing: "-0.02em",
         lineHeight: 1,
