@@ -3,6 +3,7 @@ import { Instrument_Sans } from "next/font/google";
 import { cookies } from "next/headers";
 import { I18nProvider } from "@/i18n/client";
 import { LOCALE_COOKIE, messagesFor, readLocale } from "@/i18n/config";
+import { STARTUP_IMAGES } from "@/lib/splash";
 import { COLORS, readTheme, THEME_COOKIE } from "@/lib/theme";
 import "./globals.css";
 
@@ -15,8 +16,9 @@ export async function generateMetadata(): Promise<Metadata> {
     title: { default: t.app.name, template: `%s · ${t.app.name}` },
     description: t.app.description,
     applicationName: t.app.name,
-    // On the iPhone home screen it opens as an app, without the Safari bar.
-    appleWebApp: { capable: true, title: t.app.name, statusBarStyle: "default" },
+    // On the iPhone home screen it opens as an app, without the Safari bar, and with a launch
+    // screen in the app's colours instead of a white one (src/lib/splash.ts).
+    appleWebApp: { capable: true, title: t.app.name, statusBarStyle: "default", startupImage: STARTUP_IMAGES },
     // iOS doesn't turn values like "912 345 678" into phone links.
     formatDetection: { telephone: false, email: false, address: false },
   };

@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { HiddenBalancesProvider } from "@/components/hidden-balances";
 import { BottomNav, DesktopTitle, Header } from "@/components/navigation";
+import { RefreshOnReturn } from "@/components/refresh-on-return";
 import { requireUser } from "@/lib/auth";
 import { HIDE_BALANCES_COOKIE } from "@/lib/privacy";
 import { SIDES } from "@/lib/routes";
@@ -18,6 +19,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         {children}
       </main>
       <BottomNav />
+      <RefreshOnReturn />
     </HiddenBalancesProvider>
   );
 }

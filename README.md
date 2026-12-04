@@ -30,7 +30,7 @@ It reads account balances and transactions from [Wallet by BudgetBakers](https:/
 - **Settings**: key dates, minimum reserve, which Wallet accounts count, a manual balance update, theme (system, light or dark), language (Portuguese or English) and sign out.
 - Income and monthly spending are estimated from the last 12 months of real Wallet transactions.
 - Every text is in `src/i18n/` (`pt.ts` and `en.ts`, with the same keys); dates and amounts follow the language too.
-- Google login restricted to an email allow-list; installable as a PWA, designed for phones first.
+- Google login restricted to an email allow-list; installable as a PWA, designed for phones first. On an iPhone: open it in Safari, then Share → Add to Home Screen. It opens without the Safari bar, with a launch screen in the light or dark theme, and reloads the data when it comes back after 5 minutes or more in the background.
 
 ## Stack
 
