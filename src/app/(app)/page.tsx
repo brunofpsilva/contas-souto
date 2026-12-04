@@ -9,7 +9,8 @@ import { Section } from "@/components/section";
 import { Card } from "@/components/ui/card";
 import { getT } from "@/i18n/server";
 import { computeBudget, totalsByPayee } from "@/lib/budget";
-import { getAccounts, getMilestoneDates, getTrend, listPayments, listRooms } from "@/lib/data";
+import { getAccounts, getMilestoneDates, getTrend, listOffers, listPayments, listRooms } from "@/lib/data";
+import { monthlyCost, sortOffers } from "@/lib/mortgage";
 import { computeForecast } from "@/lib/forecast";
 import { simulate } from "@/lib/simulate";
 import { balancePoints } from "@/lib/forecast-view";
@@ -31,7 +32,7 @@ const TOP_ROOMS = 4;
  * the rooms that cost the most, and how much of each payee is paid. The expense lists are in the other tabs.
  */
 export default async function HomePage() {
-  const [t, expenses, accounts, status, dates, trend, rooms] = await Promise.all([
+  const [t, expenses, accounts, status, dates, trend, rooms, offers] = await Promise.all([
     getT(),
     listPayments(),
     getAccounts(),
@@ -39,7 +40,11 @@ export default async function HomePage() {
     getMilestoneDates(),
     getTrend(),
     listRooms(),
+    listOffers(),
   ]);
+  // Offers still in play; the cheapest per month among the reviewed ones.
+  const liveOffers = offers.filter((o) => o.status === "review" || o.status === "active" || o.status === "chosen");
+  const lowest = sortOffers(liveOffers.filter((o) => o.status !== "review"))[0];
   const f = computeForecast({
     expenses,
     available: accounts.available,
@@ -169,7 +174,9 @@ export default async function HomePage() {
         </Card>
       </Section>
 
-      <Section id="milestones" title={t.home.milestones} className="md:col-span-5 md:row-start-2">
+      {/* Milestones and the mortgage share the left column (the mortgage pays at the deed). */}
+      <div className="grid content-start gap-6 md:col-span-5 md:row-start-2">
+      <Section id="milestones" title={t.home.milestones}>
         {steps.length > 0 ? (
           <MilestoneTable rows={steps} reserve={f.reserve} />
         ) : (
@@ -187,6 +194,32 @@ export default async function HomePage() {
           </Card>
         )}
       </Section>
+
+      <Section id="mortgage" title={t.home.mortgage}>
+        <Card>
+          <Link
+            href={liveOffers.length ? "/mortgage" : "/mortgage/new"}
+            className="focus-visible:ring-ring/50 hover:bg-surface-muted/50 flex min-h-14 items-center justify-between gap-3 rounded-xl px-4 py-2 outline-none focus-visible:ring-3"
+          >
+            {lowest ? (
+              <span className="grid min-w-0 gap-0.5">
+                <span className="font-medium">{t.mortgage.offerCount(liveOffers.length)}</span>
+                <span className="text-ink-muted text-sm">
+                  {t.mortgage.lowest(lowest.bank)} <Amount v={monthlyCost(lowest)} whole />
+                  {t.mortgage.perMonth}
+                </span>
+              </span>
+            ) : (
+              <span>{liveOffers.length ? t.mortgage.offerCount(liveOffers.length) : t.mortgage.noOffers}</span>
+            )}
+            <span className="text-brand flex shrink-0 items-center gap-1 font-medium">
+              {liveOffers.length ? t.common.view : t.mortgage.addOffer}
+              <ChevronRight className="size-4" aria-hidden />
+            </span>
+          </Link>
+        </Card>
+      </Section>
+      </div>
 
       {s.available != null && f.months.length > 0 && (
         <Section

@@ -254,7 +254,7 @@ Migração nova, gerada com `npm run db:generate`.
 | `amount` | numeric(12,2) | |
 | `termMonths` | integer | |
 | `rateType` | enum `variable`, `fixed`, `mixed` | |
-| `index` | enum `euribor_3m`, `euribor_6m`, `euribor_12m` | Nula na fixa. |
+| `rateIndex` | enum `euribor_3m`, `euribor_6m`, `euribor_12m` | Nula na fixa. |
 | `indexValue`, `spread`, `fixedRate`, `tan`, `taeg` | numeric(6,3) | Percentagens. |
 | `fixedYears` | integer | Só na mista. |
 | `installment`, `installmentAfter` | numeric(12,2) | `installmentAfter` só na mista. |
@@ -274,17 +274,17 @@ Cada PR deixa a app a funcionar e passa `typecheck`, `lint` e `test`. Textos sem
 |---|---|---|---|
 | 0 | "Pagamento" nas despesas e este documento | XS | Nenhum |
 | 1 | Compra da casa, tabela das propostas, Nova proposta, lista em `/mortgage`, cartão no Início | M | Baixo |
-| 2 | `mortgage.ts` e testes, verificação da prestação, ordenação e avisos, Comparar no desktop, versões | M | Médio |
-| 3 | Escolher proposta → previsão: pagamentos "Do crédito", gasto mensal, "Com esta proposta", aviso sem crédito | M | Alto |
-| 4 | Conector: `/api/mcp`, duas ferramentas, «Por rever» e ecrã Rever | S–M | Médio |
+| 2 | Conector: `/api/mcp`, duas ferramentas, «Por rever» e ecrã Rever | S–M | Médio |
+| 3 | Contas do crédito e testes, verificação da prestação, avisos, Comparar no desktop, versões | M | Médio |
+| 4 | Escolher proposta → previsão: pagamentos "Do crédito", gasto mensal, "Com esta proposta", aviso sem crédito | M | Alto |
 
-O 1 e o 2 já são úteis sozinhos. O 4 é independente do 3.
+O conector vem logo a seguir à base, para as simulações que já chegaram entrarem pelo Claude. O 3 precisa de uma FINE real para afinar a verificação. O 4 vem no fim.
 
 ## 11. Riscos
 
 | Risco | Como se reduz |
 |---|---|
-| Partir a previsão no PR 3 | Os testes de `forecast`, `simulate`, `home` e `forecast-view` continuam a passar; testes novos para os pagamentos "Do crédito" e o gasto mensal. |
+| Partir a previsão no PR 4 | Os testes de `forecast`, `simulate`, `home` e `forecast-view` continuam a passar; testes novos para os pagamentos "Do crédito" e o gasto mensal. |
 | Contas do crédito diferentes das do banco | Os números do banco mandam; as contas da app só avisam, com tolerância. |
 | Prestação contada a dobrar depois da escritura | Regra em `trend-rules.ts` antes da primeira prestação real ([secção 7](#7-previsão)). |
 | Endpoint público do conector | Segredo próprio, só duas ferramentas, só grava propostas por rever. |

@@ -27,5 +27,27 @@ export const PAYEE_MAX = 60;
 /** Most payments (installments) an expense can have. */
 export const PAYMENTS_MAX = 60;
 
+// Mortgage offers (docs/credito-habitacao.md).
+/** What a bank sent: a simulation, an approval or the FINE. */
+export const OFFER_PHASES = ["simulation", "approved", "fine"] as const;
+export type OfferPhase = (typeof OFFER_PHASES)[number];
+/** "review" only comes from Claude (the connector); at most one offer is "chosen". */
+export const OFFER_STATUSES = ["review", "active", "chosen", "rejected", "archived"] as const;
+export type OfferStatus = (typeof OFFER_STATUSES)[number];
+export const OFFER_SOURCES = ["manual", "claude"] as const;
+export type OfferSource = (typeof OFFER_SOURCES)[number];
+export const RATE_TYPES = ["variable", "fixed", "mixed"] as const;
+export type RateType = (typeof RATE_TYPES)[number];
+export const RATE_INDEXES = ["euribor_3m", "euribor_6m", "euribor_12m"] as const;
+export type RateIndex = (typeof RATE_INDEXES)[number];
+
+export const BANK_MAX = 60;
+export const COST_NAME_MAX = 60;
+export const CONDITION_MAX = 120;
+/** Most rows of upfront costs, and of conditions, an offer can have. */
+export const OFFER_ROWS_MAX = 20;
+/** Longest term, in months (50 years). */
+export const TERM_MAX = 600;
+
 /** Form and URL value for expenses with no room (not a table row; it can't be deleted). */
 export const NO_ROOM = "none";

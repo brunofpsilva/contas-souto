@@ -36,6 +36,10 @@ const ROUTES: [RegExp, Route][] = [
   [/^\/budget$/, { title: "budget", tab: "/budget", help: "budget" }],
   [/^\/budget\/edit$/, { title: "editRooms", tab: "/budget", parent: "/budget" }],
   [/^\/settings$/, { title: "settings", tab: null }],
+  // The mortgage hangs from Home: it is a decision of a few weeks, not a tab.
+  [/^\/mortgage$/, { title: "mortgage", tab: "/", parent: "/" }],
+  [/^\/mortgage\/new$/, { title: "newOffer", tab: "/", parent: "/mortgage" }],
+  [/^\/mortgage\/\d+$/, { title: "editOffer", tab: "/", parent: "/mortgage" }],
 ];
 
 /** Route of a path; unknown paths get the app's name as the title (null). */
