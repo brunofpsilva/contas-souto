@@ -407,7 +407,7 @@ function PaymentRow({
         <div className={cn("flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 px-1", single ? "sm:col-span-2" : "sm:mt-5")}>
           <div className="flex items-center gap-3">
             <Checkbox id={id("paid")} name={name("paid")} checked={row.paid} onCheckedChange={(c) => onChange({ paid: c === true })} />
-            <Label htmlFor={id("paid")}>{f.paid}</Label>
+            <Label htmlFor={id("paid")}>{single ? f.paid : f.paymentPaid}</Label>
           </div>
           {row.paid && paidNote && <span className="text-ink-muted text-sm">{paidNote}</span>}
         </div>
