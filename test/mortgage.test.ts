@@ -3,7 +3,7 @@ import { en } from "@/i18n/en";
 import { pt } from "@/i18n/pt";
 import { euriborMonthFor, euriborOn, latestEuribor, parseEcbCsv, type EuriborHistory } from "@/lib/euribor";
 import { formatPercent } from "@/lib/format";
-import { deedCosts, purchaseTaxes } from "@/lib/house-taxes";
+import { purchaseTaxes } from "@/lib/house-taxes";
 import { hasStampDuty, isExpired, offerEuribor, perMonth, rateSummary, resolveOffer, sortOffers, type OfferFigures } from "@/lib/mortgage";
 import { annuity, aprc, balanceAfter, loanStampDuty } from "@/lib/mortgage-math";
 import { EMPTY_OFFER, offerFigures, readOfferForm, validateHousePurchase, validateOffer, type OfferValues } from "@/lib/offer-validation";
@@ -171,14 +171,14 @@ describe("validateHousePurchase", () => {
   test("all empty is allowed", () => {
     expect(validateHousePurchase({ housePrice: "", depositPaid: "" }, pt)).toEqual({
       ok: true,
-      purchase: { housePrice: null, depositPaid: null, youngBuyerShare: 0, deedCosts: null },
+      purchase: { housePrice: null, depositPaid: null, youngBuyerShare: 0 },
     });
   });
 
   test("reads euros", () => {
-    expect(validateHousePurchase({ housePrice: "250 000", depositPaid: "25.000", youngBuyerShare: "0.5", deedCosts: "1 150,50" }, pt)).toEqual({
+    expect(validateHousePurchase({ housePrice: "250 000", depositPaid: "25.000", youngBuyerShare: "0.5" }, pt)).toEqual({
       ok: true,
-      purchase: { housePrice: 250000, depositPaid: 25000, youngBuyerShare: 0.5, deedCosts: 1150.5 },
+      purchase: { housePrice: 250000, depositPaid: 25000, youngBuyerShare: 0.5 },
     });
   });
 
@@ -188,13 +188,6 @@ describe("validateHousePurchase", () => {
       return r.ok ? r.purchase.youngBuyerShare : null;
     };
     expect([share("0"), share("0.5"), share("1"), share("2"), share("")]).toEqual([0, 0.5, 1, 0, 0]);
-  });
-
-  test("the deed can't be negative", () => {
-    expect(validateHousePurchase({ housePrice: "", depositPaid: "", deedCosts: "-10" }, pt)).toEqual({
-      ok: false,
-      errors: { deedCosts: pt.validation.amountNegative },
-    });
   });
 
   test("the deposit can't be more than the price", () => {
@@ -294,22 +287,6 @@ describe("purchase taxes", () => {
     [250000, 0.5, 3521.02, 1000],
   ])("%d € with %d IMT Jovem -> IMT %d, stamp duty %d", (price, share, imt, stampDuty) => {
     expect(purchaseTaxes(price, share)).toEqual({ imt, stampDuty });
-  });
-});
-
-describe("deedCosts", () => {
-  test.each([
-    // Casa Pronta with a loan: 700 €, the two registrations included.
-    [250000, 0, 700, 0],
-    // Young buyers: the registrations (225 € each) are exempt up to the 4th IMT bracket...
-    [250000, 1, 250, 450],
-    [330539, 1, 250, 450],
-    // ...half when only one of the couple qualifies...
-    [250000, 0.5, 475, 225],
-    // ...and none above it.
-    [330540, 1, 700, 0],
-  ])("%d € with %d IMT Jovem -> %d € (%d € off)", (price, share, total, youngDiscount) => {
-    expect(deedCosts(price, share)).toEqual({ total, youngDiscount });
   });
 });
 

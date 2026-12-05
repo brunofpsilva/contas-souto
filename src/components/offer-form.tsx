@@ -5,6 +5,7 @@ import { useActionState, useState } from "react";
 import type { OfferFormState } from "@/actions/mortgage";
 import { ActionBar } from "@/components/action-bar";
 import { Field, UnitInput } from "@/components/field";
+import { HelpPopover } from "@/components/help-popover";
 import { SegmentedChoice } from "@/components/segmented";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -15,6 +16,7 @@ import { useT } from "@/i18n/client";
 import { BANK_MAX, CONDITION_MAX, COST_NAME_MAX, NOTE_MAX, OFFER_ROWS_MAX, RATE_INDEXES, RATE_TYPES, TERM_MAX, type RateType } from "@/lib/domain";
 import { euriborOn, type EuriborHistory } from "@/lib/euribor";
 import { fieldNumber, formatEuros, formatPercent, monthYear } from "@/lib/format";
+import { YOUNG_EXEMPT_UP_TO } from "@/lib/house-taxes";
 import { dayOf } from "@/lib/months";
 import { resolveOffer, type Figure } from "@/lib/mortgage";
 import { offerFigures, RATE_FIELDS, type OfferErrors, type OfferValues } from "@/lib/offer-validation";
@@ -282,9 +284,13 @@ function OfferFields({ v, errors, banks, history }: { v: OfferValues; errors: Of
         <Input id="validUntil" name="validUntil" type="date" defaultValue={v.validUntil} min="2020-01-01" max="2100-12-31" {...err("validUntil").invalid} />
       </Field>
 
-      {/* Costs at the deed: a name and an amount per row. */}
-      <fieldset className="grid min-w-0 gap-2">
-        <legend className="mb-1.5 text-sm leading-none font-medium">{f.upfrontCosts}</legend>
+      {/* Costs at the deed: a name and an amount per row. The "(i)" sits on the legend's line, outside it
+          (inside, its name would join the group's); floated, the legend is inside the box and they line up. */}
+      <fieldset className="relative grid min-w-0 gap-2">
+        <legend className="float-left text-sm leading-none font-medium">{f.upfrontCosts}</legend>
+        <HelpPopover label={f.upfrontCostsHelpLabel} className="absolute -top-[15px] -right-3">
+          {f.upfrontCostsHelp(formatEuros(t, YOUNG_EXEMPT_UP_TO, { whole: true }))}
+        </HelpPopover>
         {/* The stamp duty on the loan, worked out by the app unless a row already has it. */}
         {resolved?.loanStampDuty != null && (
           <div className="grid gap-1">

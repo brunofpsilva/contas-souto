@@ -254,18 +254,12 @@ export const pt = {
     youngBuyerShares: { none: "Não se aplica", half: "Metade da casa", all: "Toda a casa" },
     youngBuyerShareHelpLabel: "Quem tem IMT Jovem",
     youngBuyerShareHelp: "Até 35 anos, na primeira casa. Num casal em que só um cumpre, é metade.",
-    deedCosts: "Escritura e registos",
-    deedCostsHelpLabel: "Como se calcula a escritura",
-    deedCostsHelp: (price: string, discount: string | null) =>
-      discount
-        ? `Em branco, é o preço do Casa Pronta para compra com crédito: ${price}, menos ${discount} dos registos, isentos para jovens. Num notário ou no banco, escreve-se o valor.`
-        : `Em branco, é o preço do Casa Pronta para compra com crédito: ${price}. Num notário ou no banco, escreve-se o valor.`,
-    purchaseCosts: "Custos da compra",
+    purchaseTaxes: "Impostos na compra",
     imt: "IMT",
     stampDuty: "Imposto do Selo",
-    purchaseTotal: "Total",
-    purchaseCostsHelpLabel: "De onde vêm estes valores",
-    taxesNote: (year: number) => `Tabelas de ${year}, para habitação própria e permanente no Continente. Os custos do crédito estão em cada simulação.`,
+    purchaseTaxesHelpLabel: "De onde vêm estes valores",
+    taxesNote: (year: number) =>
+      `Tabelas de ${year}, para habitação própria e permanente no Continente. A escritura, os registos e os custos do crédito estão em cada simulação.`,
     approx: "≈ ",
     offers: "Simulações",
     noOffers: "Ainda não há simulações.",
@@ -332,6 +326,9 @@ export const pt = {
       otherMonthlyHint: "Conta, cartão ou outros produtos exigidos.",
       mtic: "MTIC (custo total)",
       upfrontCosts: "Custos na escritura",
+      upfrontCostsHelpLabel: "O que entra nos custos na escritura",
+      upfrontCostsHelp: (limit: string) =>
+        `O que a FINE indica para a escritura: escritura ou documento particular autenticado, registos, certidões e comissões. O Imposto do Selo do crédito é somado pela app; o IMT e o Imposto do Selo da compra estão na Compra da casa. Até 35 anos, na primeira casa e até ${limit}, os registos da compra e da hipoteca são isentos (Decreto-Lei 48‑D/2024), mesmo que a FINE os cobre.`,
       costName: "Custo",
       costPlaceholder: "Ex.: Avaliação",
       costAmount: "Valor",

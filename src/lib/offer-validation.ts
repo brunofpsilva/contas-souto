@@ -343,23 +343,21 @@ export interface HousePurchase {
   depositPaid: number | null;
   /** Part of the house bought with IMT Jovem: 0, 0.5 or 1. */
   youngBuyerShare: number;
-  /** The deed and its registrations, typed; null = worked out (Casa Pronta). */
-  deedCosts: number | null;
 }
 
 /** The choices for the part of the house with IMT Jovem. */
 export const YOUNG_SHARES = [0, 0.5, 1] as const;
 
-/** Price, deposit and deed (euros), each can be left empty, and the part with IMT Jovem. */
+/** Price and deposit (euros), each can be left empty, and the part with IMT Jovem. */
 export function validateHousePurchase(
-  input: { housePrice: unknown; depositPaid: unknown; youngBuyerShare?: unknown; deedCosts?: unknown },
+  input: { housePrice: unknown; depositPaid: unknown; youngBuyerShare?: unknown },
   t: Messages,
 ): { ok: true; purchase: HousePurchase } | { ok: false; errors: Partial<Record<keyof HousePurchase, string>> } {
   const v = t.validation;
   const errors: Partial<Record<keyof HousePurchase, string>> = {};
   const empty = (x: unknown) => x == null || (typeof x === "string" && !x.trim());
 
-  const money = (key: "housePrice" | "depositPaid" | "deedCosts"): number | null => {
+  const money = (key: "housePrice" | "depositPaid"): number | null => {
     if (empty(input[key])) return null;
     const n = parseAmount(input[key]);
     if (n == null) errors[key] = v.amountNotNumber;
@@ -370,12 +368,11 @@ export function validateHousePurchase(
   };
   const housePrice = money("housePrice");
   const depositPaid = money("depositPaid");
-  const deedCosts = money("deedCosts");
   if (housePrice != null && depositPaid != null && depositPaid > housePrice) errors.depositPaid = v.depositOverPrice;
 
   // A select: anything else (an old form, a hand-made request) counts as none.
   const youngBuyerShare = YOUNG_SHARES.find((s) => String(s) === String(input.youngBuyerShare ?? "")) ?? 0;
 
   if (Object.keys(errors).length) return { ok: false, errors };
-  return { ok: true, purchase: { housePrice, depositPaid, youngBuyerShare, deedCosts } };
+  return { ok: true, purchase: { housePrice, depositPaid, youngBuyerShare } };
 }

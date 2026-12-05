@@ -242,18 +242,11 @@ export const en: Messages = {
     youngBuyerShares: { none: "Doesn't apply", half: "Half the house", all: "Whole house" },
     youngBuyerShareHelpLabel: "Who gets IMT Jovem",
     youngBuyerShareHelp: "Up to 35, first home. In a couple where only one qualifies, it is half.",
-    deedCosts: "Deed and registrations",
-    deedCostsHelpLabel: "How the deed is worked out",
-    deedCostsHelp: (price, discount) =>
-      discount
-        ? `Left empty, it is the Casa Pronta price for a purchase with a loan: ${price}, minus ${discount} for the registrations, exempt for young buyers. At a notary or the bank, type the amount.`
-        : `Left empty, it is the Casa Pronta price for a purchase with a loan: ${price}. At a notary or the bank, type the amount.`,
-    purchaseCosts: "Purchase costs",
+    purchaseTaxes: "Purchase taxes",
     imt: "IMT (property transfer tax)",
     stampDuty: "Stamp duty",
-    purchaseTotal: "Total",
-    purchaseCostsHelpLabel: "Where these figures come from",
-    taxesNote: (year) => `${year} tables, for a permanent home on the mainland. The loan's costs are in each simulation.`,
+    purchaseTaxesHelpLabel: "Where these figures come from",
+    taxesNote: (year) => `${year} tables, for a permanent home on the mainland. The deed, the registrations and the loan's costs are in each simulation.`,
     approx: "≈ ",
     offers: "Simulations",
     noOffers: "No simulations yet.",
@@ -320,6 +313,9 @@ export const en: Messages = {
       otherMonthlyHint: "Account, card or other required products.",
       mtic: "Total cost (MTIC)",
       upfrontCosts: "Costs at the deed",
+      upfrontCostsHelpLabel: "What goes in the costs at the deed",
+      upfrontCostsHelp: (limit) =>
+        `What the FINE lists for the deed: the deed or authenticated private document, registrations, certificates and fees. The app adds the stamp duty on the loan; the IMT and the stamp duty on the purchase are in House purchase. Up to 35, on a first home worth up to ${limit}, the registrations of the purchase and of the mortgage are free (Decreto-Lei 48‑D/2024), even if the FINE charges them.`,
       costName: "Cost",
       costPlaceholder: "E.g. Valuation",
       costAmount: "Amount",

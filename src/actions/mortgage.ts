@@ -102,7 +102,7 @@ export async function deleteOffer(id: number): Promise<{ ok: false; message: str
   redirect("/mortgage");
 }
 
-/** Saves the house price, the deposit paid, the IMT Jovem share and the deed (a single "Save"). */
+/** Saves the house price, the deposit paid and the IMT Jovem share (a single "Save"). */
 export async function saveHousePurchase(_previous: HousePurchaseState, form: FormData): Promise<HousePurchaseState> {
   const me = await requireUser();
   const t = await getT();
@@ -111,7 +111,6 @@ export async function saveHousePurchase(_previous: HousePurchaseState, form: For
       housePrice: form.get("housePrice"),
       depositPaid: form.get("depositPaid"),
       youngBuyerShare: form.get("youngBuyerShare"),
-      deedCosts: form.get("deedCosts"),
     },
     t,
   );
