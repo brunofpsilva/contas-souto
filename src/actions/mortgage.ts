@@ -7,11 +7,7 @@ import { db, schema } from "@/db";
 import { getT } from "@/i18n/server";
 import { requireUser } from "@/lib/auth";
 import { listBanks } from "@/lib/data";
-import { RATE_INDEXES } from "@/lib/domain";
-import { euriborOn } from "@/lib/euribor";
-import { ensureEuribor } from "@/lib/euribor-store";
-import { parseMilestoneDate } from "@/lib/milestones";
-import { dayOf } from "@/lib/months";
+import { simulationEuribor } from "@/lib/euribor-store";
 import { readOfferForm, validateHousePurchase, validateOffer, type HousePurchase, type OfferErrors, type OfferValues } from "@/lib/offer-validation";
 import { knownSpelling } from "@/lib/validation";
 
@@ -26,18 +22,6 @@ export type OfferFormState = {
 export type HousePurchaseState = { errors: Partial<Record<keyof HousePurchase, string>> } | null;
 
 const o = schema.mortgageOffers;
-
-/**
- * The day the simulation was made (today when left empty) and the ECB's Euribor for its index on
- * that day, saved with it so it doesn't change later. Null on a fixed rate or without the ECB.
- */
-async function simulationEuribor(values: OfferValues): Promise<{ receivedOn: string; euribor: number | null }> {
-  const parsed = parseMilestoneDate(values.receivedOn);
-  const receivedOn = (parsed.ok && parsed.date) || dayOf(new Date());
-  if (values.rateType === "fixed") return { receivedOn, euribor: null };
-  const index = RATE_INDEXES.find((i) => i === values.rateIndex) ?? null;
-  return { receivedOn, euribor: euriborOn(await ensureEuribor([receivedOn]), index, receivedOn)?.value ?? null };
-}
 
 function isValidId(id: unknown): id is number {
   return typeof id === "number" && Number.isInteger(id) && id > 0;
@@ -60,6 +44,7 @@ export async function createOffer(_previous: OfferFormState, form: FormData): Pr
   redirect("/mortgage");
 }
 
+/** Saves the form. A simulation read by Claude («Por rever») is confirmed by saving it: it becomes active. */
 export async function updateOffer(id: number, _previous: OfferFormState, form: FormData): Promise<OfferFormState> {
   const me = await requireUser();
   const t = await getT();
@@ -72,12 +57,13 @@ export async function updateOffer(id: number, _previous: OfferFormState, form: F
 
   const outcome = await db.transaction(async (tx) => {
     // Locked until the end; changed since the form was loaded: saving would undo that change.
-    const [now] = await tx.select({ updatedAt: o.updatedAt }).from(o).where(eq(o.id, id)).for("update");
+    const [now] = await tx.select({ updatedAt: o.updatedAt, status: o.status }).from(o).where(eq(o.id, id)).for("update");
     if (!now) return "gone";
     if (values.version && now.updatedAt.getTime() !== new Date(values.version).getTime()) return "changed";
+    const status = now.status === "review" ? "active" : now.status;
     await tx
       .update(o)
-      .set({ ...r.offer, receivedOn, referenceEuribor: euribor, updatedBy: me.email, updatedAt: new Date() })
+      .set({ ...r.offer, receivedOn, referenceEuribor: euribor, status, updatedBy: me.email, updatedAt: new Date() })
       .where(eq(o.id, id));
     return "saved";
   });

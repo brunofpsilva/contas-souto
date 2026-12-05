@@ -117,10 +117,11 @@ export default async function OfferPage({ params }: PageProps<"/mortgage/[id]">)
               <p className="text-ink-muted text-sm">{m.validUntil(shortDate(t, o.validUntil))}</p>
             ))}
         </div>
-        <Button asChild variant="outline" className="shrink-0">
+        {/* Read by Claude and not confirmed yet: reviewing it is the next step. */}
+        <Button asChild variant={o.status === "review" ? "default" : "outline"} className="shrink-0">
           <Link href={`/mortgage/${o.id}/edit`}>
             <Pencil aria-hidden />
-            {t.common.edit}
+            {o.status === "review" ? m.review : t.common.edit}
           </Link>
         </Button>
       </header>

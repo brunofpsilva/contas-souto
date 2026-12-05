@@ -3,7 +3,8 @@
 import { sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { RATE_INDEXES } from "./domain";
-import { ecbUrl, euriborMonthFor, parseEcbCsv, type EuriborHistory } from "./euribor";
+import { ecbUrl, euriborMonthFor, euriborOn, parseEcbCsv, type EuriborHistory } from "./euribor";
+import { parseMilestoneDate } from "./milestones";
 import { addMonths, dayOf } from "./months";
 
 const TIMEOUT_MS = 8_000;
@@ -65,4 +66,17 @@ export async function ensureEuribor(dates: string[] = []): Promise<EuriborHistor
   if (!olderThanSaved && saved.length && Date.now() - lastAttempt < RETRY_MS) return history;
   lastAttempt = Date.now();
   return (await fetchFromEcb(from)) ? getEuriborHistory() : history;
+}
+
+/**
+ * The day a simulation was made (today when left empty) and the ECB's Euribor for its index on
+ * that day, saved with it so it doesn't change later. Null on a fixed rate or without the ECB.
+ * The values are as typed in the form (or as the connector turned them into form values).
+ */
+export async function simulationEuribor(values: { receivedOn: string; rateType: string; rateIndex: string }): Promise<{ receivedOn: string; euribor: number | null }> {
+  const parsed = parseMilestoneDate(values.receivedOn);
+  const receivedOn = (parsed.ok && parsed.date) || dayOf(new Date());
+  if (values.rateType === "fixed") return { receivedOn, euribor: null };
+  const index = RATE_INDEXES.find((i) => i === values.rateIndex) ?? null;
+  return { receivedOn, euribor: euriborOn(await ensureEuribor([receivedOn]), index, receivedOn)?.value ?? null };
 }

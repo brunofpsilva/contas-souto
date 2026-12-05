@@ -92,6 +92,13 @@
       "when": 1796481151603,
       "tag": "0012_euribor_ecb",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796492759806,
+      "tag": "0013_drop_settings_euribor",
+      "breakpoints": true
     }
   ]
 }

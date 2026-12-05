@@ -53,8 +53,8 @@ A app responde a **"chega o dinheiro até à escritura e ao fim da obra, e quant
 /mortgage                    Crédito           comparar simulações, compra da casa (resumo)
   /mortgage/house            Compra da casa     preço, sinal e IMT Jovem
   /mortgage/new              Nova simulação     entrada à mão
-  /mortgage/[id]             Simulação          consulta; mais tarde rever (?review=1) e escolher
-  /mortgage/[id]/edit        Editar simulação   o formulário e "Apagar simulação"
+  /mortgage/[id]             Simulação          consulta; «Por rever» com o botão "Rever"; mais tarde escolher
+  /mortgage/[id]/edit        Editar simulação   o formulário e "Apagar simulação"; numa «Por rever», a revisão
   /mortgage/compare          Comparar          tabela lado a lado (desktop)
 /api/mcp                     Conector          fora do login do Google, com segredo próprio
 ```
@@ -152,7 +152,8 @@ NOVA PROPOSTA (Rever é igual, ver notas)
 
 - Com "Mista": aparecem "Anos de taxa fixa", "Taxa fixa" e "Prestação depois".
 - A verificação da prestação ([secção 6](#6-contas)) é um aviso, não um erro: guarda-se na mesma.
-- **Rever** é o mesmo formulário, aberto a partir de uma simulação «Por rever» vinda do Claude: um aviso no topo ("Lida pelo Claude. Confirmar os valores."), e cada campo mostra por baixo a frase de onde saiu. Um campo que não estava no documento fica vazio, com "Não encontrado no documento". O botão é "Confirmar simulação".
+- **Rever** é o mesmo formulário (`/mortgage/[id]/edit`), aberto pelo botão "Rever" de uma simulação «Por rever» vinda do Claude: um aviso no topo ("Lida pelo Claude. Confirmar os valores com o documento."), e cada campo mostra por baixo a frase de onde saiu ("No documento: «Spread: 0,700%»"). Um campo que o Claude deixou vazio diz "Não encontrado no documento"; um valor enviado sem frase não leva nenhuma das duas. O botão é "Confirmar simulação": grava e passa a simulação a ativa. Depois disso o formulário já não mostra as frases.
+- O Início mostra "1 por rever" no cartão do Crédito, a âmbar.
 - As linhas dinâmicas usam o mesmo padrão dos pagamentos das despesas.
 
 ### 4.3 Simulação
@@ -279,21 +280,21 @@ Só a simulação escolhida entra. Sem simulação escolhida, a Previsão e o In
 Um servidor MCP remoto na própria app, que se adiciona como conector personalizado no claude.ai.
 
 - **Planos**: todos, incluindo o Free (limitado a um conector personalizado).
-- **Transporte**: Streamable HTTP, em `/api/mcp`. A biblioteca escolhe-se depois de ler os docs do Next 16 em `node_modules/next/dist/docs/`.
+- **Transporte**: Streamable HTTP, em `/api/mcp`, com o SDK oficial do MCP para servidores (`@modelcontextprotocol/server`, v2). O `createMcpHandler` recebe o `Request` e devolve o `Response` de um route handler do Next, sem adaptador. Sem estado: cada pedido tem o seu servidor, e as respostas são uma só mensagem, porque as ferramentas não mandam notificações a meio. Serve as versões do protocolo de 2025 e a de 2026-07-28. O código está em `src/lib/connector.ts` (os campos e as contas, com testes em `test/connector.test.ts`) e `src/lib/connector-server.ts` (as ferramentas).
 - **Autenticação**: cabeçalho fixo `x-api-key` com o valor de `MCP_SECRET` (variável nova). `/api/mcp` fica fora do `src/proxy.ts`, como o cron, e recusa tudo sem o segredo.
 - **Ficheiros**: os conectores personalizados não recebem ficheiros. O Claude lê o documento do lado dele e envia só os campos. O original não fica na app.
 - **Privacidade**: o documento é lido numa conversa normal da conta do claude.ai, com as definições de privacidade dessa conta.
 
 | Ferramenta | Entrada | Saída |
 |---|---|---|
-| `listar_simulacoes` | nada | Simulações com banco, estado e valores principais; compra da casa. |
-| `adicionar_simulacao` | Os campos da [secção 9](#9-dados), cada um com a frase de origem | Grava «Por rever». Devolve os avisos da verificação e o link para rever. |
+| `listar_simulacoes` | nada | Simulações com banco, estado e valores principais (com os que a app calculou marcados), pela ordem da lista; compra da casa. |
+| `adicionar_simulacao` | Os campos da [secção 9](#9-dados) com o prazo em meses, e `sources` com a frase de origem de cada um | Passa pela mesma validação do formulário (os números vão como se fossem escritos, com vírgula) e grava «Por rever», `source` = `claude`, sem autor. Devolve o link para rever, os valores do banco que as contas da app não confirmam (`differs`) e o que a app calculou. Com erros, não grava e devolve-os. |
 
 Não há ferramentas para escolher, editar ou apagar.
 
 **Custos na escritura de uma FINE**: entram os da escritura e do crédito (documento particular autenticado ou escritura, registos, certidões, comissões). Ficam de fora o IMT e o Imposto do Selo da compra (estão na Compra da casa, com o IMT Jovem) e o Imposto do Selo do crédito (a app soma-o). Os registos isentos pelo Decreto-Lei 48-D/2024 também ficam de fora, com um aviso na revisão.
 
-**Teste**: em local, ligar o Claude Code a `http://localhost:3000/api/mcp` com uma base de dados local. O claude.ai só no fim, contra produção; o pior que pode acontecer é uma simulação «Por rever» a mais.
+**Teste**: em local, os pedidos MCP como o claude.ai os faz (initialize, tools/list, tools/call), contra `next dev` e uma base de dados local, e a revisão no browser até "Confirmar simulação". O claude.ai só no fim, contra produção; o pior que pode acontecer é uma simulação «Por rever» a mais. Como ligar o conector: README, "Claude connector".
 
 ## 9. Dados
 

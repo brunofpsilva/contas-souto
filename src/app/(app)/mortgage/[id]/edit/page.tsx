@@ -56,15 +56,19 @@ export default async function EditOfferPage({ params }: PageProps<"/mortgage/[id
     getEuriborHistory(),
   ]);
   if (!offer) notFound();
+  // A simulation read by Claude is reviewed here: each field with the sentence it came from, and saving confirms it.
+  const review = offer.status === "review";
 
   return (
     <>
       <OfferForm
         action={updateOffer.bind(null, offer.id)}
-        submitText={t.common.save}
+        submitText={review ? t.mortgage.confirmOffer : t.common.save}
         banks={banks}
         initial={toValues(t, offer)}
         history={history}
+        review={review}
+        sources={offer.sources}
       />
       <div className="grid max-w-xl gap-2 border-t pt-4">
         <DeleteOffer id={offer.id} bank={offer.bank} />

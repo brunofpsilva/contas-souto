@@ -47,6 +47,8 @@ export default async function HomePage() {
   ]);
   // Offers still in play; the cheapest per month among the reviewed ones.
   const liveOffers = offers.filter((o) => o.status === "review" || o.status === "active" || o.status === "chosen");
+  // Read by Claude and still to confirm in the app.
+  const toReview = offers.filter((o) => o.status === "review").length;
   const lowest = sortOffers(
     liveOffers
       .filter((o) => o.status !== "review")
@@ -211,18 +213,19 @@ export default async function HomePage() {
             href={liveOffers.length ? "/mortgage" : "/mortgage/new"}
             className="focus-visible:ring-ring/50 hover:bg-surface-muted/50 flex min-h-14 items-center justify-between gap-3 rounded-xl px-4 py-2 outline-none focus-visible:ring-3"
           >
-            {lowest ? (
-              <span className="grid min-w-0 gap-0.5">
-                <span className="font-medium">{t.mortgage.offerCount(liveOffers.length)}</span>
+            <span className="grid min-w-0 gap-0.5">
+              <span className={lowest || toReview ? "font-medium" : undefined}>
+                {liveOffers.length ? t.mortgage.offerCount(liveOffers.length) : t.mortgage.noOffers}
+              </span>
+              {lowest && (
                 <span className="text-ink-muted text-sm">
                   {t.mortgage.lowest(lowest.bank)} {lowest.calculated && t.mortgage.approx}
                   <Amount v={lowest.perMonth} whole />
                   {t.mortgage.perMonth}
                 </span>
-              </span>
-            ) : (
-              <span>{liveOffers.length ? t.mortgage.offerCount(liveOffers.length) : t.mortgage.noOffers}</span>
-            )}
+              )}
+              {toReview > 0 && <span className="text-warning text-sm font-medium">{t.mortgage.toReview(toReview)}</span>}
+            </span>
             <span className="text-brand flex shrink-0 items-center gap-1 font-medium">
               {liveOffers.length ? t.common.view : t.mortgage.addOffer}
               <ChevronRight className="size-4" aria-hidden />
