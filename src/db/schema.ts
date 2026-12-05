@@ -172,11 +172,9 @@ export const settings = pgTable(
     /** House purchase (for the mortgage): price and deposit already paid; null = not set. */
     housePrice: numeric({ precision: 12, scale: 2, mode: "number" }),
     depositPaid: numeric({ precision: 12, scale: 2, mode: "number" }),
-    /**
-     * No longer used: the Euribor now comes from the ECB and is saved with each simulation
-     * (mortgage_offers.reference_euribor). Dropped in a later migration, once no deployment reads it.
-     */
-    referenceEuribor: numeric({ precision: 6, scale: 3, mode: "number" }),
+    // The column reference_euribor is still in the database but no longer read: the Euribor is saved
+    // with each simulation. The next migration drops it. It can't be dropped in the same deploy that
+    // stops reading it, because migrations run before the new version goes live.
     /** Part of the house bought with IMT Jovem (buyers up to 35): 0, 0.5 or 1; all of it by default. */
     youngBuyerShare: numeric({ precision: 3, scale: 2, mode: "number" }).notNull().default(1),
     updatedBy: text().references(() => users.email),

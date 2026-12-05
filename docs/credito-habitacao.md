@@ -243,7 +243,7 @@ Em `src/lib/mortgage.ts` (o que é do banco e o que é calculado), `src/lib/mort
 - Se o BCE não responder, a app segue com o que já tem. Uma simulação gravada sem Euribor vai buscá-la ao histórico quando ele a tiver.
 - Por baixo das simulações, a última média dos três indexantes.
 
-**Avisos**: quando o banco dá um valor que a app também consegue calcular, compara os dois. Tolerâncias: TAN 0,01 pontos; prestação 1 € ou 0,5 %; TAEG 0,2 pontos; MTIC 2 %. O aviso diz o valor da app, com "Usar o valor da app" para esvaziar o campo. Guarda-se na mesma: os números do banco mandam. As tolerâncias da TAEG e do MTIC afinam-se com uma FINE real, porque o seguro de vida desce com o capital e a app conta-o como fixo.
+**Avisos**: quando o banco dá um valor que a app também consegue calcular, compara os dois. Tolerâncias: TAN 0,01 pontos; prestação 1 € ou 0,5 %; TAEG 0,2 pontos; MTIC 2 %. O aviso diz o valor da app, com "Usar o valor da app" para esvaziar o campo. Guarda-se na mesma: os números do banco mandam. Com uma FINE real de taxa mista (dez 2026), a app dá as mesmas prestações nas duas fases, o MTIC a 0,01 % e a TAEG 0,1 pontos acima, por isso as tolerâncias ficam. A do MTIC tem margem porque há bancos em que o seguro de vida desce com o capital, e a app conta-o como fixo.
 
 **Impostos na compra**, na Compra da casa, para habitação própria e permanente no Continente (tabelas de 2026):
 
@@ -299,7 +299,7 @@ Não há ferramentas para escolher, editar ou apagar.
 
 Migração nova, gerada com `npm run db:generate`.
 
-**`settings`** ganha: `housePrice`, `depositPaid` (opcionais) e `youngBuyerShare` (0, 0,5 ou 1: a parte da casa com IMT Jovem; por defeito, toda). `referenceEuribor` ficou sem uso (a Euribor passou para cada simulação) e sai numa migração seguinte, depois de nenhuma versão em produção a ler.
+**`settings`** ganha: `housePrice`, `depositPaid` (opcionais) e `youngBuyerShare` (0, 0,5 ou 1: a parte da casa com IMT Jovem; por defeito, toda). `referenceEuribor` ficou sem uso (a Euribor passou para cada simulação). Saiu do `schema.ts` num PR de arrumação e a coluna sai na migração do PR 2. Não pode sair no mesmo deploy, porque as migrações correm antes de a versão nova entrar no ar, e a anterior ainda a lia.
 
 **`mortgage_offers`**
 
@@ -333,13 +333,13 @@ Migração nova, gerada com `npm run db:generate`.
 
 Cada PR deixa a app a funcionar e passa `typecheck`, `lint` e `test`. Textos sempre em `pt.ts` e `en.ts`.
 
-| # | PR | Tamanho | Risco |
-|---|---|---|---|
-| 0 | "Pagamento" nas despesas e este documento | XS | Nenhum |
-| 1 | Compra da casa com IMT e Imposto do Selo, tabela das simulações, Nova simulação com os campos calculados, lista em `/mortgage`, cartão no Início | M | Baixo |
-| 2 | Conector: `/api/mcp`, duas ferramentas, «Por rever» e ecrã Rever | S–M | Médio |
-| 3 | Ordenação por Mensal, Na escritura e Total, avisos na lista, Comparar no desktop (a Euribor +1 ponto já está na página da simulação) | M | Médio |
-| 4 | Escolher simulação → previsão: pagamentos "Do crédito", gasto mensal, "Com esta simulação", aviso sem crédito | M | Alto |
+| # | PR | Tamanho | Risco | Feito |
+|---|---|---|---|---|
+| 0 | "Pagamento" nas despesas e este documento | XS | Nenhum | #16 |
+| 1 | Compra da casa com IMT e Imposto do Selo, tabela das simulações, Nova simulação com os campos calculados, lista em `/mortgage`, cartão no Início | M | Baixo | #17, #18 (Euribor do BCE), #19 (página da simulação) |
+| 2 | Conector: `/api/mcp`, duas ferramentas, «Por rever» e ecrã Rever. Apaga a coluna `settings.reference_euribor`. | S–M | Médio | |
+| 3 | Ordenação por Mensal, Na escritura e Total, avisos na lista, Comparar no desktop (a Euribor +1 ponto já está na página da simulação) | M | Médio | |
+| 4 | Escolher simulação → previsão: pagamentos "Do crédito", gasto mensal, "Com esta simulação", aviso sem crédito | M | Alto | |
 
 As contas do crédito e os impostos entraram no 1, para escrever menos em cada simulação. O conector vem a seguir, para as simulações que já chegaram entrarem pelo Claude. O 4 vem no fim.
 
@@ -355,6 +355,5 @@ As contas do crédito e os impostos entraram no 1, para escrever menos em cada s
 
 ## 12. Em aberto
 
-- **Uma FINE real**, para afinar as tolerâncias dos avisos e confirmar a TAEG calculada. Fica fora do repositório.
 - **A tabela do IMT de 2027**, quando o Orçamento for aprovado: atualizar `src/lib/house-taxes.ts`.
 - **A categoria do Wallet da prestação**, antes da primeira prestação real.
