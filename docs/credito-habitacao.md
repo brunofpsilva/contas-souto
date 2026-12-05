@@ -287,8 +287,8 @@ Um servidor MCP remoto na própria app, que se adiciona como conector personaliz
 
 | Ferramenta | Entrada | Saída |
 |---|---|---|
-| `listar_simulacoes` | nada | Simulações com banco, estado e valores principais (com os que a app calculou marcados), pela ordem da lista; compra da casa. |
-| `adicionar_simulacao` | Os campos da [secção 9](#9-dados) com o prazo em meses, e `sources` com a frase de origem de cada um | Passa pela mesma validação do formulário (os números vão como se fossem escritos, com vírgula) e grava «Por rever», `source` = `claude`, sem autor. Devolve o link para rever, os valores do banco que as contas da app não confirmam (`differs`) e o que a app calculou. Com erros, não grava e devolve-os. |
+| `list_mortgage_simulations` | nada | Simulações com banco, estado e valores principais (com os que a app calculou marcados), pela ordem da lista; compra da casa. |
+| `add_mortgage_simulation` | Os campos da [secção 9](#9-dados) com o prazo em meses, e `sources` com a frase de origem de cada um | Passa pela mesma validação do formulário (os números vão como se fossem escritos, com vírgula) e grava «Por rever», `source` = `claude`, sem autor. Devolve o link para rever, os valores do banco que as contas da app não confirmam (`differs`) e o que a app calculou. Com erros, não grava e devolve-os. |
 
 Não há ferramentas para escolher, editar ou apagar.
 

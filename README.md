@@ -92,7 +92,7 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 
 ## Claude connector
 
-Claude reads a bank's mortgage simulation (a FINE, a screenshot) in a claude.ai conversation and saves it in the app through a remote MCP server at `/api/mcp`. A simulation saved this way is «Por rever» until someone confirms it in the app. The connector has two tools, `listar_simulacoes` and `adicionar_simulacao`, and can't choose, edit or delete anything (`docs/credito-habitacao.md`, section 8).
+Claude reads a bank's mortgage simulation (a FINE, a screenshot) in a claude.ai conversation and saves it in the app through a remote MCP server at `/api/mcp`. A simulation saved this way is «Por rever» until someone confirms it in the app. The connector has two tools, `list_mortgage_simulations` and `add_mortgage_simulation`, and can't choose, edit or delete anything (`docs/credito-habitacao.md`, section 8).
 
 1. Generate a secret (above) and set it as `MCP_SECRET` in Vercel (Production), then redeploy.
 2. In claude.ai, open Settings › Connectors › Add custom connector. Use the URL `<NEXTAUTH_URL>/api/mcp`, choose "No sign in", and add the request header `x-api-key` with the secret.

@@ -166,7 +166,7 @@ describe("connector: the MCP server", () => {
     const { json } = await rpc(handler.fetch, { jsonrpc: "2.0", id: 1, method: "tools/list" });
     const tools: { name: string; annotations?: { readOnlyHint?: boolean }; inputSchema: { properties: Record<string, unknown>; required?: string[] } }[] =
       json.result.tools;
-    expect(tools.map((x) => x.name)).toEqual(["listar_simulacoes", "adicionar_simulacao"]);
+    expect(tools.map((x) => x.name)).toEqual(["list_mortgage_simulations", "add_mortgage_simulation"]);
     expect(tools[0].annotations?.readOnlyHint).toBe(true);
     expect(tools[1].annotations?.readOnlyHint).toBe(false);
     expect(tools[1].inputSchema.required).toEqual(["bank", "amount", "termMonths", "rateType"]);

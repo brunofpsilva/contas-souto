@@ -19,7 +19,7 @@ function answer(data: Record<string, unknown>, isError = false): CallToolResult 
 const INSTRUCTIONS =
   "Contas Souto is a couple's app for the money of their new house. These tools let you list the mortgage simulations " +
   "saved in it and add one you read from a document the user shares (a FINE, a bank's simulation, a screenshot). " +
-  "A simulation you add stays «Por rever» until one of them confirms it in the app; you can't choose, edit or delete one. " +
+  "A simulation you add stays to review («Por rever» in the app) until one of them confirms it there; you can't choose, edit or delete one. " +
   "Before adding, list the simulations to avoid adding the same one twice.";
 
 /** The connector's server; `appUrl` is the app's address, for the links to each simulation. */
@@ -28,9 +28,9 @@ export function connectorServer(appUrl: string): McpServer {
   const link = (id: number) => `${appUrl}/mortgage/${id}`;
 
   server.registerTool(
-    "listar_simulacoes",
+    "list_mortgage_simulations",
     {
-      title: "Listar simulações de crédito",
+      title: "List mortgage simulations",
       description:
         "Lists the mortgage simulations saved in Contas Souto, those to review first and then the cheapest per month, with their status and main figures; " +
         "and the house purchase (price, deposit already paid, the part with IMT Jovem). Figures the app worked out are marked in `calculated`.",
@@ -72,13 +72,13 @@ export function connectorServer(appUrl: string): McpServer {
   );
 
   server.registerTool(
-    "adicionar_simulacao",
+    "add_mortgage_simulation",
     {
-      title: "Adicionar simulação de crédito",
+      title: "Add a mortgage simulation",
       description:
         "Saves a mortgage simulation read from a document (a FINE, a bank's simulation, a screenshot) for the couple to review in Contas Souto. " +
         "Send only what the document says, with each field's source sentence: what is left out, the app works out (the Euribor from the ECB, the TAN, " +
-        "the installment, the TAEG, the MTIC and the stamp duty on the loan). The simulation is saved «Por rever» and counts only after it is confirmed in the app. " +
+        "the installment, the TAEG, the MTIC and the stamp duty on the loan). The simulation is saved to review («Por rever» in the app) and counts only after it is confirmed there. " +
         "Returns the link to review it, the figures where the app's maths differs from the bank's, and what the app worked out. " +
         "Tell the user about the differences and give them the link.",
       inputSchema: offerInputSchema,

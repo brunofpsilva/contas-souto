@@ -12,7 +12,7 @@ export const SOURCE_MAX = 300;
 const euros = (what: string) => z.number().nonnegative().max(1e10).nullish().describe(`${what} In euros.`);
 const percent = (what: string) => z.number().min(-5).max(30).nullish().describe(`${what} In percent: 2.6 means 2.6 %.`);
 
-/** What `adicionar_simulacao` receives. Null and missing are the same: not in the document. */
+/** What `add_mortgage_simulation` receives. Null and missing are the same: not in the document. */
 export const offerInputSchema = z.object({
   bank: z.string().trim().min(1).max(BANK_MAX).describe("The bank's name, as the document writes it."),
   receivedOn: z.string().regex(DATE).nullish().describe("The simulation's date (YYYY-MM-DD). The app saves the ECB's Euribor of the month before it."),
