@@ -26,14 +26,15 @@ export interface Route {
   help?: "month" | "budget";
 }
 
-/** A route as written in the table: the parent can depend on the path (back to the simulation being edited). */
+/** A route as written in the table: the parent can depend on the path (back to the expense or simulation being edited). */
 type RouteEntry = Omit<Route, "parent"> & { parent?: string | ((path: string) => string) };
 
 const ROUTES: [RegExp, RouteEntry][] = [
   [/^\/$/, { title: "home", tab: "/" }],
   [/^\/expenses$/, { title: "expenses", tab: "/expenses" }],
   [/^\/expenses\/new$/, { title: "newExpense", tab: "/expenses", parent: "/expenses" }],
-  [/^\/expenses\/[^/]+\/edit$/, { title: "editExpense", tab: "/expenses", parent: "/expenses" }],
+  [/^\/expenses\/\d+$/, { title: "expense", tab: "/expenses", parent: "/expenses" }],
+  [/^\/expenses\/\d+\/edit$/, { title: "editExpense", tab: "/expenses", parent: (path) => path.replace(/\/edit$/, "") }],
   [/^\/forecast$/, { title: "forecast", tab: "/forecast", help: "month" }],
   [/^\/forecast\/spending$/, { title: "monthlySpending", tab: "/forecast", parent: "/forecast" }],
   [/^\/budget$/, { title: "budget", tab: "/budget", help: "budget" }],

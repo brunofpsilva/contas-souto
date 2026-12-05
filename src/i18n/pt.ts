@@ -72,6 +72,7 @@ export const pt = {
     budget: "Orçamento",
     settings: "Definições",
     newExpense: "Nova despesa",
+    expense: "Despesa",
     editExpense: "Editar despesa",
     monthlySpending: "Gastos mensais",
     editRooms: "Editar divisões",
@@ -182,6 +183,10 @@ export const pt = {
     deleteConfirm: (description: string) => `Apagar ${quote(description)}?`,
     gone: "Esta despesa já não existe.",
     changed: "Outra pessoa alterou esta despesa entretanto. Abre-a de novo para ver as alterações.",
+    /** One of several payments, from a past month and still to pay. */
+    paymentOverdue: (month: string) => `Atrasado · ${month}`,
+    details: "Detalhes",
+    note: "Nota",
   },
 
   expenseForm: {

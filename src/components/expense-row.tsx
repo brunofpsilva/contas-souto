@@ -27,7 +27,7 @@ export function ExpenseRow({ e, dates }: { e: PaymentView & { overdue: boolean }
   return (
     <li>
       <Link
-        href={`/expenses/${e.expenseId}/edit`}
+        href={`/expenses/${e.expenseId}`}
         className="focus-visible:ring-ring/50 hover:bg-surface-muted/50 flex min-h-14 min-w-0 items-center gap-3 px-4 py-2 transition-colors outline-none focus-visible:ring-3 focus-visible:ring-inset"
       >
         <span className="grid min-w-0 flex-1 gap-0.5">
