@@ -252,16 +252,19 @@ export const pt = {
     depositPaid: "Sinal pago",
     youngBuyerShare: "IMT Jovem",
     youngBuyerShares: { none: "Não se aplica", half: "Metade da casa", all: "Toda a casa" },
-    youngBuyerShareHint: "Até 35 anos, na primeira casa. Num casal em que só um cumpre, é metade.",
+    youngBuyerShareHelpLabel: "Quem tem IMT Jovem",
+    youngBuyerShareHelp: "Até 35 anos, na primeira casa. Num casal em que só um cumpre, é metade.",
     deedCosts: "Escritura e registos",
-    deedCostsHint: (price: string, discount: string | null) =>
+    deedCostsHelpLabel: "Como se calcula a escritura",
+    deedCostsHelp: (price: string, discount: string | null) =>
       discount
-        ? `Casa Pronta, compra com crédito: ${price} menos ${discount} dos registos isentos para jovens. Num notário, é outro valor.`
-        : "Casa Pronta, compra com crédito. Num notário, é outro valor.",
+        ? `Em branco, é o preço do Casa Pronta para compra com crédito: ${price}, menos ${discount} dos registos, isentos para jovens. Num notário ou no banco, escreve-se o valor.`
+        : `Em branco, é o preço do Casa Pronta para compra com crédito: ${price}. Num notário ou no banco, escreve-se o valor.`,
     purchaseCosts: "Custos da compra",
     imt: "IMT",
     stampDuty: "Imposto do Selo",
     purchaseTotal: "Total",
+    purchaseCostsHelpLabel: "De onde vêm estes valores",
     taxesNote: (year: number) => `Tabelas de ${year}, para habitação própria e permanente no Continente. Os custos do crédito estão em cada simulação.`,
     approx: "≈ ",
     offers: "Simulações",

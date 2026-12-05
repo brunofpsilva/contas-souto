@@ -5,6 +5,7 @@ import { saveHousePurchase, type HousePurchaseState } from "@/actions/mortgage";
 import { ActionMessage } from "@/components/action-message";
 import { Amount } from "@/components/amount";
 import { Field, UnitInput } from "@/components/field";
+import { HelpPopover } from "@/components/help-popover";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -41,12 +42,10 @@ export function HousePurchaseForm({ initial }: { initial: HousePurchase }) {
   const casaPronta = deedCosts(priceValue ?? 0, Number(share));
   const typedDeed = parseAmount(deed);
   const deedValue = deed.trim() && typedDeed != null && typedDeed >= 0 ? typedDeed : casaPronta.total;
-  const deedHint = deed.trim()
-    ? undefined
-    : m.deedCostsHint(
-        formatEuros(t, CASA_PRONTA_WITH_LOAN, { whole: true }),
-        casaPronta.youngDiscount ? formatEuros(t, casaPronta.youngDiscount, { whole: true }) : null,
-      );
+  const deedHelp = m.deedCostsHelp(
+    formatEuros(t, CASA_PRONTA_WITH_LOAN, { whole: true }),
+    casaPronta.youngDiscount ? formatEuros(t, casaPronta.youngDiscount, { whole: true }) : null,
+  );
 
   return (
     <Card className="p-4">
@@ -68,13 +67,12 @@ export function HousePurchaseForm({ initial }: { initial: HousePurchase }) {
           </Field>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field id="youngBuyerShare" label={m.youngBuyerShare} hint={m.youngBuyerShareHint}>
+          <Field id="youngBuyerShare" label={m.youngBuyerShare} help={{ label: m.youngBuyerShareHelpLabel, content: m.youngBuyerShareHelp }}>
             <NativeSelect
               id="youngBuyerShare"
               name="youngBuyerShare"
               value={share}
               onChange={(ev) => setShare(ev.target.value)}
-              aria-describedby="youngBuyerShare-hint"
             >
               {YOUNG_SHARES.map((s) => (
                 <option key={s} value={String(s)}>
@@ -83,7 +81,7 @@ export function HousePurchaseForm({ initial }: { initial: HousePurchase }) {
               ))}
             </NativeSelect>
           </Field>
-          <Field id="deedCosts" label={m.deedCosts} error={errors.deedCosts} hint={deedHint}>
+          <Field id="deedCosts" label={m.deedCosts} error={errors.deedCosts} help={{ label: m.deedCostsHelpLabel, content: deedHelp }}>
             <UnitInput
               id="deedCosts"
               name="deedCosts"
@@ -93,16 +91,21 @@ export function HousePurchaseForm({ initial }: { initial: HousePurchase }) {
               placeholder={fieldNumber(t, casaPronta.total)}
               className="placeholder:text-ink"
               aria-invalid={Boolean(errors.deedCosts)}
-              aria-describedby={errors.deedCosts ? "deedCosts-error" : deedHint ? "deedCosts-hint" : undefined}
+              aria-describedby={errors.deedCosts ? "deedCosts-error" : undefined}
             />
           </Field>
         </div>
 
         {taxes && (
           <section aria-labelledby="purchase-costs" className="grid gap-1.5 border-t pt-4">
-            <h3 id="purchase-costs" className="text-sm font-medium">
-              {m.purchaseCosts}
-            </h3>
+            <div className="-my-2 flex items-center justify-between">
+              <h3 id="purchase-costs" className="text-sm font-medium">
+                {m.purchaseCosts}
+              </h3>
+              <HelpPopover label={m.purchaseCostsHelpLabel} className="-mr-3">
+                {m.taxesNote(IMT_YEAR)}
+              </HelpPopover>
+            </div>
             <dl className="grid gap-1">
               <div className="flex items-baseline justify-between gap-3">
                 <dt>{m.imt}</dt>
@@ -129,7 +132,6 @@ export function HousePurchaseForm({ initial }: { initial: HousePurchase }) {
                 </dd>
               </div>
             </dl>
-            <p className="text-ink-muted text-sm">{m.taxesNote(IMT_YEAR)}</p>
           </section>
         )}
 
