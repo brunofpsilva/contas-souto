@@ -13,6 +13,9 @@ const FIRST_MONTH = "2024-01";
 /** While the ECB hasn't published last month yet, ask again at most this often (per server instance). */
 const RETRY_MS = 6 * 60 * 60 * 1000;
 let lastAttempt = 0;
+/** After the ECB failed (down, slow, blocked), ask again at most this often, even for old months (per server instance). */
+const FAILED_RETRY_MS = 10 * 60 * 1000;
+let lastFailure = 0;
 
 const r = schema.euriborRates;
 
@@ -62,10 +65,14 @@ export async function ensureEuribor(dates: string[] = []): Promise<EuriborHistor
   // Missing before what is saved (an old simulation): from there. Otherwise, from the last saved month.
   const from = !saved.length ? (oldestMissing < FIRST_MONTH ? oldestMissing : FIRST_MONTH) : oldestMissing < saved[0] ? oldestMissing : addMonths(saved.at(-1)!, -1);
   const olderThanSaved = saved.length > 0 && oldestMissing < saved[0];
+  // The ECB just failed: whatever is missing, don't wait for it again on every request.
+  if (Date.now() - lastFailure < FAILED_RETRY_MS) return history;
   // Only last month missing: it may not be published yet, so don't ask on every page.
   if (!olderThanSaved && saved.length && Date.now() - lastAttempt < RETRY_MS) return history;
   lastAttempt = Date.now();
-  return (await fetchFromEcb(from)) ? getEuriborHistory() : history;
+  if (await fetchFromEcb(from)) return getEuriborHistory();
+  lastFailure = Date.now();
+  return history;
 }
 
 /**

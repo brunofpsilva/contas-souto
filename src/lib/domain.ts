@@ -20,6 +20,14 @@ export type Status = (typeof STATUSES)[number];
 export const SYNC_SOURCES = ["manual", "cron"] as const;
 export type SyncSource = (typeof SYNC_SOURCES)[number];
 
+/** Largest id a table has (Postgres integer): a bigger one in an address or an action is no row. */
+export const ID_MAX = 2_147_483_647;
+
+/** Whether `id` can be a table row's id; anything else is answered as "not found", never sent to the database. */
+export function isRowId(id: unknown): id is number {
+  return typeof id === "number" && Number.isInteger(id) && id > 0 && id <= ID_MAX;
+}
+
 export const DESCRIPTION_MAX = 120;
 export const NOTE_MAX = 200;
 export const ROOM_NAME_MAX = 40;

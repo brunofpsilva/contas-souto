@@ -17,6 +17,7 @@ import { purchaseTaxes } from "@/lib/house-taxes";
 import { dayOf } from "@/lib/months";
 import { atDeed, isExpired, offerEuribor, offerPhases, perMonth, rateLine, resolveOffer, sortOffers, youngShareKey } from "@/lib/mortgage";
 import { KeyFigure, Line } from "@/components/figures";
+import { requireUser } from "@/lib/auth";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getT()).nav.mortgage };
@@ -31,6 +32,7 @@ const CARD_LINK =
  * ECB's latest Euribor. Comparing and choosing come later (docs/credito-habitacao.md).
  */
 export default async function MortgagePage() {
+  await requireUser();
   const [t, settings, offers] = await Promise.all([getT(), getSettings(), listOffers()]);
   const m = t.mortgage;
   const today = dayOf(new Date());

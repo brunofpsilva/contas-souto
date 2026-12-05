@@ -4,7 +4,7 @@ import { db, schema } from "@/db";
 import type { Expense, MortgageOffer, Payment } from "@/db/schema";
 import { computeAvailable, markIncluded } from "./accounts";
 import type { BudgetRoom } from "./budget";
-import type { Category, Status } from "./domain";
+import { isRowId, type Category, type Status } from "./domain";
 import type { MilestoneDates } from "./milestones";
 import { computeTrend, type Trend } from "./trend";
 
@@ -76,7 +76,7 @@ export async function listOffers(): Promise<MortgageOffer[]> {
  * null when the id isn't valid or the expense is gone.
  */
 export async function getExpense(id: number): Promise<{ expense: Expense; payments: Payment[]; room: string | null } | null> {
-  if (!Number.isInteger(id) || id <= 0) return null;
+  if (!isRowId(id)) return null;
   const e = schema.expenses;
   const p = schema.payments;
   const [[row], payments] = await Promise.all([
@@ -88,7 +88,7 @@ export async function getExpense(id: number): Promise<{ expense: Expense; paymen
 
 /** One offer by its id from the address; null when the id isn't valid or the offer is gone. */
 export async function getOffer(id: number): Promise<MortgageOffer | null> {
-  if (!Number.isInteger(id) || id <= 0) return null;
+  if (!isRowId(id)) return null;
   const o = schema.mortgageOffers;
   const [offer] = await db.select().from(o).where(eq(o.id, id)).limit(1);
   return offer ?? null;

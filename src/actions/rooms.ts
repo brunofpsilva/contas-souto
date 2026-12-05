@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { db, schema } from "@/db";
 import { getT } from "@/i18n/server";
 import { requireUser } from "@/lib/auth";
+import { isRowId } from "@/lib/domain";
 import { nameKey, validateBudget, validateRoomName, validateRooms } from "@/lib/validation";
 import { reply, type ActionState } from "./state";
 
@@ -80,7 +81,7 @@ export type DeleteResult = { ok: true; message: string } | { ok: false; message:
 export async function deleteRoom(id: number): Promise<DeleteResult> {
   await requireUser();
   const t = await getT();
-  if (typeof id !== "number" || !Number.isInteger(id) || id <= 0) return { ok: false, message: t.common.somethingWrong };
+  if (!isRowId(id)) return { ok: false, message: t.common.somethingWrong };
   const e = schema.expenses;
   const result = await db.transaction(async (tx) => {
     const [{ n }] = await tx.select({ n: count() }).from(e).where(eq(e.roomId, id));

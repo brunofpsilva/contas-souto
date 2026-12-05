@@ -7,6 +7,7 @@ import { db, schema } from "@/db";
 import { getT } from "@/i18n/server";
 import { requireUser } from "@/lib/auth";
 import { listBanks } from "@/lib/data";
+import { isRowId } from "@/lib/domain";
 import { simulationEuribor } from "@/lib/euribor-store";
 import { readOfferForm, validateHousePurchase, validateOffer, type HousePurchase, type OfferErrors, type OfferValues } from "@/lib/offer-validation";
 import { knownSpelling } from "@/lib/validation";
@@ -22,10 +23,6 @@ export type OfferFormState = {
 export type HousePurchaseState = { errors: Partial<Record<keyof HousePurchase, string>> } | null;
 
 const o = schema.mortgageOffers;
-
-function isValidId(id: unknown): id is number {
-  return typeof id === "number" && Number.isInteger(id) && id > 0;
-}
 
 /** A new offer typed by hand. */
 export async function createOffer(_previous: OfferFormState, form: FormData): Promise<OfferFormState> {
@@ -49,7 +46,7 @@ export async function updateOffer(id: number, _previous: OfferFormState, form: F
   const me = await requireUser();
   const t = await getT();
   const values = readOfferForm(form.entries());
-  if (!isValidId(id)) return { errors: {}, message: t.mortgage.gone, values };
+  if (!isRowId(id)) return { errors: {}, message: t.mortgage.gone, values };
   const { receivedOn, euribor } = await simulationEuribor(values);
   const r = validateOffer(values, t, euribor);
   if (!r.ok) return { errors: r.errors, values };
@@ -77,7 +74,7 @@ export async function updateOffer(id: number, _previous: OfferFormState, form: F
 export async function deleteOffer(id: number): Promise<{ ok: false; message: string }> {
   await requireUser();
   const t = await getT();
-  if (!isValidId(id)) return { ok: false, message: t.common.somethingWrong };
+  if (!isRowId(id)) return { ok: false, message: t.common.somethingWrong };
   const rows = await db.delete(o).where(eq(o.id, id)).returning({ id: o.id });
   revalidatePath("/", "layout");
   if (!rows.length) return { ok: false, message: t.mortgage.gone };

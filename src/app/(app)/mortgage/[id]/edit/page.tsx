@@ -11,6 +11,7 @@ import { toInputAmount } from "@/lib/format";
 import { dayOf } from "@/lib/months";
 import type { OfferValues } from "@/lib/offer-validation";
 import { DeleteOffer } from "./delete-offer";
+import { requireUser } from "@/lib/auth";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getT()).nav.editOffer };
@@ -48,6 +49,7 @@ function toValues(t: Messages, o: MortgageOffer): OfferValues {
 }
 
 export default async function EditOfferPage({ params }: PageProps<"/mortgage/[id]/edit">) {
+  await requireUser();
   const [t, offer, banks, names, history] = await Promise.all([
     getT(),
     params.then(({ id }) => getOffer(Number(id))),

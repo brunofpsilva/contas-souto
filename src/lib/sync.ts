@@ -6,6 +6,8 @@ import { addMonths, monthOf } from "./months";
 import { fetchAccounts, fetchTransactions, WalletError, type WalletAccount } from "./wallet";
 
 const MIN_INTERVAL_MS = 30_000; // between manual syncs
+/** Between cron syncs: it runs hourly, so more often than this is someone else with the secret. */
+const CRON_MIN_INTERVAL_MS = 5 * 60_000;
 const STUCK_SYNC_MS = 2 * 60_000; // a sync "running" for longer than this is ignored
 // Transactions cost about 10 requests (the limit is 500 per hour): at most once an hour.
 const TRANSACTIONS_INTERVAL_MS = 55 * 60_000;
@@ -31,7 +33,8 @@ export async function sync({ source, by }: { source: SyncSource; by?: string }):
   if (last && !last.finishedAt && now - last.startedAt.getTime() < STUCK_SYNC_MS) {
     return { ok: false, message: "A sync is already running.", code: "in_progress" };
   }
-  if (source === "manual" && last && now - last.startedAt.getTime() < MIN_INTERVAL_MS) {
+  const minInterval = source === "manual" ? MIN_INTERVAL_MS : CRON_MIN_INTERVAL_MS;
+  if (last && now - last.startedAt.getTime() < minInterval) {
     return { ok: false, message: "The balances were updated moments ago.", code: "too_soon" };
   }
 

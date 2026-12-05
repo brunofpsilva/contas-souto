@@ -8,6 +8,7 @@ import type { Payment } from "@/db/schema";
 import { getT } from "@/i18n/server";
 import { requireUser } from "@/lib/auth";
 import { getMilestoneDates, listPayees } from "@/lib/data";
+import { isRowId } from "@/lib/domain";
 import { knownSpelling, readExpenseForm, validateExpense, type ExpenseErrors, type ExpenseValues, type PaymentData } from "@/lib/validation";
 
 export type ExpenseFormState = {
@@ -19,10 +20,6 @@ export type ExpenseFormState = {
 
 const e = schema.expenses;
 const p = schema.payments;
-
-function isValidId(id: unknown): id is number {
-  return typeof id === "number" && Number.isInteger(id) && id > 0;
-}
 
 /** The chosen room may have been deleted in the meantime (by someone else). */
 async function roomExists(id: number | null): Promise<boolean> {
@@ -68,7 +65,7 @@ export async function updateExpense(id: number, _previous: ExpenseFormState, for
   const me = await requireUser();
   const t = await getT();
   const values = readExpenseForm(form.entries());
-  if (!isValidId(id)) return { errors: {}, message: t.expenses.gone, values };
+  if (!isRowId(id)) return { errors: {}, message: t.expenses.gone, values };
 
   const [current] = await db.select({ id: e.id }).from(e).where(eq(e.id, id)).limit(1);
   if (!current) return { errors: {}, message: t.expenses.gone, values };
@@ -117,7 +114,7 @@ export async function updateExpense(id: number, _previous: ExpenseFormState, for
 export async function deleteExpense(id: number): Promise<{ ok: false; message: string }> {
   await requireUser();
   const t = await getT();
-  if (!isValidId(id)) return { ok: false, message: t.common.somethingWrong };
+  if (!isRowId(id)) return { ok: false, message: t.common.somethingWrong };
   const rows = await db.delete(e).where(eq(e.id, id)).returning({ id: e.id });
   revalidatePath("/", "layout");
   if (!rows.length) return { ok: false, message: t.expenses.gone };

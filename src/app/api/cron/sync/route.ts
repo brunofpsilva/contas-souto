@@ -15,5 +15,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: "Unauthorized." }, { status: 401 });
   }
   const r = await sync({ source: "cron" });
-  return NextResponse.json(r, { status: r.ok ? 200 : 502 });
+  // "too_soon": it synced moments ago (the button, or a run started by hand), which is no failure for the workflow.
+  return NextResponse.json(r, { status: r.ok || r.code === "too_soon" ? 200 : 502 });
 }

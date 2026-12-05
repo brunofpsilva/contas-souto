@@ -8,12 +8,14 @@ import { NO_ROOM } from "@/lib/domain";
 import { shortDate, toInputAmount } from "@/lib/format";
 import { dayOf } from "@/lib/months";
 import { DeleteExpense } from "./delete-expense";
+import { requireUser } from "@/lib/auth";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getT()).nav.editExpense };
 }
 
 export default async function EditExpensePage({ params }: PageProps<"/expenses/[id]/edit">) {
+  await requireUser();
   const [t, found, dates, rooms, names, payees] = await Promise.all([
     getT(),
     params.then(({ id }) => getExpense(Number(id))),

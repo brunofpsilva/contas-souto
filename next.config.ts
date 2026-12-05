@@ -4,6 +4,22 @@ import type { NextConfig } from "next";
 // are always rendered at request time.
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Never inside another site's frame; no MIME guessing; the address stays on the app's own pages.
+  // (No `form-action`: the Google sign-in leaves the site after a form, and browsers apply it to that redirect.)
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'" },
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "same-origin" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+        ],
+      },
+    ];
+  },
   turbopack: {
     rules: {
       "*.css": {

@@ -18,6 +18,7 @@ import { milestoneOf } from "@/lib/forecast";
 import { capitalize, longMonth, shortDate } from "@/lib/format";
 import { milestoneDate, type MilestoneDates } from "@/lib/milestones";
 import { dayOf } from "@/lib/months";
+import { requireUser } from "@/lib/auth";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getT()).nav.expense };
@@ -37,6 +38,7 @@ function whenText(t: Messages, p: Payment, dates: MilestoneDates): string {
  * a line of dots; the room, the payee and the note.
  */
 export default async function ExpensePage({ params }: PageProps<"/expenses/[id]">) {
+  await requireUser();
   const [t, found, dates, names] = await Promise.all([getT(), params.then(({ id }) => getExpense(Number(id))), getMilestoneDates(), userNames()]);
   if (!found) notFound();
   const { expense: e, payments, room } = found;

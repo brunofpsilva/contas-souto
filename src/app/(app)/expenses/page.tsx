@@ -17,6 +17,7 @@ import { groupByMonth, shownMonth } from "@/lib/grouping";
 import { MILESTONES, type Milestone } from "@/lib/milestones";
 import { newExpenseHref } from "@/lib/routes";
 import { FilterMenu } from "./filter-menu";
+import { requireUser } from "@/lib/auth";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getT()).nav.expenses };
@@ -29,6 +30,7 @@ const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 const NO_FILTERS: Selection = { month: [], milestone: [], room: [], payee: [] };
 
 export default async function ExpensesPage({ searchParams }: PageProps<"/expenses">) {
+  await requireUser();
   const params = await searchParams;
   const filter: Filter = FILTERS.find((f) => f === params.show) ?? "unpaid";
   const [t, all, dates, rooms] = await Promise.all([getT(), listPayments(), getMilestoneDates(), listRooms()]);

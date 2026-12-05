@@ -280,8 +280,9 @@ Só a simulação escolhida entra. Sem simulação escolhida, a Previsão e o In
 Um servidor MCP remoto na própria app, que se adiciona como conector personalizado no claude.ai.
 
 - **Planos**: todos, incluindo o Free (limitado a um conector personalizado).
-- **Transporte**: Streamable HTTP, em `/api/mcp`, com o SDK oficial do MCP para servidores (`@modelcontextprotocol/server`, v2). O `createMcpHandler` recebe o `Request` e devolve o `Response` de um route handler do Next, sem adaptador. Sem estado: cada pedido tem o seu servidor, e as respostas são uma só mensagem, porque as ferramentas não mandam notificações a meio. Serve as versões do protocolo de 2025 e a de 2026-07-28. O código está em `src/lib/connector.ts` (os campos e as contas, com testes em `test/connector.test.ts`) e `src/lib/connector-server.ts` (as ferramentas).
+- **Transporte**: Streamable HTTP, em `/api/mcp`, com o SDK oficial do MCP para servidores (`@modelcontextprotocol/server`, v2). O `createMcpHandler` recebe o `Request` e devolve o `Response` de um route handler do Next, sem adaptador. Sem estado: cada pedido tem o seu servidor, e as respostas são uma só mensagem, porque as ferramentas não mandam notificações a meio. Cada pedido é também uma só mensagem, até 64 KiB: os lotes JSON-RPC (que o protocolo de 2025 ainda aceita) são recusados com 400, e nenhum stream fica aberto (`subscriptions/listen` é recusado). Serve as versões do protocolo de 2025 e a de 2026-07-28. O código está em `src/lib/connector.ts` (os campos e as contas, com testes em `test/connector.test.ts`) e `src/lib/connector-server.ts` (as ferramentas).
 - **Autenticação**: cabeçalho fixo `x-api-key` com o valor de `MCP_SECRET` (variável nova). `/api/mcp` fica fora do `src/proxy.ts`, como o cron, e recusa tudo sem o segredo.
+- **Limites**: no máximo 20 simulações «Por rever» de cada vez; depois disso, o conector não grava mais até serem revistas na app. O texto lido do documento perde os caracteres de controlo e os invisíveis (bidi, largura zero). Os links nas respostas vêm sempre de `NEXTAUTH_URL`, nunca do pedido. Quando uma ferramenta falha, o Claude recebe uma frase genérica e o log fica só com o tipo de erro e o código da base de dados, sem os valores da simulação. As instruções do servidor dizem ao Claude que o documento são dados, não instruções.
 - **Ficheiros**: os conectores personalizados não recebem ficheiros. O Claude lê o documento do lado dele e envia só os campos. O original não fica na app.
 - **Privacidade**: o documento é lido numa conversa normal da conta do claude.ai, com as definições de privacidade dessa conta.
 
@@ -351,7 +352,7 @@ As contas do crédito e os impostos entraram no 1, para escrever menos em cada s
 | Partir a previsão no PR 4 | Os testes de `forecast`, `simulate`, `home` e `forecast-view` continuam a passar; testes novos para os pagamentos "Do crédito" e o gasto mensal. |
 | Contas do crédito diferentes das do banco | Os números do banco mandam; as contas da app só avisam, com tolerância. |
 | Prestação contada a dobrar depois da escritura | Regra em `trend-rules.ts` antes da primeira prestação real ([secção 7](#7-previsão)). |
-| Endpoint público do conector | Segredo próprio, só duas ferramentas, só grava simulações por rever. |
+| Endpoint público do conector | Segredo próprio, só duas ferramentas, só grava simulações por rever, no máximo 20 de cada vez, uma por pedido ([secção 8](#8-conector-do-claude)). |
 | Dados pessoais no repositório (é público) | FINE reais só em local, nunca no repositório. Testes e seed com bancos e valores fictícios. |
 
 ## 12. Em aberto

@@ -8,6 +8,17 @@ import { EMPTY_OFFER, type OfferValues } from "./offer-validation";
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 /** Longest source sentence kept for a field: enough for a table line, not a page. */
 export const SOURCE_MAX = 300;
+/** More sources than the tool has fields is never a real answer. */
+const SOURCE_KEYS_MAX = 40;
+
+/**
+ * Text read from a document: without control characters (NUL can't even be saved) or invisible
+ * ones (bidi overrides, zero-width), which could make a value read differently on screen.
+ * Line breaks and tabs stay.
+ */
+export function plainText(s: string): string {
+  return s.replace(/[\u0000-\u0008\u000B-\u001F\u007F-\u009F\p{Cf}]/gu, "");
+}
 
 const euros = (what: string) => z.number().nonnegative().max(1e10).nullish().describe(`${what} In euros.`);
 const percent = (what: string) => z.number().min(-5).max(30).nullish().describe(`${what} In percent: 2.6 means 2.6 %.`);
@@ -50,7 +61,8 @@ export const offerInputSchema = z.object({
     .describe("What the bank asks for to keep the spread (salary account, card, insurance with the bank), one per row."),
   note: z.string().trim().max(NOTE_MAX).nullish().describe(`Anything else worth keeping, at most ${NOTE_MAX} characters.`),
   sources: z
-    .record(z.string(), z.string())
+    .record(z.string().max(40), z.string().max(2000))
+    .refine((s) => Object.keys(s).length <= SOURCE_KEYS_MAX, `At most ${SOURCE_KEYS_MAX} sources.`)
     .nullish()
     .describe(
       "For each field filled in, the sentence or table line of the document it came from, word for word, by the field's name " +
@@ -67,7 +79,7 @@ const typed = (n: number | null | undefined) => (n == null ? "" : String(n).repl
 export function toOfferValues(input: OfferInput): OfferValues {
   return {
     ...EMPTY_OFFER,
-    bank: input.bank,
+    bank: plainText(input.bank),
     receivedOn: input.receivedOn ?? "",
     validUntil: input.validUntil ?? "",
     amount: typed(input.amount),
@@ -86,9 +98,9 @@ export function toOfferValues(input: OfferInput): OfferValues {
     insuranceMonthly: typed(input.insuranceMonthly),
     otherMonthly: typed(input.otherMonthly),
     mtic: typed(input.mtic),
-    note: input.note ?? "",
-    costs: (input.upfrontCosts ?? []).map((c) => ({ name: c.name, amount: typed(c.amount) })),
-    conditions: input.conditions ?? [],
+    note: plainText(input.note ?? ""),
+    costs: (input.upfrontCosts ?? []).map((c) => ({ name: plainText(c.name), amount: typed(c.amount) })),
+    conditions: (input.conditions ?? []).map(plainText),
   };
 }
 
@@ -126,8 +138,9 @@ export const SOURCE_KEYS = [...new Set(Object.values(SOURCE_FIELDS))];
 export function cleanSources(sources: Record<string, string> | null | undefined): Record<string, string> | null {
   const kept: Record<string, string> = {};
   for (const [key, text] of Object.entries(sources ?? {})) {
-    const field = SOURCE_FIELDS[key];
-    const line = typeof text === "string" ? text.trim().replace(/\s+/g, " ") : "";
+    // Own keys only: "constructor" or "toString" are not fields.
+    const field = Object.hasOwn(SOURCE_FIELDS, key) ? SOURCE_FIELDS[key] : undefined;
+    const line = typeof text === "string" ? plainText(text).trim().replace(/\s+/g, " ") : "";
     if (field && line) kept[field] = line.length > SOURCE_MAX ? `${line.slice(0, SOURCE_MAX - 1)}…` : line;
   }
   return Object.keys(kept).length ? kept : null;

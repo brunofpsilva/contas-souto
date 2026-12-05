@@ -232,8 +232,9 @@ export function validateOffer(
   const fixedRate = applies.fixed ? rate("fixedRate") : null;
   const tan = rate("tan", -5);
   const taeg = rate("taeg", -5);
-  const installment = money("installment", { max: 1e9 });
-  const installmentAfter = rateType === "mixed" ? money("installmentAfter", { max: 1e9 }) : null;
+  // A bank's installment is never zero (0,001 € rounds to it): zero would make it the cheapest.
+  const installment = money("installment", { max: 1e9, positive: true });
+  const installmentAfter = rateType === "mixed" ? money("installmentAfter", { max: 1e9, positive: true }) : null;
   const insuranceMonthly = money("insuranceMonthly", { max: 1e9 });
   const otherMonthly = money("otherMonthly", { max: 1e9 });
   const mtic = money("mtic", { max: 1e12 });

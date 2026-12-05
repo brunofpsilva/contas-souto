@@ -21,6 +21,7 @@ import { dayOf } from "@/lib/months";
 import { syncStatus } from "@/lib/sync";
 import { cn } from "@/lib/utils";
 import { MilestoneTable, type MilestoneRow } from "./milestone-table";
+import { requireUser } from "@/lib/auth";
 
 const TILE = "focus-visible:ring-ring/50 grid min-h-11 content-center rounded-sm outline-none focus-visible:ring-3";
 const LINK = "text-brand focus-visible:ring-ring/50 flex min-h-11 items-center rounded-sm text-sm font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-3";
@@ -33,6 +34,7 @@ const TOP_ROOMS = 4;
  * the rooms that cost the most, and how much of each payee is paid. The expense lists are in the other tabs.
  */
 export default async function HomePage() {
+  await requireUser();
   const [t, expenses, accounts, status, dates, trend, rooms, offers, euribor] = await Promise.all([
     getT(),
     listPayments(),
