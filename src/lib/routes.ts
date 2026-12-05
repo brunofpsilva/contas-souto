@@ -26,7 +26,10 @@ export interface Route {
   help?: "month" | "budget";
 }
 
-const ROUTES: [RegExp, Route][] = [
+/** A route as written in the table: the parent can depend on the path (back to the simulation being edited). */
+type RouteEntry = Omit<Route, "parent"> & { parent?: string | ((path: string) => string) };
+
+const ROUTES: [RegExp, RouteEntry][] = [
   [/^\/$/, { title: "home", tab: "/" }],
   [/^\/expenses$/, { title: "expenses", tab: "/expenses" }],
   [/^\/expenses\/new$/, { title: "newExpense", tab: "/expenses", parent: "/expenses" }],
@@ -39,12 +42,17 @@ const ROUTES: [RegExp, Route][] = [
   // The mortgage hangs from Home: it is a decision of a few weeks, not a tab.
   [/^\/mortgage$/, { title: "mortgage", tab: "/", parent: "/" }],
   [/^\/mortgage\/new$/, { title: "newOffer", tab: "/", parent: "/mortgage" }],
-  [/^\/mortgage\/\d+$/, { title: "editOffer", tab: "/", parent: "/mortgage" }],
+  [/^\/mortgage\/house$/, { title: "housePurchase", tab: "/", parent: "/mortgage" }],
+  [/^\/mortgage\/\d+$/, { title: "offer", tab: "/", parent: "/mortgage" }],
+  [/^\/mortgage\/\d+\/edit$/, { title: "editOffer", tab: "/", parent: (path) => path.replace(/\/edit$/, "") }],
 ];
 
 /** Route of a path; unknown paths get the app's name as the title (null). */
 export function routeOf(path: string): Route | (Omit<Route, "title"> & { title: null }) {
-  return ROUTES.find(([test]) => test.test(path))?.[1] ?? { title: null, tab: null };
+  const entry = ROUTES.find(([test]) => test.test(path))?.[1];
+  if (!entry) return { title: null, tab: null };
+  const { parent, ...route } = entry;
+  return typeof parent === "function" ? { ...route, parent: parent(path) } : { ...route, ...(parent && { parent }) };
 }
 
 /** Address for adding an expense; with a room, it comes already chosen in the form. */

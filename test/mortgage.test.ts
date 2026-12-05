@@ -4,7 +4,20 @@ import { pt } from "@/i18n/pt";
 import { euriborMonthFor, euriborOn, latestEuribor, parseEcbCsv, type EuriborHistory } from "@/lib/euribor";
 import { formatPercent } from "@/lib/format";
 import { purchaseTaxes } from "@/lib/house-taxes";
-import { hasStampDuty, isExpired, offerEuribor, perMonth, rateSummary, resolveOffer, sortOffers, type OfferFigures } from "@/lib/mortgage";
+import {
+  atDeed,
+  firstYears,
+  hasStampDuty,
+  installmentWithEuribor,
+  isExpired,
+  offerEuribor,
+  offerPhases,
+  perMonth,
+  rateSummary,
+  resolveOffer,
+  sortOffers,
+  type OfferFigures,
+} from "@/lib/mortgage";
 import { annuity, aprc, balanceAfter, loanStampDuty } from "@/lib/mortgage-math";
 import { EMPTY_OFFER, offerFigures, readOfferForm, validateHousePurchase, validateOffer, type OfferValues } from "@/lib/offer-validation";
 import { routeOf } from "@/lib/routes";
@@ -239,7 +252,11 @@ describe("offers", () => {
   test("the mortgage pages hang from Home", () => {
     expect(routeOf("/mortgage")).toMatchObject({ title: "mortgage", tab: "/", parent: "/" });
     expect(routeOf("/mortgage/new")).toMatchObject({ title: "newOffer", parent: "/mortgage" });
-    expect(routeOf("/mortgage/12")).toMatchObject({ title: "editOffer", parent: "/mortgage" });
+    expect(routeOf("/mortgage/12")).toMatchObject({ title: "offer", parent: "/mortgage" });
+    // Editing goes back to the simulation it came from.
+    expect(routeOf("/mortgage/12/edit")).toMatchObject({ title: "editOffer", tab: "/", parent: "/mortgage/12" });
+    expect(routeOf("/mortgage/house")).toMatchObject({ title: "housePurchase", parent: "/mortgage" });
+    expect(routeOf("/mortgage/house/edit").title).toBeNull();
   });
 });
 
@@ -363,6 +380,66 @@ describe("resolveOffer", () => {
     const r = resolveOffer(figures({ spread: 0.85, upfrontCosts: [{ name: "Imposto do selo", amount: 1080 }, { name: "Avaliação", amount: 250 }] }), 2.45);
     expect(r.loanStampDuty).toBeNull();
     expect(r.upfrontTotal).toBe(1330);
+  });
+});
+
+describe("offer view", () => {
+  const mixed = figures({ amount: 200000, termMonths: 480, rateType: "mixed", fixedYears: 5, fixedRate: 3, spread: 0.8, insuranceMonthly: 40, otherMonthly: 3 });
+  const mixedR = resolveOffer(mixed, 2.5);
+  const variable = figures({ spread: 0.85 });
+  const variableR = resolveOffer(variable, 2.45);
+  const fixed = figures({ rateType: "fixed", fixedRate: 3.2 });
+  const fixedR = resolveOffer(fixed, null);
+
+  test("phases: one on a variable or fixed rate, two on a mixed rate", () => {
+    expect(offerPhases(variable, variableR)).toEqual([{ from: 1, to: 420, kind: "variable", rate: 3.3, installment: variableR.installment }]);
+    expect(offerPhases(fixed, fixedR)).toEqual([{ from: 1, to: 420, kind: "fixed", rate: 3.2, installment: fixedR.installment }]);
+    expect(offerPhases(mixed, mixedR)).toEqual([
+      { from: 1, to: 60, kind: "fixed", rate: 3, installment: mixedR.installment },
+      { from: 61, to: 480, kind: "variable", rate: 3.3, installment: mixedR.installmentAfter },
+    ]);
+    // Mixed without the fixed years: treated as fixed for the whole term, like resolveOffer.
+    const noYears = figures({ rateType: "mixed", fixedRate: 3 });
+    expect(offerPhases(noYears, resolveOffer(noYears, 2.5))).toHaveLength(1);
+  });
+
+  test("installment with another Euribor", () => {
+    // The simulation's own Euribor gives the installment after the fixed years back.
+    expect(installmentWithEuribor(mixed, mixedR, 2.5)).toBe(mixedR.installmentAfter.value);
+    expect(installmentWithEuribor(mixed, mixedR, 3.5)!).toBeGreaterThan(mixedR.installmentAfter.value!);
+    expect(installmentWithEuribor(variable, variableR, 3)).toBe(annuity(180000, 3.85, 420));
+    expect(installmentWithEuribor(fixed, fixedR, 3)).toBeNull();
+    // Without the spread there is nothing to add the Euribor to.
+    const noSpread = figures({ rateType: "mixed", fixedYears: 5, fixedRate: 3 });
+    expect(installmentWithEuribor(noSpread, resolveOffer(noSpread, 2.5), 3)).toBeNull();
+  });
+
+  test("at the deed: rest of the price, purchase taxes and the offer's costs", () => {
+    const r = resolveOffer(figures({ amount: 200000, spread: 0.85, upfrontCosts: [{ name: "Avaliação", amount: 300 }] }), 2.45);
+    expect(r.upfrontTotal).toBe(1500); // 300 + stamp duty on the loan, 1 200
+    // IMT Jovem on the whole house, below the limit: no taxes.
+    expect(atDeed({ amount: 200000 }, r, { housePrice: 250000, depositPaid: 25000, youngBuyerShare: 1 })).toEqual({ rest: 25000, taxes: 0, total: 26500 });
+    const taxes = purchaseTaxes(250000, 0);
+    expect(atDeed({ amount: 200000 }, r, { housePrice: 250000, depositPaid: 25000, youngBuyerShare: 0 })).toEqual({
+      rest: 25000,
+      taxes: Math.round((taxes.imt + taxes.stampDuty) * 100) / 100,
+      total: Math.round((26500 + taxes.imt + taxes.stampDuty) * 100) / 100,
+    });
+    // A loan bigger than what is missing leaves nothing to pay of the price.
+    expect(atDeed({ amount: 240000 }, r, { housePrice: 250000, depositPaid: 25000, youngBuyerShare: 1 }).rest).toBe(0);
+    // Without the house price: only the offer's costs.
+    expect(atDeed({ amount: 200000 }, r, { housePrice: null, depositPaid: 25000, youngBuyerShare: 1 })).toEqual({ rest: null, taxes: null, total: 1500 });
+  });
+
+  test("first years: the fixed ones on a mixed rate, five otherwise", () => {
+    const y = firstYears(mixed, mixedR)!;
+    expect(y).toMatchObject({ years: 5, fixed: true, paid: Math.round(perMonth(mixedR.installment.value, mixed)! * 60 * 100) / 100 });
+    expect(y.principal).toBeCloseTo(200000 - balanceAfter(200000, 3, 480, 60), 2);
+    expect(firstYears(variable, variableR)).toMatchObject({ years: 5, fixed: false });
+    // A loan shorter than five years: the whole of it, all paid off.
+    const short = figures({ rateType: "fixed", fixedRate: 3, termMonths: 36 });
+    expect(firstYears(short, resolveOffer(short, null))).toMatchObject({ years: 3, principal: 180000 });
+    expect(firstYears(figures({}), resolveOffer(figures({}), null))).toBeNull();
   });
 });
 

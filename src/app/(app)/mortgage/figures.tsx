@@ -1,0 +1,35 @@
+// Small pieces shared by the mortgage page and a simulation's page: a line of a sum and a key figure.
+import { cn } from "@/lib/utils";
+
+/** A label and its value on one line, the value on the right. `sub` is a second, quieter line under the label. */
+export function Line({
+  label,
+  sub,
+  className,
+  children,
+}: {
+  label: React.ReactNode;
+  sub?: React.ReactNode;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className={cn("flex items-baseline justify-between gap-3", className)}>
+      <dt className="min-w-0 wrap-break-word">
+        {label}
+        {sub && <span className="text-ink-muted block text-sm">{sub}</span>}
+      </dt>
+      <dd className="text-right whitespace-nowrap">{children}</dd>
+    </div>
+  );
+}
+
+/** A key figure: the label above, the value under it. They come in rows of three. */
+export function KeyFigure({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="grid min-w-0 content-start gap-0.5">
+      <dt className="text-ink-muted truncate text-sm">{label}</dt>
+      <dd className="font-medium whitespace-nowrap">{children}</dd>
+    </div>
+  );
+}

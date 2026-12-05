@@ -4,6 +4,7 @@
 import type { Messages } from "@/i18n/config";
 import type { OfferStatus, RateIndex, RateType } from "./domain";
 import { euriborOn, type EuriborHistory } from "./euribor";
+import { purchaseTaxes } from "./house-taxes";
 import { annuity, aprc, balanceAfter, loanStampDuty } from "./mortgage-math";
 import { dayOf } from "./months";
 
@@ -117,7 +118,7 @@ export function resolveOffer(o: OfferFigures, euribor: number | null): ResolvedO
   const installment = pick(o.installment, rate != null ? annuity(o.amount, rate, n) : null, (a) => Math.max(1, a * 0.005));
 
   // Mixed: months at the fixed rate, then the rest of the debt at Euribor + spread.
-  const fixedMonths = o.rateType === "mixed" && o.fixedYears ? Math.min(o.fixedYears * 12, n) : n;
+  const fixedMonths = fixedMonthsOf(o);
   let installmentAfter = NONE;
   if (o.rateType === "mixed") {
     const app = rate != null && tanAfter != null && fixedMonths < n ? annuity(balanceAfter(o.amount, rate, n, fixedMonths), tanAfter, n - fixedMonths) : null;
@@ -164,6 +165,90 @@ export function offerEuribor(
   return o.referenceEuribor ?? euriborOn(history, o.rateIndex, o.receivedOn ?? dayOf(o.createdAt))?.value ?? null;
 }
 
+/** Months at the fixed rate: the fixed years on a mixed rate, the whole term otherwise. */
+function fixedMonthsOf(o: Pick<OfferFigures, "rateType" | "fixedYears" | "termMonths">): number {
+  return o.rateType === "mixed" && o.fixedYears ? Math.min(o.fixedYears * 12, o.termMonths) : o.termMonths;
+}
+
+/** A stretch of the loan with the same rate: months `from` to `to` (1-based), at `rate` (the TAN). */
+export interface Phase {
+  from: number;
+  to: number;
+  kind: "fixed" | "variable";
+  rate: number | null;
+  installment: Figure;
+}
+
+/**
+ * The stretches of the loan: the whole term on a fixed or variable rate; on a mixed rate, the
+ * fixed years and then the rest at Euribor + spread.
+ */
+export function offerPhases(o: OfferFigures, r: ResolvedOffer): Phase[] {
+  const n = o.termMonths;
+  if (o.rateType === "variable") return [{ from: 1, to: n, kind: "variable", rate: r.tan.value, installment: r.installment }];
+  const fixed = fixedMonthsOf(o);
+  const phases: Phase[] = [{ from: 1, to: fixed, kind: "fixed", rate: r.tan.value, installment: r.installment }];
+  if (o.rateType === "mixed" && fixed < n) phases.push({ from: fixed + 1, to: n, kind: "variable", rate: r.tanAfter, installment: r.installmentAfter });
+  return phases;
+}
+
+/**
+ * The installment of the variable stretch with another Euribor (today's, or one point more): on
+ * the whole amount (variable), or on what is still owed after the fixed years (mixed). Null on a
+ * fixed rate or without the spread.
+ */
+export function installmentWithEuribor(o: OfferFigures, r: ResolvedOffer, euribor: number): number | null {
+  const spread = r.spread.value;
+  if (o.rateType === "fixed" || spread == null) return null;
+  const n = o.termMonths;
+  if (o.rateType === "variable") return annuity(o.amount, euribor + spread, n);
+  const fixed = fixedMonthsOf(o);
+  if (fixed >= n || r.tan.value == null) return null;
+  return annuity(balanceAfter(o.amount, r.tan.value, n, fixed), euribor + spread, n - fixed);
+}
+
+/** The house purchase, as saved in the settings. */
+export interface House {
+  housePrice: number | null;
+  depositPaid: number | null;
+  youngBuyerShare: number;
+}
+
+/**
+ * What is paid at the deed with this offer: the rest of the price (price − deposit − loan, never
+ * below zero), the purchase taxes and the offer's own costs (the stamp duty on the loan included).
+ * Without the house price, only the offer's costs.
+ */
+export function atDeed(o: Pick<OfferFigures, "amount">, r: Pick<ResolvedOffer, "upfrontTotal">, house: House): { rest: number | null; taxes: number | null; total: number } {
+  if (house.housePrice == null || house.housePrice <= 0) return { rest: null, taxes: null, total: r.upfrontTotal };
+  const rest = Math.max(0, round2(house.housePrice - (house.depositPaid ?? 0) - o.amount));
+  const t = purchaseTaxes(house.housePrice, house.youngBuyerShare);
+  const taxes = round2(t.imt + t.stampDuty);
+  return { rest, taxes, total: round2(rest + taxes + r.upfrontTotal) };
+}
+
+/** Years shown in "the first years" of a loan that isn't mixed (the US Loan Estimate uses 5). */
+export const FIRST_YEARS = 5;
+
+/**
+ * The first years of the loan (the fixed ones on a mixed rate): what leaves the accounts in them
+ * (installments, insurance, other monthly costs) and how much of the debt they pay off. Null
+ * without the TAN or the installment.
+ */
+export function firstYears(o: OfferFigures, r: ResolvedOffer): { years: number; fixed: boolean; paid: number; principal: number } | null {
+  const rate = r.tan.value;
+  const monthly = perMonth(r.installment.value, o);
+  if (rate == null || monthly == null) return null;
+  const fixed = o.rateType === "mixed" && fixedMonthsOf(o) < o.termMonths;
+  const months = fixed ? fixedMonthsOf(o) : Math.min(FIRST_YEARS * 12, o.termMonths);
+  return {
+    years: Math.round((months / 12) * 10) / 10,
+    fixed,
+    paid: round2(monthly * months),
+    principal: round2(o.amount - balanceAfter(o.amount, rate, o.termMonths, months)),
+  };
+}
+
 /** What leaves the accounts every month: installment, insurance and other required costs. */
 export function perMonth(installment: number | null, o: { insuranceMonthly: number | null; otherMonthly: number | null }): number | null {
   return installment == null ? null : round2(installment + (o.insuranceMonthly ?? 0) + (o.otherMonthly ?? 0));
@@ -188,6 +273,17 @@ export function rateSummary(t: Messages, o: { rateType: RateType; rateIndex: Rat
   if (o.rateType === "fixed") return m.rateTypes.fixed;
   if (o.rateType === "mixed") return o.fixedYears ? m.mixedYears(o.fixedYears) : m.rateTypes.mixed;
   return o.rateIndex ? `${m.rateTypes.variable} ${m.indexShort[o.rateIndex]}` : m.rateTypes.variable;
+}
+
+/** The rate in one line: "Variável 12M", "Mista 5 anos · Euribor 6M", "Fixa". */
+export function rateLine(t: Messages, o: { rateType: RateType; rateIndex: RateIndex | null; fixedYears: number | null }): string {
+  const summary = rateSummary(t, o);
+  return o.rateType === "mixed" && o.rateIndex ? `${summary} · Euribor ${t.mortgage.indexShort[o.rateIndex]}` : summary;
+}
+
+/** The IMT Jovem share as a key of the texts: none, half or all of the house. */
+export function youngShareKey(share: number): "none" | "half" | "all" {
+  return share >= 1 ? "all" : share > 0 ? "half" : "none";
 }
 
 /** Whether the offer can no longer be accepted: its validity date is before `today` (YYYY-MM-DD). */

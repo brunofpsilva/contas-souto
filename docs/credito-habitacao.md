@@ -50,9 +50,11 @@ A app responde a **"chega o dinheiro até à escritura e ao fim da obra, e quant
 ## 3. Navegação
 
 ```text
-/mortgage                    Crédito           comparar simulações, compra da casa
+/mortgage                    Crédito           comparar simulações, compra da casa (resumo)
+  /mortgage/house            Compra da casa     preço, sinal e IMT Jovem
   /mortgage/new              Nova simulação     entrada à mão
-  /mortgage/[id]             Simulação          detalhe, rever (?review=1), escolher
+  /mortgage/[id]             Simulação          consulta; mais tarde rever (?review=1) e escolher
+  /mortgage/[id]/edit        Editar simulação   o formulário e "Apagar simulação"
   /mortgage/compare          Comparar          tabela lado a lado (desktop)
 /api/mcp                     Conector          fora do login do Google, com segredo próprio
 ```
@@ -72,35 +74,41 @@ CRÉDITO
 ┌───────────────────────────────────────┐
 │ ‹ Crédito                (olho) (def) │
 ├───────────────────────────────────────┤
-│ Compra da casa                        │
+│ Compra da casa             [ Editar ] │
 │ ┌───────────────────────────────────┐ │
 │ │ Preço                   250 000 € │ │
-│ │ Sinal pago               25 000 € │ │
-│ │ IMT Jovem          Metade da casa │ │
-│ │                        [ Editar ] │ │
+│ │ Sinal pago             −25 000 €  │ │
+│ │ Impostos na compra            0 € │ │
+│ │ IMT Jovem em toda a casa          │ │
+│ │ Falta pagar (i)       225 000 €   │ │
 │ └───────────────────────────────────┘ │
 │ Simulações                            │
 │ ┌───────────┬───────────┬───────────┐ │
 │ │▓▓Mensal▓▓▓│ À cabeça  │   Total   │ │
 │ └───────────┴───────────┴───────────┘ │
 │ ┌───────────────────────────────────┐ │
-│ │ Banco A · Mista 5 anos   ◆ Melhor │ │
-│ │ 842 €/mês              TAEG 3,9 % │ │
-│ │ ✓ Escolhida · válida até 12 jan   │ │
-│ ├───────────────────────────────────┤ │
-│ │ Banco B · Variável 12M            │ │
-│ │ 861 €/mês    +19 €     TAEG 4,1 % │ │
-│ │ Válida até 20 jan                 │ │
-│ ├───────────────────────────────────┤ │
-│ │ Banco C · Variável 6M             │ │
-│ │ 868 €/mês    +26 €     TAEG 4,0 % │ │
-│ │ ! Montante diferente: 175 000 €   │ │
+│ │ Banco A               ◆ Melhor  › │ │
+│ │ Mista 3 anos · Euribor 6M         │ │
+│ │ 758 €/mês                         │ │
+│ │ A partir do 4.º ano · ≈ 817 €/mês │ │
+│ │ Na escritura  TAEG     Total      │ │
+│ │ 26 689 €      3,80 %   391 618 €  │ │
+│ │ ! Caducou a 12 ago                │ │
 │ └───────────────────────────────────┘ │
-│ Euribor de nov., BCE: 12M 3,314 %     │
+│ ┌───────────────────────────────────┐ │
+│ │ Banco B …                         │ │
+│ └───────────────────────────────────┘ │
+│ ┌───────────────────────────────────┐ │
+│ │ Euribor de novembro de 2026       │ │
+│ │ Média do BCE                      │ │
+│ │ 3M 2,787 %  6M 3,033 %  12M 3,314 %│ │
+│ └───────────────────────────────────┘ │
 │ [         Adicionar simulação       ] │
 └───────────────────────────────────────┘
 ```
 
+- **Compra da casa** é um resumo: o que falta pagar na escritura (preço − sinal + impostos), com o crédito e dinheiro próprio. Edita-se em `/mortgage/house`; ao gravar, volta-se aqui.
+- Cada simulação é um cartão que abre a sua página: por mês (e, numa mista, a partir de quando muda), e os três números da comparação. Os critérios e o "◆ Melhor" ficam para o PR 3.
 - Três critérios: **Mensal** (prestação, seguros e custos mensais obrigatórios), **À cabeça** (resto do preço e custos na escritura), **Total** (MTIC). Cada simulação mostra a diferença para a melhor.
 - "Melhor" usa a cor da marca e um ícone, nunca verde: o verde é só "Chega para tudo".
 - Avisos âmbar, um por linha no máximo: montante ou prazo diferentes da maioria, simulação caducada, faltam 7 dias ou menos para caducar.
@@ -149,31 +157,49 @@ NOVA PROPOSTA (Rever é igual, ver notas)
 
 ### 4.3 Simulação
 
+Uma página só para ler; editar e apagar ficam em `/mortgage/[id]/edit`. A ordem segue o "Loan Estimate" dos EUA, testado com consumidores: primeiro o que pesa no orçamento (por mês, na escritura), as prestações por períodos e só depois os termos do empréstimo.
+
 ```text
-PROPOSTA
+SIMULAÇÃO
 ┌───────────────────────────────────────┐
-│ ‹ Banco A                             │
+│ ‹ Simulação                           │
 ├───────────────────────────────────────┤
-│ Com esta simulação                    │
+│ Banco A                    [ Editar ] │
+│ Mista 3 anos · Euribor 6M             │
+│ ! Caducou a 12 ago                    │
 │ ┌───────────────────────────────────┐ │
-│ │ ✓ Cerca de 85 % de chegar ao fim  │ │
-│ │   da obra com a reserva intacta   │ │
-│ │ Na escritura            −6 840 €  │ │
-│ │ Por mês, desde a escritura −842 € │ │
-│ │ Depois da obra            7 649 € │ │
-│ │ [       Escolher simulação      ] │ │
+│ │ Por mês nos primeiros 3 anos      │ │
+│ │ 758 €                             │ │
+│ │ Prestação 671 € · Seguros 82 €    │ │
+│ │ Na escritura  TAEG    Total a pagar│ │
+│ │ 26 689 €      3,80 %  ≈ 391 618 € │ │
 │ └───────────────────────────────────┘ │
-│ Mista 5 anos · 180 000 € · 35 anos    │
-│ Prestação 812 € · seguros 30 €        │
-│ Se a Euribor subir 1 ponto: +98 €/mês │
-│ Condições: ordenado domiciliado       │
-│ Válida até 12 jan · faltam 8 dias     │
-│ [ Editar ]  [ Apagar simulação ]      │
+│ Taxa e prestação                  (i) │
+│ ● Anos 1 a 3              758 €/mês   │
+│   Taxa fixa de 2,60 %                 │
+│ ● Anos 4 a 40           ≈ 817 €/mês   │
+│   Euribor 2,647 % + spread 0,50 %     │
+│   Com a Euribor de hoje ≈ 860 €/mês   │
+│   Se subir mais 1 ponto ≈ 976 €/mês   │
+│ Empréstimo                            │
+│ Montante 200 000 € · 80 % do preço    │
+│ Total a pagar           ≈ 391 618 €   │
+│ ▓▓▓▓▓▓▓▓▓▓▓▓▓▓░░░░░░░░░░░░░░          │
+│ ■ Emprestado · ■ Juros e custos       │
+│ Nos 3 anos de taxa fixa: 27 297 €     │
+│ pagos, dos quais 8 875 € abatem a     │
+│ dívida.                               │
+│ Na escritura                      (i) │
+│ Resto do preço, impostos, custos…     │
+│ Condições · Nota                      │
 └───────────────────────────────────────┘
 ```
 
-- O cartão de cima usa o mesmo componente de estado do Início.
-- "Escolher simulação" troca a escolhida (só há uma). Na escolhida, o botão é "Deixar de usar na previsão".
+- **Um só número grande**: o "Por mês" da primeira fase. Por baixo, três números-chave: na escritura, TAEG e total a pagar.
+- **Taxa e prestação**: uma linha por fase da taxa. Na variável, a prestação com a Euribor de hoje (a do BCE para o indexante da simulação) e com mais 1 ponto. Numa fixa: "A prestação não muda com a Euribor."
+- **Empréstimo**: a barra divide o total a pagar em emprestado e juros e custos (dois tons da mesma cor, validados em claro e escuro). Nos anos fixos (ou nos primeiros 5, nas outras taxas): quanto se paga e quanto abate a dívida.
+- No computador: por mês, taxa e empréstimo à esquerda; na escritura e condições à direita.
+- Fica para o PR 4: o cartão "Com esta simulação" (o mesmo componente de estado do Início) e "Escolher simulação", que troca a escolhida (só há uma). Na escolhida, o botão é "Deixar de usar na previsão".
 
 ## 5. Glossário
 
@@ -230,9 +256,9 @@ Em `src/lib/mortgage.ts` (o que é do banco e o que é calculado), `src/lib/mort
 
 **Na lista e nas outras contas**
 
-- **Euribor +1 ponto**: a mesma conta com a taxa variável mais 1 ponto. Numa taxa fixa: "Não muda".
+- **Euribor de hoje e +1 ponto** (na página da simulação): a prestação da parte variável com a Euribor do BCE de hoje, para o indexante da simulação, e com mais 1 ponto. Numa mista, sobre o que falta pagar no fim dos anos fixos. Numa taxa fixa: "A prestação não muda com a Euribor."
 - **Por mês**: prestação + seguros + outros mensais. Numa mista, a dos anos fixos.
-- **Na escritura**: resto do preço + custos na escritura (com o Imposto do Selo do crédito).
+- **Na escritura**: resto do preço (preço − sinal − montante, nunca abaixo de zero) + impostos na compra + custos na escritura (com o Imposto do Selo do crédito). Sem o preço da casa, só os custos da simulação.
 - **Total**: o MTIC, do banco ou calculado.
 - Os valores calculados levam "≈" na lista e no Início.
 
@@ -312,7 +338,7 @@ Cada PR deixa a app a funcionar e passa `typecheck`, `lint` e `test`. Textos sem
 | 0 | "Pagamento" nas despesas e este documento | XS | Nenhum |
 | 1 | Compra da casa com IMT e Imposto do Selo, tabela das simulações, Nova simulação com os campos calculados, lista em `/mortgage`, cartão no Início | M | Baixo |
 | 2 | Conector: `/api/mcp`, duas ferramentas, «Por rever» e ecrã Rever | S–M | Médio |
-| 3 | Ordenação por Mensal, Na escritura e Total, avisos na lista, Euribor +1 ponto, Comparar no desktop | M | Médio |
+| 3 | Ordenação por Mensal, Na escritura e Total, avisos na lista, Comparar no desktop (a Euribor +1 ponto já está na página da simulação) | M | Médio |
 | 4 | Escolher simulação → previsão: pagamentos "Do crédito", gasto mensal, "Com esta simulação", aviso sem crédito | M | Alto |
 
 As contas do crédito e os impostos entraram no 1, para escrever menos em cada simulação. O conector vem a seguir, para as simulações que já chegaram entrarem pelo Claude. O 4 vem no fim.
