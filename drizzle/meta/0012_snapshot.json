@@ -1,5 +1,5 @@
 {
-  "id": "d03a71fd-466a-4d3f-a4ba-a30047470a87",
+  "id": "936ff178-0d66-44d1-b567-7a2af1817b24",
   "prevId": "4f1dec4c-1812-4522-ba0a-e24ade64cc3e",
   "version": "7",
   "dialect": "postgresql",
@@ -859,6 +859,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": 1
+        },
+        "deed_costs": {
+          "name": "deed_costs",
+          "type": "numeric(12, 2)",
+          "primaryKey": false,
+          "notNull": false
         },
         "updated_by": {
           "name": "updated_by",

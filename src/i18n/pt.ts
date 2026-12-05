@@ -253,10 +253,16 @@ export const pt = {
     youngBuyerShare: "IMT Jovem",
     youngBuyerShares: { none: "Não se aplica", half: "Metade da casa", all: "Toda a casa" },
     youngBuyerShareHint: "Até 35 anos, na primeira casa. Num casal em que só um cumpre, é metade.",
-    purchaseTaxes: "Impostos na compra",
+    deedCosts: "Escritura e registos",
+    deedCostsHint: (price: string, discount: string | null) =>
+      discount
+        ? `Casa Pronta, compra com crédito: ${price} menos ${discount} dos registos isentos para jovens. Num notário, é outro valor.`
+        : "Casa Pronta, compra com crédito. Num notário, é outro valor.",
+    purchaseCosts: "Custos da compra",
     imt: "IMT",
     stampDuty: "Imposto do Selo",
-    taxesNote: (year: number) => `Tabelas de ${year}, para habitação própria e permanente no Continente.`,
+    purchaseTotal: "Total",
+    taxesNote: (year: number) => `Tabelas de ${year}, para habitação própria e permanente no Continente. Os custos do crédito estão em cada simulação.`,
     approx: "≈ ",
     offers: "Simulações",
     noOffers: "Ainda não há simulações.",

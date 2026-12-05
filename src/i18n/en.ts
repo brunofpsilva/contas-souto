@@ -239,12 +239,18 @@ export const en: Messages = {
     housePrice: "Price",
     depositPaid: "Deposit paid",
     youngBuyerShare: "IMT Jovem",
-    youngBuyerShares: { none: "Doesn't apply", half: "Half the house", all: "The whole house" },
+    youngBuyerShares: { none: "Doesn't apply", half: "Half the house", all: "Whole house" },
     youngBuyerShareHint: "Up to 35, first home. In a couple where only one qualifies, it is half.",
-    purchaseTaxes: "Purchase taxes",
+    deedCosts: "Deed and registrations",
+    deedCostsHint: (price, discount) =>
+      discount
+        ? `Casa Pronta, purchase with a loan: ${price} minus ${discount} of registrations exempt for young buyers. At a notary, it is another amount.`
+        : "Casa Pronta, purchase with a loan. At a notary, it is another amount.",
+    purchaseCosts: "Purchase costs",
     imt: "IMT (property transfer tax)",
     stampDuty: "Stamp duty",
-    taxesNote: (year) => `${year} tables, for a permanent home on the mainland.`,
+    purchaseTotal: "Total",
+    taxesNote: (year) => `${year} tables, for a permanent home on the mainland. The loan's costs are in each simulation.`,
     approx: "≈ ",
     offers: "Simulations",
     noOffers: "No simulations yet.",

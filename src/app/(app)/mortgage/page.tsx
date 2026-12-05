@@ -21,7 +21,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * The house purchase (price, deposit, IMT Jovem) and the offers received, cheapest per month
+ * The house purchase (price, deposit, IMT Jovem, deed) and the offers received, cheapest per month
  * first, with the ECB's latest Euribor. Comparing and choosing come later (docs/credito-habitacao.md).
  */
 export default async function MortgagePage() {
@@ -47,6 +47,7 @@ export default async function MortgagePage() {
             housePrice: settings.housePrice,
             depositPaid: settings.depositPaid,
             youngBuyerShare: settings.youngBuyerShare,
+            deedCosts: settings.deedCosts,
           }}
         />
       </Section>

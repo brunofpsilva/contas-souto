@@ -1,5 +1,6 @@
-// Taxes on buying the house: IMT and stamp duty (verba 1.1, 0,8 %), for a home for own and
-// permanent residence on the mainland (docs/credito-habitacao.md, section 6).
+// Costs of buying the house, apart from the loan's: IMT, stamp duty (verba 1.1, 0,8 %) and the deed
+// with its registrations, for a home for own and permanent residence on the mainland
+// (docs/credito-habitacao.md, section 6).
 // The brackets are the 2026 ones (State Budget for 2026, the AT's "tabelas práticas"). They change
 // every year: update them, and IMT_YEAR, with each budget.
 
@@ -58,4 +59,21 @@ export function purchaseTaxes(price: number, youngShare = 0): { imt: number; sta
     imt: round2((1 - share) * imt(price) + share * imtYoung(price)),
     stampDuty: round2((1 - share) * price * STAMP_RATE + share * stampYoung(price)),
   };
+}
+
+/** Casa Pronta (IRN): the purchase and the mortgage in one procedure, the two registrations included. */
+export const CASA_PRONTA_WITH_LOAN = 700;
+
+/**
+ * Decreto-Lei 48-D/2024: buyers with IMT Jovem don't pay the registration of the purchase nor of the
+ * mortgage (225 € each, taken off the Casa Pronta price) when the house is worth up to the limit
+ * of the 4th IMT bracket; when only one of a couple qualifies, half.
+ */
+const YOUNG_REGISTRATION_DISCOUNT = 450;
+
+/** What the Casa Pronta procedure costs, with a loan: the deed and the two registrations. */
+export function deedCosts(price: number, youngShare = 0): { total: number; youngDiscount: number } {
+  const share = Math.min(1, Math.max(0, youngShare));
+  const youngDiscount = price <= YOUNG_EXEMPT_UP_TO ? round2(share * YOUNG_REGISTRATION_DISCOUNT) : 0;
+  return { total: CASA_PRONTA_WITH_LOAN - youngDiscount, youngDiscount };
 }

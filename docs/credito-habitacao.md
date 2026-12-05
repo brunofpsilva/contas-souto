@@ -43,7 +43,7 @@ A app responde a **"chega o dinheiro até à escritura e ao fim da obra, e quant
 | 7 | O crédito não é um separador. É uma sub-página, com entrada pelo Início. |
 | 8 | A prestação real ainda não sai do Wallet. A regra para não a contar a dobrar nos gastos mensais fica para quando sair a primeira ([secção 7](#7-previsão)). |
 | 9 | Numa simulação, o que fica em branco é calculado pela app, quando dá: Euribor, spread, TAN, prestação, TAEG, MTIC e Imposto do Selo do crédito ([secção 6](#6-contas)). O valor do banco ganha sempre; se não bater certo com as contas, aparece um aviso. |
-| 10 | A Compra da casa calcula o IMT e o Imposto do Selo da compra, com o IMT Jovem (nenhum, metade ou toda a casa). Só habitação própria e permanente no Continente. |
+| 10 | A Compra da casa calcula o que a compra custa fora do crédito: IMT e Imposto do Selo, com o IMT Jovem (nenhum, metade ou toda a casa; por defeito, toda), e a escritura e os registos (o preço do Casa Pronta, ou o valor escrito). Só habitação própria e permanente no Continente. |
 | 11 | Só se registam as simulações recebidas: sem fases (aprovação, FINE) e sem versões ligadas entre si. Cada simulação nova de um banco fica como mais uma na lista. |
 | 12 | A Euribor vem do BCE, sem nada escrito à mão. Cada simulação tem uma data e guarda a média do mês anterior a essa data, para o seu indexante: uma simulação antiga fica com a Euribor do seu tempo ([secção 6](#6-contas)). |
 
@@ -189,7 +189,8 @@ Acrescenta ao do `redesenho-ux.md`.
 | **Por mês** | Prestação, seguros e outros custos mensais obrigatórios. | Custo mensal real |
 | **Na escritura** | Resto do preço mais custos na escritura. | À cabeça (só no segmento) |
 | **Resto do preço** | Preço − sinal − montante do crédito. Nunca negativo. | Entrada |
-| **Compra da casa** | Preço, sinal e IMT Jovem. | |
+| **Compra da casa** | Preço, sinal, IMT Jovem e escritura e registos. | |
+| **Custos da compra** | IMT, Imposto do Selo da compra e escritura e registos. Os custos do crédito estão em cada simulação. | Impostos na compra |
 | **Calculado** | Valor que a app tira dos outros, num campo deixado em branco. Nas listas leva "≈". | Estimado, automático |
 | **Euribor do BCE** | A média de cada mês, publicada pelo BCE, por indexante. Cada simulação guarda a do mês anterior à sua data. | Euribor de referência |
 
@@ -219,11 +220,13 @@ Em `src/lib/mortgage.ts` (o que é do banco e o que é calculado), `src/lib/mort
 
 **Avisos**: quando o banco dá um valor que a app também consegue calcular, compara os dois. Tolerâncias: TAN 0,01 pontos; prestação 1 € ou 0,5 %; TAEG 0,2 pontos; MTIC 2 %. O aviso diz o valor da app, com "Usar o valor da app" para esvaziar o campo. Guarda-se na mesma: os números do banco mandam. As tolerâncias da TAEG e do MTIC afinam-se com uma FINE real, porque o seguro de vida desce com o capital e a app conta-o como fixo.
 
-**Impostos na compra**, na Compra da casa, para habitação própria e permanente no Continente (tabelas de 2026):
+**Custos da compra**, na Compra da casa, para habitação própria e permanente no Continente (tabelas de 2026):
 
 - **IMT**: escalões com parcela a abater até 660 982 €; acima, taxa única de 6 % e, acima de 1 150 853 €, de 7,5 %.
 - **Imposto do Selo**: 0,8 % do preço.
 - **IMT Jovem** (até 35 anos, primeira casa): nada até 330 539 €; entre isso e 660 982 €, 8 % de IMT e 0,8 % de Imposto do Selo sobre a parte acima de 330 539 €; acima de 660 982 €, sem isenção. Um casal é avaliado em partes iguais: se só um cumprir, metade da casa tem a isenção.
+- **Escritura e registos**: em branco, o preço do Casa Pronta para compra com crédito, 700 € (a escritura e os registos da compra e da hipoteca). Com o IMT Jovem, os dois registos são isentos (Decreto-Lei 48-D/2024, 225 € cada) até ao limite do 4.º escalão do IMT; num casal em que só um cumpre, metade. Num notário ou no banco o valor é outro, e escreve-se.
+- Por baixo, o total. Os custos do crédito (Imposto do Selo de 0,6 % e comissões) ficam em cada simulação.
 - Os escalões mudam com cada Orçamento do Estado.
 
 **Na lista e nas outras contas**
@@ -240,7 +243,7 @@ Só a simulação escolhida entra. Sem simulação escolhida, a Previsão e o In
 
 | O quê | Onde entra | Como aparece |
 |---|---|---|
-| Resto do preço e custos na escritura | Pagamentos por pagar no marco da escritura, gerados pela app | Na tabela de marcos e no "Por pagar", com a etiqueta "Do crédito". Não aparecem em Despesas e não se editam lá: editam-se na simulação. |
+| Resto do preço, custos da compra e custos na escritura | Pagamentos por pagar no marco da escritura, gerados pela app | Na tabela de marcos e no "Por pagar", com a etiqueta "Do crédito". Não aparecem em Despesas e não se editam lá: editam-se na simulação e na Compra da casa. Uma despesa já registada para os mesmos custos (escritura, IMT) sai nessa altura, para não contar a dobrar. |
 | Por mês | Gasto fixo em cada mês a partir do mês a seguir à escritura, igual em todos os caminhos da simulação | Linha "Crédito" no mês a mês e em "Como é calculado". |
 | "Com esta simulação" | `computeForecast` e `simulate` corridos para cada simulação | Cartão da simulação. Medir o tempo com 5 simulações antes de decidir se é preciso guardar em cache. |
 
@@ -269,7 +272,7 @@ Não há ferramentas para escolher, editar ou apagar.
 
 Migração nova, gerada com `npm run db:generate`.
 
-**`settings`** ganha: `housePrice`, `depositPaid` (opcionais) e `youngBuyerShare` (0, 0,5 ou 1: a parte da casa com IMT Jovem; por defeito, toda). `referenceEuribor` ficou sem uso (a Euribor passou para cada simulação) e sai numa migração seguinte, depois de nenhuma versão em produção a ler.
+**`settings`** ganha: `housePrice`, `depositPaid` (opcionais), `youngBuyerShare` (0, 0,5 ou 1: a parte da casa com IMT Jovem; por defeito, toda) e `deedCosts` (a escritura e os registos, quando escritos; sem valor, o preço do Casa Pronta). `referenceEuribor` ficou sem uso (a Euribor passou para cada simulação) e sai numa migração seguinte, depois de nenhuma versão em produção a ler.
 
 **`mortgage_offers`**
 

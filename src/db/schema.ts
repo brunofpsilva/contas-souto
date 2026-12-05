@@ -179,6 +179,8 @@ export const settings = pgTable(
     referenceEuribor: numeric({ precision: 6, scale: 3, mode: "number" }),
     /** Part of the house bought with IMT Jovem (buyers up to 35): 0, 0.5 or 1; all of it by default. */
     youngBuyerShare: numeric({ precision: 3, scale: 2, mode: "number" }).notNull().default(1),
+    /** The deed and its registrations, when typed (a notary, the bank); null = the Casa Pronta price. */
+    deedCosts: numeric({ precision: 12, scale: 2, mode: "number" }),
     updatedBy: text().references(() => users.email),
     updatedAt: now(),
   },
