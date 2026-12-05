@@ -19,6 +19,8 @@ import { parseAmount, parsePercent } from "./validation";
 /** An offer as typed in the form (also sent back on errors, so nothing typed is lost). */
 export interface OfferValues {
   bank: string;
+  /** When the bank made the simulation (YYYY-MM-DD). */
+  receivedOn: string;
   validUntil: string;
   amount: string;
   term: string;
@@ -46,6 +48,7 @@ export interface OfferValues {
 
 export const EMPTY_OFFER: OfferValues = {
   bank: "",
+  receivedOn: "",
   validUntil: "",
   amount: "",
   term: "",
@@ -72,6 +75,7 @@ export const EMPTY_OFFER: OfferValues = {
 /** The columns of an offer that the form sets. */
 export interface OfferData {
   bank: string;
+  receivedOn: string | null;
   validUntil: string | null;
   amount: number;
   termMonths: number;
@@ -98,6 +102,7 @@ export type OfferErrors = Partial<Record<string, string>>;
 
 const TEXT_FIELDS = [
   "bank",
+  "receivedOn",
   "validUntil",
   "amount",
   "term",
@@ -175,6 +180,8 @@ export function validateOffer(
 
   const date = parseMilestoneDate(input.validUntil);
   if (!date.ok) errors.validUntil = v.dateInvalid;
+  const made = parseMilestoneDate(input.receivedOn);
+  if (!made.ok) errors.receivedOn = v.dateInvalid;
 
   /** A euro amount; `required` fields can't be empty, `positive` ones can't be zero. */
   const money = (key: (typeof TEXT_FIELDS)[number], { required = false, positive = false, max = 1e10 } = {}): number | null => {
@@ -263,6 +270,7 @@ export function validateOffer(
   if (Object.keys(errors).length) return { ok: false, errors };
   const offer: OfferData = {
     bank,
+    receivedOn: made.ok ? made.date : null,
     validUntil: date.ok ? date.date : null,
     amount: amount!,
     termMonths: termMonths!,
@@ -333,7 +341,6 @@ export function offerFigures(input: OfferValues): OfferFigures | null {
 export interface HousePurchase {
   housePrice: number | null;
   depositPaid: number | null;
-  referenceEuribor: number | null;
   /** Part of the house bought with IMT Jovem: 0, 0.5 or 1. */
   youngBuyerShare: number;
 }
@@ -341,9 +348,9 @@ export interface HousePurchase {
 /** The choices for the part of the house with IMT Jovem. */
 export const YOUNG_SHARES = [0, 0.5, 1] as const;
 
-/** Price and deposit (euros) and the reference Euribor (%); each can be left empty. */
+/** Price and deposit (euros), each can be left empty, and the part with IMT Jovem. */
 export function validateHousePurchase(
-  input: { housePrice: unknown; depositPaid: unknown; referenceEuribor: unknown; youngBuyerShare?: unknown },
+  input: { housePrice: unknown; depositPaid: unknown; youngBuyerShare?: unknown },
   t: Messages,
 ): { ok: true; purchase: HousePurchase } | { ok: false; errors: Partial<Record<keyof HousePurchase, string>> } {
   const v = t.validation;
@@ -363,16 +370,9 @@ export function validateHousePurchase(
   const depositPaid = money("depositPaid");
   if (housePrice != null && depositPaid != null && depositPaid > housePrice) errors.depositPaid = v.depositOverPrice;
 
-  let referenceEuribor: number | null = null;
-  if (!empty(input.referenceEuribor)) {
-    const n = parsePercent(input.referenceEuribor);
-    if (n == null || n < -5 || n > 30) errors.referenceEuribor = v.rateInvalid(-5);
-    else referenceEuribor = n;
-  }
-
   // A select: anything else (an old form, a hand-made request) counts as none.
   const youngBuyerShare = YOUNG_SHARES.find((s) => String(s) === String(input.youngBuyerShare ?? "")) ?? 0;
 
   if (Object.keys(errors).length) return { ok: false, errors };
-  return { ok: true, purchase: { housePrice, depositPaid, referenceEuribor, youngBuyerShare } };
+  return { ok: true, purchase: { housePrice, depositPaid, youngBuyerShare } };
 }

@@ -3,7 +3,9 @@
 // The bank's figures always win; the app's own result only fills the gaps or warns.
 import type { Messages } from "@/i18n/config";
 import type { OfferStatus, RateIndex, RateType } from "./domain";
+import { euriborOn, type EuriborHistory } from "./euribor";
 import { annuity, aprc, balanceAfter, loanStampDuty } from "./mortgage-math";
+import { dayOf } from "./months";
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const round3 = (n: number) => Math.round(n * 1000) / 1000;
@@ -79,7 +81,8 @@ export function hasStampDuty(costs: readonly { name: string }[]): boolean {
 
 /**
  * Fills in what the bank didn't give:
- * - the Euribor: TAN − spread when both are there, otherwise the reference Euribor;
+ * - the Euribor: TAN − spread when both are there, otherwise the ECB's for the simulation's date
+ *   (`euribor`, from offerEuribor);
  * - spread ↔ TAN through the Euribor (variable); fixed rate ↔ TAN (fixed and mixed);
  * - the installment from the amount, the term and the TAN; on a mixed rate, the one after the
  *   fixed years from what is still owed, at the Euribor + spread;
@@ -87,7 +90,7 @@ export function hasStampDuty(costs: readonly { name: string }[]): boolean {
  * Tolerances for the warnings: 0,01 points on the TAN, 1 € or 0,5 % on the installment, 0,2 points
  * on the APRC and 2 % on the MTIC (insurance that falls with the debt, rounding).
  */
-export function resolveOffer(o: OfferFigures, referenceEuribor: number | null): ResolvedOffer {
+export function resolveOffer(o: OfferFigures, euribor: number | null): ResolvedOffer {
   let indexValue = NONE;
   let spread = NONE;
   let fixedRate = NONE;
@@ -95,7 +98,7 @@ export function resolveOffer(o: OfferFigures, referenceEuribor: number | null): 
   let tanAfter: number | null = null;
 
   if (o.rateType === "variable") {
-    indexValue = pick(o.indexValue, o.tan != null && o.spread != null ? round3(o.tan - o.spread) : referenceEuribor);
+    indexValue = pick(o.indexValue, o.tan != null && o.spread != null ? round3(o.tan - o.spread) : euribor);
     const index = indexValue.value;
     spread = pick(o.spread, o.tan != null && index != null ? round3(o.tan - index) : null);
     tan = pick(o.tan, index != null && spread.value != null ? round3(index + spread.value) : null, () => 0.01);
@@ -103,7 +106,7 @@ export function resolveOffer(o: OfferFigures, referenceEuribor: number | null): 
     fixedRate = pick(o.fixedRate, o.tan);
     tan = pick(o.tan, o.fixedRate, () => 0.01);
     if (o.rateType === "mixed") {
-      indexValue = pick(o.indexValue, referenceEuribor);
+      indexValue = pick(o.indexValue, euribor);
       spread = pick(o.spread, null);
       if (indexValue.value != null && spread.value != null) tanAfter = round3(indexValue.value + spread.value);
     }
@@ -147,6 +150,18 @@ export function resolveOffer(o: OfferFigures, referenceEuribor: number | null): 
     loanStampDuty: stamp,
     upfrontTotal,
   };
+}
+
+/**
+ * The ECB's Euribor for a saved simulation: the one saved with it or, for those saved before the
+ * app kept it (or while the ECB didn't answer), the one of its date in `history`. Null on a fixed rate.
+ */
+export function offerEuribor(
+  o: { rateType: RateType; rateIndex: RateIndex | null; referenceEuribor: number | null; receivedOn: string | null; createdAt: Date },
+  history: EuriborHistory,
+): number | null {
+  if (o.rateType === "fixed") return null;
+  return o.referenceEuribor ?? euriborOn(history, o.rateIndex, o.receivedOn ?? dayOf(o.createdAt))?.value ?? null;
 }
 
 /** What leaves the accounts every month: installment, insurance and other required costs. */

@@ -10,6 +10,7 @@ import {
   numeric,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -171,7 +172,10 @@ export const settings = pgTable(
     /** House purchase (for the mortgage): price and deposit already paid; null = not set. */
     housePrice: numeric({ precision: 12, scale: 2, mode: "number" }),
     depositPaid: numeric({ precision: 12, scale: 2, mode: "number" }),
-    /** Euribor (%) used to compare offers and to simulate a rise; can be negative. */
+    /**
+     * No longer used: the Euribor now comes from the ECB and is saved with each simulation
+     * (mortgage_offers.reference_euribor). Dropped in a later migration, once no deployment reads it.
+     */
     referenceEuribor: numeric({ precision: 6, scale: 3, mode: "number" }),
     /** Part of the house bought with IMT Jovem (buyers up to 35): 0, 0.5 or 1. */
     youngBuyerShare: numeric({ precision: 3, scale: 2, mode: "number" }).notNull().default(0),
@@ -198,6 +202,7 @@ export const mortgageOffers = pgTable(
     bank: varchar({ length: BANK_MAX }).notNull(),
     status: offerStatusEnum().notNull().default("active"),
     source: offerSourceEnum().notNull().default("manual"),
+    /** When the bank made the simulation; its Euribor is the average of the month before. */
     receivedOn: date({ mode: "string" }),
     validUntil: date({ mode: "string" }),
     amount: numeric({ precision: 12, scale: 2, mode: "number" }).notNull(),
@@ -209,6 +214,11 @@ export const mortgageOffers = pgTable(
     indexValue: numeric({ precision: 6, scale: 3, mode: "number" }),
     spread: numeric({ precision: 6, scale: 3, mode: "number" }),
     fixedRate: numeric({ precision: 6, scale: 3, mode: "number" }),
+    /**
+     * The ECB's Euribor for `rateIndex` in the month before `receivedOn`, saved with the
+     * simulation so it doesn't change later; used when the bank didn't give `indexValue`.
+     */
+    referenceEuribor: numeric({ precision: 6, scale: 3, mode: "number" }),
     /** Mixed rate: years at the fixed rate. */
     fixedYears: integer(),
     tan: numeric({ precision: 6, scale: 3, mode: "number" }),
@@ -244,6 +254,19 @@ export const mortgageOffers = pgTable(
     // At most one offer feeds the forecast.
     uniqueIndex("mortgage_offers_one_chosen").on(t.status).where(sql`${t.status} = 'chosen'`),
   ],
+);
+
+/** Euribor from the ECB: the average of the daily rates of each month (%), by index. */
+export const euriborRates = pgTable(
+  "euribor_rates",
+  {
+    rateIndex: rateIndexEnum().notNull(),
+    /** YYYY-MM */
+    month: char({ length: 7 }).notNull(),
+    value: numeric({ precision: 6, scale: 3, mode: "number" }).notNull(),
+    updatedAt: now(),
+  },
+  (t) => [primaryKey({ columns: [t.rateIndex, t.month] })],
 );
 
 /** Day-to-day spending and rent written by hand for a cycle (replaces the automatic forecast). */

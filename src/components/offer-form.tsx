@@ -13,29 +13,32 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/i18n/client";
 import { BANK_MAX, CONDITION_MAX, COST_NAME_MAX, NOTE_MAX, OFFER_ROWS_MAX, RATE_INDEXES, RATE_TYPES, TERM_MAX, type RateType } from "@/lib/domain";
-import { fieldNumber, formatEuros, formatPercent } from "@/lib/format";
+import { euriborOn, type EuriborHistory } from "@/lib/euribor";
+import { fieldNumber, formatEuros, formatPercent, monthYear } from "@/lib/format";
+import { dayOf } from "@/lib/months";
 import { resolveOffer, type Figure } from "@/lib/mortgage";
 import { offerFigures, RATE_FIELDS, type OfferErrors, type OfferValues } from "@/lib/offer-validation";
 
 /**
  * A mortgage offer, typed by hand (or reviewed, when it came from Claude). Only the bank, the
  * amount, the term and the rate (or the installment) are required; the rate fields follow the rate
- * type. What is left empty and can be worked out shows the app's value in its place.
+ * type. What is left empty and can be worked out shows the app's value in its place; the Euribor
+ * is the ECB's average of the month before the simulation's date.
  */
 export function OfferForm({
   action,
   initial,
   submitText,
   banks,
-  referenceEuribor,
+  history,
 }: {
   action: (previous: OfferFormState, form: FormData) => Promise<OfferFormState>;
   initial: OfferValues;
   submitText: string;
   /** Banks already used, suggested while typing. */
   banks: string[];
-  /** From the house purchase: the Euribor used when the offer doesn't give one. */
-  referenceEuribor: number | null;
+  /** The ECB's Euribor by month, for the offers that don't give the one they used. */
+  history: EuriborHistory;
 }) {
   const t = useT();
   const [state, submit, saving] = useActionState(action, null);
@@ -52,7 +55,7 @@ export function OfferForm({
       )}
       <p className="text-ink-muted text-sm">{t.mortgage.form.required}</p>
       {v.version && <input type="hidden" name="version" value={v.version} />}
-      <OfferFields v={v} errors={state?.errors ?? {}} banks={banks} referenceEuribor={referenceEuribor} />
+      <OfferFields v={v} errors={state?.errors ?? {}} banks={banks} history={history} />
       <ActionBar>
         <Button type="submit" disabled={saving}>
           {saving ? t.common.saving : submitText}
@@ -65,7 +68,7 @@ export function OfferForm({
 /** The fields the app can work out when they are left empty. */
 type CalculatedKey = "indexValue" | "spread" | "fixedRate" | "tan" | "installment" | "installmentAfter" | "taeg" | "mtic";
 
-function OfferFields({ v, errors, banks, referenceEuribor }: { v: OfferValues; errors: OfferErrors; banks: string[]; referenceEuribor: number | null }) {
+function OfferFields({ v, errors, banks, history }: { v: OfferValues; errors: OfferErrors; banks: string[]; history: EuriborHistory }) {
   const t = useT();
   const f = t.mortgage.form;
   const [values, setValues] = useState(v);
@@ -74,9 +77,14 @@ function OfferFields({ v, errors, banks, referenceEuribor }: { v: OfferValues; e
   const [conditions, setConditions] = useState(v.conditions);
   const applies = RATE_FIELDS[rateType];
 
+  // The ECB's Euribor for the index on the simulation's date (today when it is empty), as saving does.
+  const rateIndex = RATE_INDEXES.find((r) => r === values.rateIndex) ?? "euribor_12m";
+  const madeOn = /^\d{4}-\d{2}-\d{2}$/.test(values.receivedOn) ? values.receivedOn : dayOf(new Date());
+  const ecb = rateType === "fixed" ? null : euriborOn(history, rateIndex, madeOn);
+
   // What the app works out from what is typed so far.
   const figures = offerFigures({ ...values, rateType, costs });
-  const resolved = figures ? resolveOffer(figures, referenceEuribor) : null;
+  const resolved = figures ? resolveOffer(figures, ecb?.value ?? null) : null;
 
   const set = (key: keyof OfferValues) => (ev: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setValues((s) => ({ ...s, [key]: ev.target.value }));
@@ -151,29 +159,43 @@ function OfferFields({ v, errors, banks, referenceEuribor }: { v: OfferValues; e
   const termError = err("term", Boolean(termHint));
   const c = f.calculated;
   // The Euribor of a variable rate comes from the TAN and the spread when both are typed.
-  const indexWhy = rateType === "variable" && values.tan.trim() && values.spread.trim() ? c.indexFromTan : c.indexReference;
+  const indexWhy = rateType === "variable" && values.tan.trim() && values.spread.trim() ? c.indexFromTan : ecb ? c.indexReference(monthYear(t, ecb.month)) : "";
 
   return (
     <>
-      <Field id="bank" label={f.bank} error={err("bank").error}>
-        <Input
-          id="bank"
-          name="bank"
-          list="banks"
-          defaultValue={v.bank}
-          maxLength={BANK_MAX}
-          autoComplete="off"
-          autoCapitalize="words"
-          autoFocus={!v.bank}
-          enterKeyHint="next"
-          {...err("bank").invalid}
-        />
-        <datalist id="banks">
-          {banks.map((b) => (
-            <option key={b} value={b} />
-          ))}
-        </datalist>
-      </Field>
+      <div className="grid gap-5 sm:grid-cols-2">
+        <Field id="bank" label={f.bank} error={err("bank").error}>
+          <Input
+            id="bank"
+            name="bank"
+            list="banks"
+            defaultValue={v.bank}
+            maxLength={BANK_MAX}
+            autoComplete="off"
+            autoCapitalize="words"
+            autoFocus={!v.bank}
+            enterKeyHint="next"
+            {...err("bank").invalid}
+          />
+          <datalist id="banks">
+            {banks.map((b) => (
+              <option key={b} value={b} />
+            ))}
+          </datalist>
+        </Field>
+        <Field id="receivedOn" label={f.receivedOn} error={err("receivedOn").error}>
+          <Input
+            id="receivedOn"
+            name="receivedOn"
+            type="date"
+            value={values.receivedOn}
+            onChange={set("receivedOn")}
+            min="2000-01-01"
+            max="2100-12-31"
+            {...err("receivedOn").invalid}
+          />
+        </Field>
+      </div>
 
       <div className="grid gap-5 sm:grid-cols-2">
         {money("amount", f.amount)}
@@ -227,7 +249,7 @@ function OfferFields({ v, errors, banks, referenceEuribor }: { v: OfferValues; e
       {applies.index && (
         <div className="grid gap-5 sm:grid-cols-2">
           <Field id="rateIndex" label={f.rateIndex}>
-            <NativeSelect id="rateIndex" name="rateIndex" defaultValue={v.rateIndex || "euribor_12m"}>
+            <NativeSelect id="rateIndex" name="rateIndex" value={rateIndex} onChange={set("rateIndex")}>
               {RATE_INDEXES.map((r) => (
                 <option key={r} value={r}>
                   {t.mortgage.rateIndexes[r]}

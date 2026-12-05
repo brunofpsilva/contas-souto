@@ -1,9 +1,10 @@
 import { describe, expect, test } from "vitest";
 import { en } from "@/i18n/en";
 import { pt } from "@/i18n/pt";
+import { euriborMonthFor, euriborOn, latestEuribor, parseEcbCsv, type EuriborHistory } from "@/lib/euribor";
 import { formatPercent } from "@/lib/format";
 import { purchaseTaxes } from "@/lib/house-taxes";
-import { hasStampDuty, isExpired, perMonth, rateSummary, resolveOffer, sortOffers, type OfferFigures } from "@/lib/mortgage";
+import { hasStampDuty, isExpired, offerEuribor, perMonth, rateSummary, resolveOffer, sortOffers, type OfferFigures } from "@/lib/mortgage";
 import { annuity, aprc, balanceAfter, loanStampDuty } from "@/lib/mortgage-math";
 import { EMPTY_OFFER, offerFigures, readOfferForm, validateHousePurchase, validateOffer, type OfferValues } from "@/lib/offer-validation";
 import { routeOf } from "@/lib/routes";
@@ -168,29 +169,29 @@ describe("validateOffer", () => {
 
 describe("validateHousePurchase", () => {
   test("all empty is allowed", () => {
-    expect(validateHousePurchase({ housePrice: "", depositPaid: "", referenceEuribor: "" }, pt)).toEqual({
+    expect(validateHousePurchase({ housePrice: "", depositPaid: "" }, pt)).toEqual({
       ok: true,
-      purchase: { housePrice: null, depositPaid: null, referenceEuribor: null, youngBuyerShare: 0 },
+      purchase: { housePrice: null, depositPaid: null, youngBuyerShare: 0 },
     });
   });
 
-  test("reads euros and a percentage", () => {
-    expect(validateHousePurchase({ housePrice: "250 000", depositPaid: "25.000", referenceEuribor: "2,45", youngBuyerShare: "0.5" }, pt)).toEqual({
+  test("reads euros", () => {
+    expect(validateHousePurchase({ housePrice: "250 000", depositPaid: "25.000", youngBuyerShare: "0.5" }, pt)).toEqual({
       ok: true,
-      purchase: { housePrice: 250000, depositPaid: 25000, referenceEuribor: 2.45, youngBuyerShare: 0.5 },
+      purchase: { housePrice: 250000, depositPaid: 25000, youngBuyerShare: 0.5 },
     });
   });
 
   test("IMT Jovem: only none, half or all", () => {
     const share = (v: string) => {
-      const r = validateHousePurchase({ housePrice: "", depositPaid: "", referenceEuribor: "", youngBuyerShare: v }, pt);
+      const r = validateHousePurchase({ housePrice: "", depositPaid: "", youngBuyerShare: v }, pt);
       return r.ok ? r.purchase.youngBuyerShare : null;
     };
     expect([share("0"), share("0.5"), share("1"), share("2"), share("")]).toEqual([0, 0.5, 1, 0, 0]);
   });
 
   test("the deposit can't be more than the price", () => {
-    expect(validateHousePurchase({ housePrice: "100", depositPaid: "200", referenceEuribor: "" }, pt)).toEqual({
+    expect(validateHousePurchase({ housePrice: "100", depositPaid: "200" }, pt)).toEqual({
       ok: false,
       errors: { depositPaid: pt.validation.depositOverPrice },
     });
@@ -377,5 +378,123 @@ describe("offerFigures", () => {
     });
     expect(offerFigures(offer({ amount: "" }))).toBeNull();
     expect(offerFigures(offer({ term: "70" }))).toBeNull();
+  });
+});
+
+describe("simulation date", () => {
+  test("kept as typed; empty is allowed; a wrong date is an error", () => {
+    const made = (receivedOn: string) => {
+      const r = validateOffer(offer({ receivedOn }), pt);
+      return r.ok ? r.offer.receivedOn : r.errors.receivedOn;
+    };
+    expect([made("2026-10-15"), made(""), made("2026-13-40")]).toEqual(["2026-10-15", null, pt.validation.dateInvalid]);
+  });
+});
+
+// An ECB answer as it comes, cut short: a title with commas in quotes, the columns in their place.
+const ECB_CSV = [
+  "KEY,FREQ,REF_AREA,CURRENCY,PROVIDER_FM,INSTRUMENT_FM,PROVIDER_FM_ID,DATA_TYPE_FM,TIME_PERIOD,OBS_VALUE,OBS_STATUS,TITLE",
+  'FM.M.U2.EUR.RT.MM.EURIBOR1YD_.HSTA,M,U2,EUR,RT,MM,EURIBOR1YD_,HSTA,2026-09,3.2104,A,"Euribor 1-year, Historical close, average of observations through period"',
+  'FM.M.U2.EUR.RT.MM.EURIBOR1YD_.HSTA,M,U2,EUR,RT,MM,EURIBOR1YD_,HSTA,2026-10,3.2556,A,"Euribor 1-year, Historical close, average of observations through period"',
+  'FM.M.U2.EUR.RT.MM.EURIBOR1YD_.HSTA,M,U2,EUR,RT,MM,EURIBOR1YD_,HSTA,2026-11,,M,"Not yet"',
+].join("\r\n");
+
+describe("parseEcbCsv", () => {
+  test("reads the month and the value by column name, with 3 decimals; skips rows without a value", () => {
+    expect(parseEcbCsv(ECB_CSV)).toEqual([
+      { month: "2026-09", value: 3.21 },
+      { month: "2026-10", value: 3.256 },
+    ]);
+  });
+
+  test("an answer without those columns, or empty, gives nothing", () => {
+    expect(parseEcbCsv("")).toEqual([]);
+    expect(parseEcbCsv("<html>Service unavailable</html>")).toEqual([]);
+  });
+});
+
+const HISTORY: EuriborHistory = {
+  euribor_3m: { "2026-08": 2.7, "2026-09": 2.75, "2026-10": 2.78 },
+  euribor_6m: { "2026-08": 2.95, "2026-09": 3.0, "2026-10": 3.02 },
+  euribor_12m: { "2026-08": 3.18, "2026-09": 3.21, "2026-10": 3.256, "2026-11": 3.314 },
+};
+
+describe("euriborOn", () => {
+  test("the average of the month before the simulation's date", () => {
+    expect(euriborMonthFor("2026-11-03")).toBe("2026-10");
+    expect(euriborMonthFor("2026-01-20")).toBe("2025-12");
+    expect(euriborOn(HISTORY, "euribor_12m", "2026-10-15")).toEqual({ month: "2026-09", value: 3.21 });
+    expect(euriborOn(HISTORY, "euribor_6m", "2026-09-01")).toEqual({ month: "2026-08", value: 2.95 });
+  });
+
+  test("while the ECB hasn't published it yet, the latest month up to 2 months earlier", () => {
+    expect(euriborOn(HISTORY, "euribor_3m", "2026-12-05")).toEqual({ month: "2026-10", value: 2.78 });
+    expect(euriborOn(HISTORY, "euribor_3m", "2027-01-05")).toEqual({ month: "2026-10", value: 2.78 });
+    expect(euriborOn(HISTORY, "euribor_3m", "2027-02-05")).toBeNull();
+  });
+
+  test("nothing before the history, or without an index", () => {
+    expect(euriborOn(HISTORY, "euribor_12m", "2026-08-10")).toBeNull();
+    expect(euriborOn(HISTORY, null, "2026-10-15")).toBeNull();
+    expect(euriborOn({}, "euribor_12m", "2026-10-15")).toBeNull();
+  });
+});
+
+describe("latestEuribor", () => {
+  test("the latest month every index has", () => {
+    expect(latestEuribor(HISTORY)).toEqual({ month: "2026-10", values: { euribor_3m: 2.78, euribor_6m: 3.02, euribor_12m: 3.256 } });
+  });
+
+  test("none while an index has nothing", () => {
+    expect(latestEuribor({ euribor_12m: { "2026-10": 3.256 } })).toBeNull();
+    expect(latestEuribor({})).toBeNull();
+  });
+});
+
+describe("offerEuribor", () => {
+  const saved = {
+    rateType: "variable" as const,
+    rateIndex: "euribor_12m" as const,
+    referenceEuribor: null,
+    receivedOn: "2026-10-15",
+    createdAt: new Date("2026-11-20T10:00:00Z"),
+  };
+
+  test("the one saved with the simulation wins", () => {
+    expect(offerEuribor({ ...saved, referenceEuribor: 2.9 }, HISTORY)).toBe(2.9);
+  });
+
+  test("without one, the ECB's of its date; without a date, of the day it was saved", () => {
+    expect(offerEuribor(saved, HISTORY)).toBe(3.21);
+    expect(offerEuribor({ ...saved, receivedOn: null }, HISTORY)).toBe(3.256);
+  });
+
+  test("a fixed rate has none", () => {
+    expect(offerEuribor({ ...saved, rateType: "fixed", referenceEuribor: 2.9 }, HISTORY)).toBeNull();
+  });
+
+  test("an old simulation keeps its month's Euribor when the rate goes up", () => {
+    // The same offer, typed with spread only: the installment follows the Euribor of its date.
+    const figures: OfferFigures = {
+      amount: 180000,
+      termMonths: 420,
+      rateType: "variable",
+      indexValue: null,
+      spread: 0.85,
+      fixedRate: null,
+      fixedYears: null,
+      tan: null,
+      taeg: null,
+      installment: null,
+      installmentAfter: null,
+      insuranceMonthly: null,
+      otherMonthly: null,
+      mtic: null,
+      upfrontCosts: [],
+    };
+    const september = resolveOffer(figures, offerEuribor(saved, HISTORY));
+    const october = resolveOffer(figures, offerEuribor({ ...saved, receivedOn: "2026-11-02" }, HISTORY));
+    expect(september.tan).toEqual({ value: 4.06, calculated: true });
+    expect(october.tan).toEqual({ value: 4.106, calculated: true });
   });
 });

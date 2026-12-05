@@ -7,10 +7,13 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { getT } from "@/i18n/server";
+import { RATE_INDEXES } from "@/lib/domain";
 import { getSettings, listOffers } from "@/lib/data";
-import { formatPercent, shortDate } from "@/lib/format";
+import { latestEuribor } from "@/lib/euribor";
+import { ensureEuribor } from "@/lib/euribor-store";
+import { formatPercent, monthYear, shortDate } from "@/lib/format";
 import { dayOf } from "@/lib/months";
-import { isExpired, perMonth, rateSummary, resolveOffer, sortOffers } from "@/lib/mortgage";
+import { isExpired, offerEuribor, perMonth, rateSummary, resolveOffer, sortOffers } from "@/lib/mortgage";
 import { HousePurchaseForm } from "./house-purchase-form";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -18,16 +21,19 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * The house purchase (price, deposit, reference Euribor) and the offers received, cheapest per
- * month first. Comparing and choosing come later (docs/credito-habitacao.md).
+ * The house purchase (price, deposit, IMT Jovem) and the offers received, cheapest per month
+ * first, with the ECB's latest Euribor. Comparing and choosing come later (docs/credito-habitacao.md).
  */
 export default async function MortgagePage() {
   const [t, settings, offers] = await Promise.all([getT(), getSettings(), listOffers()]);
   const m = t.mortgage;
   const today = dayOf(new Date());
+  // Simulations saved without the ECB's Euribor (before the app kept it, or with the ECB down) take it from here.
+  const history = await ensureEuribor(offers.filter((o) => o.referenceEuribor == null).map((o) => o.receivedOn ?? dayOf(o.createdAt)));
+  const latest = latestEuribor(history);
   const list = sortOffers(
     offers.map((o) => {
-      const resolved = resolveOffer(o, settings.referenceEuribor);
+      const resolved = resolveOffer(o, offerEuribor(o, history));
       return { ...o, resolved, perMonth: perMonth(resolved.installment.value, o) };
     }),
   );
@@ -40,7 +46,6 @@ export default async function MortgagePage() {
           initial={{
             housePrice: settings.housePrice,
             depositPaid: settings.depositPaid,
-            referenceEuribor: settings.referenceEuribor,
             youngBuyerShare: settings.youngBuyerShare,
           }}
         />
@@ -100,6 +105,11 @@ export default async function MortgagePage() {
           <Card className="p-4">
             <p>{m.noOffers}</p>
           </Card>
+        )}
+        {latest && (
+          <p className="text-ink-muted text-sm">
+            {m.euribor(monthYear(t, latest.month), RATE_INDEXES.map((i) => `${m.indexShort[i]} ${formatPercent(t, latest.values[i])}`).join(" · "))}
+          </p>
         )}
         <Button asChild className="max-sm:w-full sm:justify-self-start">
           <Link href="/mortgage/new">

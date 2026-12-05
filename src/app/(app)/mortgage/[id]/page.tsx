@@ -7,8 +7,10 @@ import { db, schema } from "@/db";
 import type { MortgageOffer } from "@/db/schema";
 import { getT } from "@/i18n/server";
 import type { Messages } from "@/i18n/config";
-import { getSettings, listBanks, userNames } from "@/lib/data";
+import { listBanks, userNames } from "@/lib/data";
+import { getEuriborHistory } from "@/lib/euribor-store";
 import { toInputAmount } from "@/lib/format";
+import { dayOf } from "@/lib/months";
 import type { OfferValues } from "@/lib/offer-validation";
 import { DeleteOffer } from "./delete-offer";
 
@@ -22,6 +24,7 @@ function toValues(t: Messages, o: MortgageOffer): OfferValues {
   const inYears = o.termMonths % 12 === 0;
   return {
     bank: o.bank,
+    receivedOn: o.receivedOn ?? dayOf(o.createdAt),
     validUntil: o.validUntil ?? "",
     amount: text(o.amount),
     term: String(inYears ? o.termMonths / 12 : o.termMonths),
@@ -49,12 +52,12 @@ function toValues(t: Messages, o: MortgageOffer): OfferValues {
 export default async function EditOfferPage({ params }: PageProps<"/mortgage/[id]">) {
   const id = Number((await params).id);
   if (!Number.isInteger(id) || id <= 0) notFound();
-  const [t, [offer], banks, names, settings] = await Promise.all([
+  const [t, [offer], banks, names, history] = await Promise.all([
     getT(),
     db.select().from(schema.mortgageOffers).where(eq(schema.mortgageOffers.id, id)).limit(1),
     listBanks(),
     userNames(),
-    getSettings(),
+    getEuriborHistory(),
   ]);
   if (!offer) notFound();
 
@@ -65,7 +68,7 @@ export default async function EditOfferPage({ params }: PageProps<"/mortgage/[id
         submitText={t.common.save}
         banks={banks}
         initial={toValues(t, offer)}
-        referenceEuribor={settings.referenceEuribor}
+        history={history}
       />
       <div className="grid max-w-xl gap-2 border-t pt-4">
         <DeleteOffer id={offer.id} bank={offer.bank} />

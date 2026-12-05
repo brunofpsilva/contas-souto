@@ -5,10 +5,8 @@ import { saveHousePurchase, type HousePurchaseState } from "@/actions/mortgage";
 import { ActionMessage } from "@/components/action-message";
 import { Amount } from "@/components/amount";
 import { Field, UnitInput } from "@/components/field";
-import { HelpPopover } from "@/components/help-popover";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { useT } from "@/i18n/client";
 import { toInputAmount } from "@/lib/format";
@@ -19,7 +17,7 @@ import { parseAmount } from "@/lib/validation";
 const SHARE_TEXT = { 0: "none", 0.5: "half", 1: "all" } as const;
 
 /**
- * Price, deposit paid, reference Euribor and IMT Jovem, saved with a single button. Under them,
+ * Price, deposit paid and IMT Jovem, saved with a single button. Under them,
  * the IMT and the stamp duty on the price, worked out while typing.
  */
 export function HousePurchaseForm({ initial }: { initial: HousePurchase }) {
@@ -58,28 +56,6 @@ export function HousePurchaseForm({ initial }: { initial: HousePurchase }) {
           </Field>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
-          {/* The "(i)" sits next to the label, outside it (a button can't be inside a label). */}
-          <div className="grid content-start gap-1.5">
-            <div className="-my-2 flex items-center justify-between">
-              <Label htmlFor="referenceEuribor">{m.referenceEuribor}</Label>
-              <HelpPopover label={m.referenceEuriborHelpLabel} className="-mr-3">
-                {m.referenceEuriborHelp}
-              </HelpPopover>
-            </div>
-            <UnitInput
-              id="referenceEuribor"
-              name="referenceEuribor"
-              unit="%"
-              defaultValue={text(initial.referenceEuribor)}
-              placeholder="0"
-              {...invalid("referenceEuribor")}
-            />
-            {errors.referenceEuribor && (
-              <p id="referenceEuribor-error" className="text-negative text-sm">
-                {errors.referenceEuribor}
-              </p>
-            )}
-          </div>
           <Field id="youngBuyerShare" label={m.youngBuyerShare} hint={m.youngBuyerShareHint}>
             <NativeSelect
               id="youngBuyerShare"
