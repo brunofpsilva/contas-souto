@@ -31,6 +31,7 @@ import {
 import { cn } from "@/lib/utils";
 import { KeyFigure, Line } from "@/components/figures";
 import { Timeline, TimelineItem } from "@/components/timeline";
+import { requireUser } from "@/lib/auth";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getT()).nav.offer };
@@ -48,6 +49,7 @@ function phaseLabel(t: Messages, p: Phase): string {
  * where its total goes; what the bank asks for. The bank's figures first; "≈" marks the app's.
  */
 export default async function OfferPage({ params }: PageProps<"/mortgage/[id]">) {
+  await requireUser();
   const [t, offer, settings, names] = await Promise.all([getT(), params.then(({ id }) => getOffer(Number(id))), getSettings(), userNames()]);
   if (!offer) notFound();
   const m = t.mortgage;
@@ -117,10 +119,11 @@ export default async function OfferPage({ params }: PageProps<"/mortgage/[id]">)
               <p className="text-ink-muted text-sm">{m.validUntil(shortDate(t, o.validUntil))}</p>
             ))}
         </div>
-        <Button asChild variant="outline" className="shrink-0">
+        {/* Read by Claude and not confirmed yet: reviewing it is the next step. */}
+        <Button asChild variant={o.status === "review" ? "default" : "outline"} className="shrink-0">
           <Link href={`/mortgage/${o.id}/edit`}>
             <Pencil aria-hidden />
-            {t.common.edit}
+            {o.status === "review" ? m.review : t.common.edit}
           </Link>
         </Button>
       </header>

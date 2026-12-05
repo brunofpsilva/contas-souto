@@ -74,6 +74,7 @@ See `.env.example`.
 | `WALLET_API_TOKEN` | Wallet API token (Premium plan), server-side only |
 | `FIXED_SALARIES` | optional fixed monthly salaries, `Name:amount,Name:amount`; empty means salaries are estimated from transactions (the old name `SALARIOS_FIXOS` still works) |
 | `CRON_SECRET` | shared secret for `POST /api/cron/sync` |
+| `MCP_SECRET` | secret of the Claude connector (`/api/mcp`), sent in the `x-api-key` header; empty turns the connector off |
 | `APP_URL` | app URL, used only by the cron and `npm run cron:sync` |
 
 Generate secrets with:
@@ -88,6 +89,16 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 2. Import the repo in Vercel and add the environment variables to Production. Production builds run the migrations before `next build` (`scripts/build.mjs`); preview builds never touch the database.
 3. Add the production URL to the Google OAuth client.
 4. In GitHub, add the `APP_URL` and `CRON_SECRET` repository secrets. The workflow in `.github/workflows/sync-wallet.yml` calls `POST /api/cron/sync` every hour.
+
+## Claude connector
+
+Claude reads a bank's mortgage simulation (a FINE, a screenshot) in a claude.ai conversation and saves it in the app through a remote MCP server at `/api/mcp`. A simulation saved this way is «Por rever» until someone confirms it in the app. The connector has two tools, `list_mortgage_simulations` and `add_mortgage_simulation`, and can't choose, edit or delete anything (`docs/credito-habitacao.md`, section 8).
+
+1. Generate a secret (above) and set it as `MCP_SECRET` in Vercel (Production), then redeploy.
+2. In claude.ai, open Settings › Connectors › Add custom connector. Use the URL `<NEXTAUTH_URL>/api/mcp`, choose "No sign in", and add the request header `x-api-key` with the secret. Keep `add_mortgage_simulation` asking for approval before each use, so a document can't add a simulation by itself.
+3. In a conversation, share the document and ask Claude to add the simulation. It answers with the link to review it (built from `NEXTAUTH_URL`, never from the request).
+
+Locally, the same endpoint answers on `http://localhost:3000/api/mcp` with `MCP_SECRET` set in `.env`.
 
 ## Project structure
 

@@ -3,13 +3,17 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 
-/** A form field: label, the control, and the error under it (linked by `${id}-error`; the hint by `${id}-hint`). */
+/**
+ * A form field: label, the control, and the error under it (linked by `${id}-error`; the hint by
+ * `${id}-hint`; the source by `${id}-source`).
+ */
 export function Field({
   id,
   labelFor = id,
   label,
   error,
   hint,
+  source,
   help,
   className,
   children,
@@ -21,6 +25,8 @@ export function Field({
   error?: string;
   /** One line under the control, only when it avoids a mistake. */
   hint?: React.ReactNode;
+  /** Where the value came from, when a document was read for it (a simulation read by Claude). */
+  source?: React.ReactNode;
   /** An explanation behind an "(i)" next to the label, for whoever asks (`label` names the button). */
   help?: { label: string; content: React.ReactNode };
   className?: string;
@@ -50,7 +56,17 @@ export function Field({
           {error}
         </p>
       )}
+      {source && <SourceLine id={`${id}-source`}>{source}</SourceLine>}
     </div>
+  );
+}
+
+/** Where a value came from: the document's own words, or that it isn't there. */
+export function SourceLine({ id, children }: { id?: string; children: React.ReactNode }) {
+  return (
+    <p id={id} className="text-ink-muted border-line border-l-2 pl-2 text-sm wrap-break-word">
+      {children}
+    </p>
   );
 }
 

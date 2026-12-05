@@ -128,7 +128,8 @@ describe("validateOffer", () => {
     [{ spread: "45" }, "spread", pt.validation.rateInvalid(0)],
     [{ spread: "-1" }, "spread", pt.validation.rateInvalid(0)],
     [{ validUntil: "2026-02-30" }, "validUntil", pt.validation.dateInvalid],
-    [{ installment: "-5" }, "installment", pt.validation.amountNegative],
+    [{ installment: "-5" }, "installment", pt.validation.amountPositive],
+    [{ installment: "0" }, "installment", pt.validation.amountPositive],
   ])("%o -> error on %s", (fields, key, message) => {
     const r = validateOffer(offer(fields), pt);
     expect(r.ok).toBe(false);

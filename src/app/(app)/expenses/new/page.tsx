@@ -7,12 +7,14 @@ import { getT } from "@/i18n/server";
 import { cycleOf } from "@/lib/cycle";
 import { getMilestoneDates, listPayees, listRooms } from "@/lib/data";
 import { NO_ROOM } from "@/lib/domain";
+import { requireUser } from "@/lib/auth";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getT()).nav.newExpense };
 }
 
 export default async function NewExpensePage({ searchParams }: PageProps<"/expenses/new">) {
+  await requireUser();
   const [t, { added, room }, dates, rooms, payees] = await Promise.all([getT(), searchParams, getMilestoneDates(), listRooms(), listPayees()]);
   return (
     <>

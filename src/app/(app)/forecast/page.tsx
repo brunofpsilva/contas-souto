@@ -19,6 +19,7 @@ import { simulate } from "@/lib/simulate";
 import { balancePoints, forecastRows, forecastSums, possibleSpending } from "@/lib/forecast-view";
 import { capitalize, formatEuros, longMonth } from "@/lib/format";
 import type { TrendWarning } from "@/lib/trend";
+import { requireUser } from "@/lib/auth";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getT()).nav.forecast };
@@ -38,6 +39,7 @@ function warningText(t: Messages, w: TrendWarning): string {
 }
 
 export default async function ForecastPage() {
+  await requireUser();
   const [t, expenses, accounts, dates, trend] = await Promise.all([getT(), listPayments(), getAccounts(), getMilestoneDates(), getTrend()]);
   const f = computeForecast({
     expenses,

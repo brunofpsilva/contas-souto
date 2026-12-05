@@ -16,9 +16,9 @@ export async function proxy(req: NextRequest) {
 }
 
 export const config = {
-  // Everything except: login, Auth.js routes, cron, health, Next and PWA files (icons, iPhone
-  // launch screens, manifest).
+  // Everything except: login, Auth.js routes, cron, health, the Claude connector (it has its own
+  // secret), Next and PWA files (icons, iPhone launch screens, manifest).
   matcher: [
-    "/((?!login|api/auth|api/cron|api/health|_next/static|_next/image|favicon.ico|icon|apple-icon|splash|manifest.webmanifest).*)",
+    "/((?!login|api/auth|api/cron|api/health|api/mcp|_next/static|_next/image|favicon.ico|icon|apple-icon|splash|manifest.webmanifest).*)",
   ],
 };

@@ -1,14 +1,10 @@
-import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
+import { sameSecret } from "@/lib/secret";
 import { sync } from "@/lib/sync";
 
 // Called by the GitHub Actions cron (.github/workflows/sync-wallet.yml): POST with "Authorization: Bearer <CRON_SECRET>".
 function authorized(header: string | null): boolean {
-  const secret = process.env.CRON_SECRET;
-  if (!secret || !header?.startsWith("Bearer ")) return false;
-  const a = Buffer.from(header.slice(7));
-  const b = Buffer.from(secret);
-  return a.length === b.length && timingSafeEqual(a, b);
+  return Boolean(header?.startsWith("Bearer ")) && sameSecret(header!.slice(7), process.env.CRON_SECRET);
 }
 
 export async function POST(req: Request) {
@@ -19,5 +15,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: "Unauthorized." }, { status: 401 });
   }
   const r = await sync({ source: "cron" });
-  return NextResponse.json(r, { status: r.ok ? 200 : 502 });
+  // "too_soon": it synced moments ago (the button, or a run started by hand), which is no failure for the workflow.
+  return NextResponse.json(r, { status: r.ok || r.code === "too_soon" ? 200 : 502 });
 }

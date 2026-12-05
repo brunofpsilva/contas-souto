@@ -6,12 +6,14 @@ import { listBanks } from "@/lib/data";
 import { ensureEuribor } from "@/lib/euribor-store";
 import { dayOf } from "@/lib/months";
 import { EMPTY_OFFER } from "@/lib/offer-validation";
+import { requireUser } from "@/lib/auth";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getT()).nav.newOffer };
 }
 
 export default async function NewOfferPage() {
+  await requireUser();
   const [t, banks, history] = await Promise.all([getT(), listBanks(), ensureEuribor()]);
   return (
     <OfferForm

@@ -11,6 +11,7 @@ import { toInputAmount } from "@/lib/format";
 import { dayOf } from "@/lib/months";
 import type { OfferValues } from "@/lib/offer-validation";
 import { DeleteOffer } from "./delete-offer";
+import { requireUser } from "@/lib/auth";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getT()).nav.editOffer };
@@ -48,6 +49,7 @@ function toValues(t: Messages, o: MortgageOffer): OfferValues {
 }
 
 export default async function EditOfferPage({ params }: PageProps<"/mortgage/[id]/edit">) {
+  await requireUser();
   const [t, offer, banks, names, history] = await Promise.all([
     getT(),
     params.then(({ id }) => getOffer(Number(id))),
@@ -56,15 +58,19 @@ export default async function EditOfferPage({ params }: PageProps<"/mortgage/[id
     getEuriborHistory(),
   ]);
   if (!offer) notFound();
+  // A simulation read by Claude is reviewed here: each field with the sentence it came from, and saving confirms it.
+  const review = offer.status === "review";
 
   return (
     <>
       <OfferForm
         action={updateOffer.bind(null, offer.id)}
-        submitText={t.common.save}
+        submitText={review ? t.mortgage.confirmOffer : t.common.save}
         banks={banks}
         initial={toValues(t, offer)}
         history={history}
+        review={review}
+        sources={offer.sources}
       />
       <div className="grid max-w-xl gap-2 border-t pt-4">
         <DeleteOffer id={offer.id} bank={offer.bank} />

@@ -6,12 +6,14 @@ import { computeForecast } from "@/lib/forecast";
 import { possibleSpending } from "@/lib/forecast-view";
 import { capitalize, formatEuros, longMonth } from "@/lib/format";
 import { SpendingForm } from "./spending-form";
+import { requireUser } from "@/lib/auth";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getT()).nav.monthlySpending };
 }
 
 export default async function MonthlySpendingPage() {
+  await requireUser();
   const [t, expenses, accounts, dates, trend] = await Promise.all([getT(), listPayments(), getAccounts(), getMilestoneDates(), getTrend()]);
   const f = computeForecast({
     expenses,

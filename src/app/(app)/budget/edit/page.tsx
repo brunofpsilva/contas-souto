@@ -4,12 +4,14 @@ import { getT } from "@/i18n/server";
 import { computeBudget } from "@/lib/budget";
 import { listPayments, listRooms } from "@/lib/data";
 import { NewRoomForm, RoomsForm } from "./rooms-form";
+import { requireUser } from "@/lib/auth";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getT()).nav.editRooms };
 }
 
 export default async function EditRoomsPage() {
+  await requireUser();
   const [t, rooms, expenses] = await Promise.all([getT(), listRooms(), listPayments()]);
   // Only to know how many expenses each room has (shown when deleting).
   const rows = computeBudget(rooms, expenses).rooms;
