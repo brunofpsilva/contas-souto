@@ -1,6 +1,5 @@
 import { sql } from "drizzle-orm";
 import {
-  type AnyPgColumn,
   boolean,
   char,
   check,
@@ -21,7 +20,6 @@ import {
   CATEGORIES,
   DESCRIPTION_MAX,
   NOTE_MAX,
-  OFFER_PHASES,
   OFFER_SOURCES,
   OFFER_STATUSES,
   PAYEE_MAX,
@@ -35,7 +33,6 @@ import {
 export const categoryEnum = pgEnum("expense_category", CATEGORIES);
 export const statusEnum = pgEnum("expense_status", STATUSES);
 export const syncSourceEnum = pgEnum("sync_source", SYNC_SOURCES);
-export const offerPhaseEnum = pgEnum("offer_phase", OFFER_PHASES);
 export const offerStatusEnum = pgEnum("offer_status", OFFER_STATUSES);
 export const offerSourceEnum = pgEnum("offer_source", OFFER_SOURCES);
 export const rateTypeEnum = pgEnum("rate_type", RATE_TYPES);
@@ -191,7 +188,7 @@ export const settings = pgTable(
 );
 
 /**
- * A mortgage offer from a bank (simulation, approval or FINE). The bank's own figures are kept
+ * A mortgage simulation from a bank. The bank's own figures are kept
  * as given; the app only checks them and compares (docs/credito-habitacao.md).
  */
 export const mortgageOffers = pgTable(
@@ -199,11 +196,8 @@ export const mortgageOffers = pgTable(
   {
     id: integer().primaryKey().generatedAlwaysAsIdentity(),
     bank: varchar({ length: BANK_MAX }).notNull(),
-    phase: offerPhaseEnum().notNull().default("simulation"),
     status: offerStatusEnum().notNull().default("active"),
     source: offerSourceEnum().notNull().default("manual"),
-    /** Earlier version of the same bank's offer; null = the first one. */
-    replacesId: integer().references((): AnyPgColumn => mortgageOffers.id, { onDelete: "set null" }),
     receivedOn: date({ mode: "string" }),
     validUntil: date({ mode: "string" }),
     amount: numeric({ precision: 12, scale: 2, mode: "number" }).notNull(),

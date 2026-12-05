@@ -28,9 +28,6 @@ export const PAYEE_MAX = 60;
 export const PAYMENTS_MAX = 60;
 
 // Mortgage offers (docs/credito-habitacao.md).
-/** What a bank sent: a simulation, an approval or the FINE. */
-export const OFFER_PHASES = ["simulation", "approved", "fine"] as const;
-export type OfferPhase = (typeof OFFER_PHASES)[number];
 /** "review" only comes from Claude (the connector); at most one offer is "chosen". */
 export const OFFER_STATUSES = ["review", "active", "chosen", "rejected", "archived"] as const;
 export type OfferStatus = (typeof OFFER_STATUSES)[number];

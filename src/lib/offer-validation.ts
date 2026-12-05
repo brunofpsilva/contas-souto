@@ -5,12 +5,10 @@ import {
   CONDITION_MAX,
   COST_NAME_MAX,
   NOTE_MAX,
-  OFFER_PHASES,
   OFFER_ROWS_MAX,
   RATE_INDEXES,
   RATE_TYPES,
   TERM_MAX,
-  type OfferPhase,
   type RateIndex,
   type RateType,
 } from "./domain";
@@ -21,7 +19,6 @@ import { parseAmount, parsePercent } from "./validation";
 /** An offer as typed in the form (also sent back on errors, so nothing typed is lost). */
 export interface OfferValues {
   bank: string;
-  phase: string;
   validUntil: string;
   amount: string;
   term: string;
@@ -49,7 +46,6 @@ export interface OfferValues {
 
 export const EMPTY_OFFER: OfferValues = {
   bank: "",
-  phase: "simulation",
   validUntil: "",
   amount: "",
   term: "",
@@ -76,7 +72,6 @@ export const EMPTY_OFFER: OfferValues = {
 /** The columns of an offer that the form sets. */
 export interface OfferData {
   bank: string;
-  phase: OfferPhase;
   validUntil: string | null;
   amount: number;
   termMonths: number;
@@ -103,7 +98,6 @@ export type OfferErrors = Partial<Record<string, string>>;
 
 const TEXT_FIELDS = [
   "bank",
-  "phase",
   "validUntil",
   "amount",
   "term",
@@ -127,7 +121,7 @@ const TEXT_FIELDS = [
 
 /** Reads the form: the offer's fields, the rows "cost.N.name|amount" and "condition.N", in the order of N. */
 export function readOfferForm(entries: Iterable<[string, unknown]>): OfferValues {
-  const v: OfferValues = { ...EMPTY_OFFER, termUnit: "", rateType: "", rateIndex: "", phase: "", costs: [], conditions: [] };
+  const v: OfferValues = { ...EMPTY_OFFER, termUnit: "", rateType: "", rateIndex: "", costs: [], conditions: [] };
   const costs = new Map<number, { name: string; amount: string }>();
   const conditions = new Map<number, string>();
   for (const [key, raw] of entries) {
@@ -176,7 +170,6 @@ export function validateOffer(
   if (!bank) errors.bank = v.bankRequired;
   else if (bank.length > BANK_MAX) errors.bank = v.bankTooLong(BANK_MAX);
 
-  const phase = OFFER_PHASES.find((p) => p === input.phase) ?? "simulation";
   const rateType = RATE_TYPES.find((r) => r === input.rateType) ?? "variable";
   const applies = RATE_FIELDS[rateType];
 
@@ -270,7 +263,6 @@ export function validateOffer(
   if (Object.keys(errors).length) return { ok: false, errors };
   const offer: OfferData = {
     bank,
-    phase,
     validUntil: date.ok ? date.date : null,
     amount: amount!,
     termMonths: termMonths!,

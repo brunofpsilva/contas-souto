@@ -22,7 +22,6 @@ function toValues(t: Messages, o: MortgageOffer): OfferValues {
   const inYears = o.termMonths % 12 === 0;
   return {
     bank: o.bank,
-    phase: o.phase,
     validUntil: o.validUntil ?? "",
     amount: text(o.amount),
     term: String(inYears ? o.termMonths / 12 : o.termMonths),

@@ -44,6 +44,7 @@ A app responde a **"chega o dinheiro até à escritura e ao fim da obra, e quant
 | 8 | A prestação real ainda não sai do Wallet. A regra para não a contar a dobrar nos gastos mensais fica para quando sair a primeira ([secção 7](#7-previsão)). |
 | 9 | Numa proposta, o que fica em branco é calculado pela app, quando dá: Euribor, spread, TAN, prestação, TAEG, MTIC e Imposto do Selo do crédito ([secção 6](#6-contas)). O valor do banco ganha sempre; se não bater certo com as contas, aparece um aviso. |
 | 10 | A Compra da casa calcula o IMT e o Imposto do Selo da compra, com o IMT Jovem (nenhum, metade ou toda a casa). Só habitação própria e permanente no Continente. |
+| 11 | Só se registam as simulações recebidas: sem fases (aprovação, FINE) e sem versões ligadas entre si. Uma simulação nova do mesmo banco é outra proposta. |
 
 ## 3. Navegação
 
@@ -88,7 +89,7 @@ CRÉDITO
 │ ├───────────────────────────────────┤ │
 │ │ Banco B · Variável 12M            │ │
 │ │ 861 €/mês    +19 €     TAEG 4,1 % │ │
-│ │ 2 versões · spread 0,95 → 0,85 %  │ │
+│ │ Válida até 20 jan                 │ │
 │ ├───────────────────────────────────┤ │
 │ │ Banco C · Variável 6M             │ │
 │ │ 868 €/mês    +26 €     TAEG 4,0 % │ │
@@ -112,7 +113,6 @@ NOVA PROPOSTA (Rever é igual, ver notas)
 │ ‹ Nova proposta                       │
 ├───────────────────────────────────────┤
 │ Banco          [ Banco B            ] │
-│ Fase           Simulação▓FINE▓Aprovada│
 │ Válida até     [ 12/01/2027         ] │
 │ Montante       [ 180 000,00       € ] │
 │ Prazo          [ 420 ] meses · 35 anos│
@@ -165,14 +165,12 @@ PROPOSTA
 │ Se a Euribor subir 1 ponto: +98 €/mês │
 │ Condições: ordenado domiciliado       │
 │ Válida até 12 jan · faltam 8 dias     │
-│ ▸ Versões (2)                         │
 │ [ Editar ]  [ Apagar proposta ]       │
 └───────────────────────────────────────┘
 ```
 
 - O cartão de cima usa o mesmo componente de estado do Início.
 - "Escolher proposta" troca a escolhida (só há uma). Na escolhida, o botão é "Deixar de usar na previsão".
-- "Versões" lista as anteriores do mesmo banco, com o que mudou.
 
 ## 5. Glossário
 
@@ -181,8 +179,7 @@ Acrescenta ao do `redesenho-ux.md`.
 | Termo | Definição | Não usar |
 |---|---|---|
 | **Crédito** | A página e o empréstimo da casa. | Empréstimo, hipoteca |
-| **Proposta** | O que um banco enviou: simulação, aprovação ou FINE. | Simulação (genérico), oferta |
-| **Fase** | Simulação, Aprovada ou FINE. | |
+| **Proposta** | Uma simulação de um banco, registada na app. | Oferta |
 | **Por rever** / **Escolhida** | Estados de uma proposta. "Por rever" só vem do Claude. | Rascunho, selecionada |
 | **Prestação** | O valor mensal do crédito, sem seguros. Só se usa no crédito. | (nas despesas é "Pagamento") |
 | **Pagamento** | Cada parte de uma despesa paga em várias vezes. | Prestação, parcela |
@@ -251,8 +248,8 @@ Um servidor MCP remoto na própria app, que se adiciona como conector personaliz
 
 | Ferramenta | Entrada | Saída |
 |---|---|---|
-| `listar_propostas` | nada | Propostas com banco, fase, estado, versões e valores principais; compra da casa. |
-| `adicionar_proposta` | Os campos da [secção 9](#9-dados), cada um com a frase de origem; opcional `substitui` (id da versão anterior) | Grava «Por rever». Devolve os avisos da verificação e o link para rever. |
+| `listar_propostas` | nada | Propostas com banco, estado e valores principais; compra da casa. |
+| `adicionar_proposta` | Os campos da [secção 9](#9-dados), cada um com a frase de origem | Grava «Por rever». Devolve os avisos da verificação e o link para rever. |
 
 Não há ferramentas para escolher, editar ou apagar.
 
@@ -270,10 +267,8 @@ Migração nova, gerada com `npm run db:generate`.
 |---|---|---|
 | `id` | identity | |
 | `bank` | varchar(60) | Texto livre, como a entidade das despesas. |
-| `phase` | enum `simulation`, `approved`, `fine` | |
 | `status` | enum `review`, `active`, `chosen`, `rejected`, `archived` | Só uma `chosen` (índice único parcial). |
 | `source` | enum `manual`, `claude` | |
-| `replacesId` | → `mortgage_offers.id` | Versão anterior do mesmo banco. |
 | `receivedOn`, `validUntil` | date | |
 | `amount` | numeric(12,2) | |
 | `termMonths` | integer | |
@@ -299,7 +294,7 @@ Cada PR deixa a app a funcionar e passa `typecheck`, `lint` e `test`. Textos sem
 | 0 | "Pagamento" nas despesas e este documento | XS | Nenhum |
 | 1 | Compra da casa com IMT e Imposto do Selo, tabela das propostas, Nova proposta com os campos calculados, lista em `/mortgage`, cartão no Início | M | Baixo |
 | 2 | Conector: `/api/mcp`, duas ferramentas, «Por rever» e ecrã Rever | S–M | Médio |
-| 3 | Ordenação por Mensal, Na escritura e Total, avisos na lista, Euribor +1 ponto, Comparar no desktop, versões | M | Médio |
+| 3 | Ordenação por Mensal, Na escritura e Total, avisos na lista, Euribor +1 ponto, Comparar no desktop | M | Médio |
 | 4 | Escolher proposta → previsão: pagamentos "Do crédito", gasto mensal, "Com esta proposta", aviso sem crédito | M | Alto |
 
 As contas do crédito e os impostos entraram no 1, para escrever menos em cada proposta. O conector vem a seguir, para as simulações que já chegaram entrarem pelo Claude. O 4 vem no fim.

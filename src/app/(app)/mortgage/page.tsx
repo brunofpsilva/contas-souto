@@ -56,7 +56,6 @@ export default async function MortgagePage() {
                 // "≈": worked out by the app, not given by the bank.
                 const approx = (calculated: boolean) => (calculated ? m.approx : "");
                 const details = [
-                  m.phases[o.phase],
                   rateSummary(t, o),
                   taeg.value != null ? m.taeg(approx(taeg.calculated) + formatPercent(t, taeg.value)) : null,
                 ].filter(Boolean);

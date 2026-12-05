@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/i18n/client";
-import { BANK_MAX, CONDITION_MAX, COST_NAME_MAX, NOTE_MAX, OFFER_PHASES, OFFER_ROWS_MAX, RATE_INDEXES, RATE_TYPES, TERM_MAX, type RateType } from "@/lib/domain";
+import { BANK_MAX, CONDITION_MAX, COST_NAME_MAX, NOTE_MAX, OFFER_ROWS_MAX, RATE_INDEXES, RATE_TYPES, TERM_MAX, type RateType } from "@/lib/domain";
 import { fieldNumber, formatEuros, formatPercent } from "@/lib/format";
 import { resolveOffer, type Figure } from "@/lib/mortgage";
 import { offerFigures, RATE_FIELDS, type OfferErrors, type OfferValues } from "@/lib/offer-validation";
@@ -174,8 +174,6 @@ function OfferFields({ v, errors, banks, referenceEuribor }: { v: OfferValues; e
           ))}
         </datalist>
       </Field>
-
-      <SegmentedChoice name="phase" label={f.phase} value={v.phase} options={OFFER_PHASES.map((p) => ({ value: p, text: t.mortgage.phases[p] }))} />
 
       <div className="grid gap-5 sm:grid-cols-2">
         {money("amount", f.amount)}

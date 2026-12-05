@@ -1,5 +1,5 @@
 {
-  "id": "4c649816-80c2-42b9-aea5-842869d601e7",
+  "id": "4f1dec4c-1812-4522-ba0a-e24ade64cc3e",
   "prevId": "e2bfedd6-2762-439b-abbe-bcdb248a91df",
   "version": "7",
   "dialect": "postgresql",
@@ -228,14 +228,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "phase": {
-          "name": "phase",
-          "type": "offer_phase",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'simulation'"
-        },
         "status": {
           "name": "status",
           "type": "offer_status",
@@ -251,12 +243,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'manual'"
-        },
-        "replaces_id": {
-          "name": "replaces_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
         },
         "received_on": {
           "name": "received_on",
@@ -435,19 +421,6 @@
         }
       },
       "foreignKeys": {
-        "mortgage_offers_replaces_id_mortgage_offers_id_fk": {
-          "name": "mortgage_offers_replaces_id_mortgage_offers_id_fk",
-          "tableFrom": "mortgage_offers",
-          "tableTo": "mortgage_offers",
-          "columnsFrom": [
-            "replaces_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
         "mortgage_offers_created_by_users_email_fk": {
           "name": "mortgage_offers_created_by_users_email_fk",
           "tableFrom": "mortgage_offers",
@@ -1237,15 +1210,6 @@
         "moving",
         "decoration",
         "other"
-      ]
-    },
-    "public.offer_phase": {
-      "name": "offer_phase",
-      "schema": "public",
-      "values": [
-        "simulation",
-        "approved",
-        "fine"
       ]
     },
     "public.offer_source": {

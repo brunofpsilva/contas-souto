@@ -70,7 +70,6 @@ describe("validateOffer", () => {
       ok: true,
       offer: expect.objectContaining({
         bank: "Banco A",
-        phase: "simulation",
         amount: 180000,
         termMonths: 420,
         rateType: "variable",
