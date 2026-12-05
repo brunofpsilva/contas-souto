@@ -43,8 +43,9 @@ A app responde a **"chega o dinheiro até à escritura e ao fim da obra, e quant
 | 7 | O crédito não é um separador. É uma sub-página, com entrada pelo Início. |
 | 8 | A prestação real ainda não sai do Wallet. A regra para não a contar a dobrar nos gastos mensais fica para quando sair a primeira ([secção 7](#7-previsão)). |
 | 9 | Numa simulação, o que fica em branco é calculado pela app, quando dá: Euribor, spread, TAN, prestação, TAEG, MTIC e Imposto do Selo do crédito ([secção 6](#6-contas)). O valor do banco ganha sempre; se não bater certo com as contas, aparece um aviso. |
-| 10 | A Compra da casa calcula o IMT e o Imposto do Selo da compra, com o IMT Jovem (nenhum, metade ou toda a casa). Só habitação própria e permanente no Continente. |
+| 10 | A Compra da casa calcula o IMT e o Imposto do Selo da compra, com o IMT Jovem (nenhum, metade ou toda a casa; por defeito, toda). Só habitação própria e permanente no Continente. A escritura e os registos dependem de como cada banco faz a escritura (Casa Pronta, documento particular autenticado, notário): entram nos custos na escritura de cada simulação, como vêm na FINE. |
 | 11 | Só se registam as simulações recebidas: sem fases (aprovação, FINE) e sem versões ligadas entre si. Cada simulação nova de um banco fica como mais uma na lista. |
+| 12 | A Euribor vem do BCE, sem nada escrito à mão. Cada simulação tem uma data e guarda a média do mês anterior a essa data, para o seu indexante: uma simulação antiga fica com a Euribor do seu tempo ([secção 6](#6-contas)). |
 
 ## 3. Navegação
 
@@ -75,7 +76,7 @@ CRÉDITO
 │ ┌───────────────────────────────────┐ │
 │ │ Preço                   250 000 € │ │
 │ │ Sinal pago               25 000 € │ │
-│ │ Euribor de referência    2,45 %   │ │
+│ │ IMT Jovem          Metade da casa │ │
 │ │                        [ Editar ] │ │
 │ └───────────────────────────────────┘ │
 │ Simulações                            │
@@ -95,6 +96,7 @@ CRÉDITO
 │ │ 868 €/mês    +26 €     TAEG 4,0 % │ │
 │ │ ! Montante diferente: 175 000 €   │ │
 │ └───────────────────────────────────┘ │
+│ Euribor de nov., BCE: 12M 3,314 %     │
 │ [         Adicionar simulação       ] │
 └───────────────────────────────────────┘
 ```
@@ -113,6 +115,7 @@ NOVA PROPOSTA (Rever é igual, ver notas)
 │ ‹ Nova simulação                      │
 ├───────────────────────────────────────┤
 │ Banco          [ Banco B            ] │
+│ Data simulação [ 15/10/2026         ] │
 │ Válida até     [ 12/01/2027         ] │
 │ Montante       [ 180 000,00       € ] │
 │ Prazo          [ 420 ] meses · 35 anos│
@@ -186,9 +189,9 @@ Acrescenta ao do `redesenho-ux.md`.
 | **Por mês** | Prestação, seguros e outros custos mensais obrigatórios. | Custo mensal real |
 | **Na escritura** | Resto do preço mais custos na escritura. | À cabeça (só no segmento) |
 | **Resto do preço** | Preço − sinal − montante do crédito. Nunca negativo. | Entrada |
-| **Compra da casa** | Preço, sinal, Euribor de referência e IMT Jovem. | |
+| **Compra da casa** | Preço, sinal e IMT Jovem. | |
 | **Calculado** | Valor que a app tira dos outros, num campo deixado em branco. Nas listas leva "≈". | Estimado, automático |
-| **Euribor de referência** | O valor usado para comparar e simular. Um só, escrito à mão. | |
+| **Euribor do BCE** | A média de cada mês, publicada pelo BCE, por indexante. Cada simulação guarda a do mês anterior à sua data. | Euribor de referência |
 
 ## 6. Contas
 
@@ -198,7 +201,7 @@ Em `src/lib/mortgage.ts` (o que é do banco e o que é calculado), `src/lib/mort
 
 | Campo | Como |
 |---|---|
-| Euribor usada | TAN − spread, se o banco deu os dois; se não, a Euribor de referência. |
+| Euribor usada | TAN − spread, se o banco deu os dois; se não, a do BCE guardada com a simulação. |
 | Spread / TAN (variável) | Um tira-se do outro: TAN = Euribor + spread. |
 | Taxa fixa / TAN (fixa e mista) | São o mesmo valor nos anos fixos. |
 | Prestação | Renda constante: `C · i / (1 − (1 + i)^−n)`, com `i` = TAN / 12 e `n` = prazo em meses. |
@@ -207,6 +210,13 @@ Em `src/lib/mortgage.ts` (o que é do banco e o que é calculado), `src/lib/mort
 | MTIC | Todas as prestações, seguros e outros custos mensais até ao fim, mais os custos na escritura. |
 | TAEG | A taxa anual que iguala os pagamentos mensais ao que se recebe (montante − custos na escritura), com uma casa decimal, como os bancos a mostram. |
 
+**Euribor do BCE** (`src/lib/euribor.ts` e `src/lib/euribor-store.ts`):
+
+- Cada simulação tem uma **data** (hoje, se ficar em branco). Ao gravar, a app guarda nela a média do **mês anterior** a essa data, para o seu indexante (3, 6 ou 12 meses), como os bancos fazem ao fixar ou rever a taxa. Mudar a data ou o indexante e gravar de novo atualiza-a.
+- As médias vêm da API de dados do BCE (`data-api.ecb.europa.eu`, série `FM.M.U2.EUR.RT.MM.EURIBOR{3MD_,6MD_,1YD_}.HSTA`), sem chave, e ficam na tabela `euribor_rates`. A app só pergunta ao BCE quando falta um mês: na página do Crédito, numa simulação nova e ao gravar. Enquanto o BCE não publica o mês passado, pergunta no máximo de 6 em 6 horas e usa o último mês publicado (até 2 meses antes).
+- Se o BCE não responder, a app segue com o que já tem. Uma simulação gravada sem Euribor vai buscá-la ao histórico quando ele a tiver.
+- Por baixo das simulações, a última média dos três indexantes.
+
 **Avisos**: quando o banco dá um valor que a app também consegue calcular, compara os dois. Tolerâncias: TAN 0,01 pontos; prestação 1 € ou 0,5 %; TAEG 0,2 pontos; MTIC 2 %. O aviso diz o valor da app, com "Usar o valor da app" para esvaziar o campo. Guarda-se na mesma: os números do banco mandam. As tolerâncias da TAEG e do MTIC afinam-se com uma FINE real, porque o seguro de vida desce com o capital e a app conta-o como fixo.
 
 **Impostos na compra**, na Compra da casa, para habitação própria e permanente no Continente (tabelas de 2026):
@@ -214,6 +224,8 @@ Em `src/lib/mortgage.ts` (o que é do banco e o que é calculado), `src/lib/mort
 - **IMT**: escalões com parcela a abater até 660 982 €; acima, taxa única de 6 % e, acima de 1 150 853 €, de 7,5 %.
 - **Imposto do Selo**: 0,8 % do preço.
 - **IMT Jovem** (até 35 anos, primeira casa): nada até 330 539 €; entre isso e 660 982 €, 8 % de IMT e 0,8 % de Imposto do Selo sobre a parte acima de 330 539 €; acima de 660 982 €, sem isenção. Um casal é avaliado em partes iguais: se só um cumprir, metade da casa tem a isenção.
+- Validado com uma FINE real: o IMT, o Imposto do Selo da compra e o do crédito batem com os do banco. As FINE mostram-nos sem o IMT Jovem; a app aplica-o.
+- **A escritura e os registos não estão aqui.** Dependem de como cada banco faz a escritura: num balcão Casa Pronta, compra com crédito custa 700 €; por documento particular autenticado, cada documento tem honorários e IVA, e os registos pagam-se à parte. Entram nos custos na escritura de cada simulação, como vêm na FINE. Até ao limite do 4.º escalão do IMT, os registos da compra e da hipoteca são isentos para quem tem IMT Jovem (Decreto-Lei 48-D/2024; num casal em que só um cumpre, metade), mesmo que a FINE os cobre. O "(i)" dos custos na escritura diz isto.
 - Os escalões mudam com cada Orçamento do Estado.
 
 **Na lista e nas outras contas**
@@ -230,7 +242,7 @@ Só a simulação escolhida entra. Sem simulação escolhida, a Previsão e o In
 
 | O quê | Onde entra | Como aparece |
 |---|---|---|
-| Resto do preço e custos na escritura | Pagamentos por pagar no marco da escritura, gerados pela app | Na tabela de marcos e no "Por pagar", com a etiqueta "Do crédito". Não aparecem em Despesas e não se editam lá: editam-se na simulação. |
+| Resto do preço, impostos na compra e custos na escritura | Pagamentos por pagar no marco da escritura, gerados pela app | Na tabela de marcos e no "Por pagar", com a etiqueta "Do crédito". Não aparecem em Despesas e não se editam lá: editam-se na simulação e na Compra da casa. Uma despesa já registada para os mesmos custos (escritura, IMT) sai nessa altura, para não contar a dobrar. |
 | Por mês | Gasto fixo em cada mês a partir do mês a seguir à escritura, igual em todos os caminhos da simulação | Linha "Crédito" no mês a mês e em "Como é calculado". |
 | "Com esta simulação" | `computeForecast` e `simulate` corridos para cada simulação | Cartão da simulação. Medir o tempo com 5 simulações antes de decidir se é preciso guardar em cache. |
 
@@ -253,13 +265,15 @@ Um servidor MCP remoto na própria app, que se adiciona como conector personaliz
 
 Não há ferramentas para escolher, editar ou apagar.
 
+**Custos na escritura de uma FINE**: entram os da escritura e do crédito (documento particular autenticado ou escritura, registos, certidões, comissões). Ficam de fora o IMT e o Imposto do Selo da compra (estão na Compra da casa, com o IMT Jovem) e o Imposto do Selo do crédito (a app soma-o). Os registos isentos pelo Decreto-Lei 48-D/2024 também ficam de fora, com um aviso na revisão.
+
 **Teste**: em local, ligar o Claude Code a `http://localhost:3000/api/mcp` com uma base de dados local. O claude.ai só no fim, contra produção; o pior que pode acontecer é uma simulação «Por rever» a mais.
 
 ## 9. Dados
 
 Migração nova, gerada com `npm run db:generate`.
 
-**`settings`** ganha: `housePrice`, `depositPaid`, `referenceEuribor` (todos opcionais) e `youngBuyerShare` (0, 0,5 ou 1: a parte da casa com IMT Jovem).
+**`settings`** ganha: `housePrice`, `depositPaid` (opcionais) e `youngBuyerShare` (0, 0,5 ou 1: a parte da casa com IMT Jovem; por defeito, toda). `referenceEuribor` ficou sem uso (a Euribor passou para cada simulação) e sai numa migração seguinte, depois de nenhuma versão em produção a ler.
 
 **`mortgage_offers`**
 
@@ -269,12 +283,14 @@ Migração nova, gerada com `npm run db:generate`.
 | `bank` | varchar(60) | Texto livre, como a entidade das despesas. |
 | `status` | enum `review`, `active`, `chosen`, `rejected`, `archived` | Só uma `chosen` (índice único parcial). |
 | `source` | enum `manual`, `claude` | |
-| `receivedOn`, `validUntil` | date | |
+| `receivedOn` | date | Data da simulação. Nas gravadas sem ela, conta o dia em que foram gravadas. |
+| `validUntil` | date | |
 | `amount` | numeric(12,2) | |
 | `termMonths` | integer | |
 | `rateType` | enum `variable`, `fixed`, `mixed` | |
 | `rateIndex` | enum `euribor_3m`, `euribor_6m`, `euribor_12m` | Nula na fixa. |
-| `indexValue`, `spread`, `fixedRate`, `tan`, `taeg` | numeric(6,3) | Percentagens. |
+| `indexValue`, `spread`, `fixedRate`, `tan`, `taeg` | numeric(6,3) | Percentagens. `indexValue` é a Euribor que o banco diz ter usado. |
+| `referenceEuribor` | numeric(6,3) | A do BCE para o indexante, no mês anterior a `receivedOn`. Nula na fixa ou se o BCE não respondeu. |
 | `fixedYears` | integer | Só na mista. |
 | `installment`, `installmentAfter` | numeric(12,2) | Opcionais: sem valor, são calculadas. `installmentAfter` só na mista. |
 | `insuranceMonthly`, `otherMonthly` | numeric(12,2) | |
@@ -284,6 +300,8 @@ Migração nova, gerada com `npm run db:generate`.
 | `sources` | jsonb `{ [campo]: frase }` | Só nas que vêm do Claude. |
 | `note` | varchar(200) | |
 | `createdBy`, `createdAt`, `updatedBy`, `updatedAt` | | Como nas outras tabelas. |
+
+**`euribor_rates`**: `rateIndex`, `month` (`YYYY-MM`), `value` (numeric(6,3)) e `updatedAt`; chave `(rateIndex, month)`. As médias mensais do BCE, a partir de janeiro de 2024 (ou antes, se uma simulação o pedir).
 
 ## 10. Plano por PRs
 

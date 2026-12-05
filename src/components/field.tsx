@@ -1,3 +1,4 @@
+import { HelpPopover } from "@/components/help-popover";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
@@ -9,6 +10,7 @@ export function Field({
   label,
   error,
   hint,
+  help,
   className,
   children,
 }: {
@@ -19,12 +21,24 @@ export function Field({
   error?: string;
   /** One line under the control, only when it avoids a mistake. */
   hint?: React.ReactNode;
+  /** An explanation behind an "(i)" next to the label, for whoever asks (`label` names the button). */
+  help?: { label: string; content: React.ReactNode };
   className?: string;
   children: React.ReactNode;
 }) {
   return (
     <div className={cn("grid content-start gap-1.5", className)}>
-      <Label htmlFor={labelFor ?? undefined}>{label}</Label>
+      {help ? (
+        // The "(i)" sits next to the label, outside it (a button can't be inside a label).
+        <div className="-my-2 flex items-center justify-between">
+          <Label htmlFor={labelFor ?? undefined}>{label}</Label>
+          <HelpPopover label={help.label} className="-mr-3">
+            {help.content}
+          </HelpPopover>
+        </div>
+      ) : (
+        <Label htmlFor={labelFor ?? undefined}>{label}</Label>
+      )}
       {children}
       {hint && !error && (
         <p id={`${id}-hint`} className="text-ink-muted text-sm">

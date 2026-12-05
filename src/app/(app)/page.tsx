@@ -9,8 +9,9 @@ import { Section } from "@/components/section";
 import { Card } from "@/components/ui/card";
 import { getT } from "@/i18n/server";
 import { computeBudget, totalsByPayee } from "@/lib/budget";
-import { getAccounts, getMilestoneDates, getSettings, getTrend, listOffers, listPayments, listRooms } from "@/lib/data";
-import { perMonth, resolveOffer, sortOffers } from "@/lib/mortgage";
+import { getAccounts, getMilestoneDates, getTrend, listOffers, listPayments, listRooms } from "@/lib/data";
+import { getEuriborHistory } from "@/lib/euribor-store";
+import { offerEuribor, perMonth, resolveOffer, sortOffers } from "@/lib/mortgage";
 import { computeForecast } from "@/lib/forecast";
 import { simulate } from "@/lib/simulate";
 import { balancePoints } from "@/lib/forecast-view";
@@ -32,7 +33,7 @@ const TOP_ROOMS = 4;
  * the rooms that cost the most, and how much of each payee is paid. The expense lists are in the other tabs.
  */
 export default async function HomePage() {
-  const [t, expenses, accounts, status, dates, trend, rooms, offers, settings] = await Promise.all([
+  const [t, expenses, accounts, status, dates, trend, rooms, offers, euribor] = await Promise.all([
     getT(),
     listPayments(),
     getAccounts(),
@@ -41,7 +42,8 @@ export default async function HomePage() {
     getTrend(),
     listRooms(),
     listOffers(),
-    getSettings(),
+    // Only what is saved: the ECB is asked on the Crédito page, not here.
+    getEuriborHistory(),
   ]);
   // Offers still in play; the cheapest per month among the reviewed ones.
   const liveOffers = offers.filter((o) => o.status === "review" || o.status === "active" || o.status === "chosen");
@@ -49,7 +51,7 @@ export default async function HomePage() {
     liveOffers
       .filter((o) => o.status !== "review")
       .map((o) => {
-        const { installment } = resolveOffer(o, settings.referenceEuribor);
+        const { installment } = resolveOffer(o, offerEuribor(o, euribor));
         return { ...o, calculated: installment.calculated, perMonth: perMonth(installment.value, o) };
       }),
   )[0];

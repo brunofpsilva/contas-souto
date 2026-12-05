@@ -1,5 +1,6 @@
 // Taxes on buying the house: IMT and stamp duty (verba 1.1, 0,8 %), for a home for own and
-// permanent residence on the mainland (docs/credito-habitacao.md, section 6).
+// permanent residence on the mainland (docs/credito-habitacao.md, section 6). The deed and the
+// registrations depend on the bank: they are among each simulation's costs.
 // The brackets are the 2026 ones (State Budget for 2026, the AT's "tabelas práticas"). They change
 // every year: update them, and IMT_YEAR, with each budget.
 
@@ -23,9 +24,10 @@ const STAMP_RATE = 0.008;
 /**
  * IMT Jovem (Decreto-Lei 48-A/2024), for buyers up to 35 on their first home: nothing up to the
  * limit of the 4th bracket; between that and the limit of the 5th, 8 % of IMT and 0,8 % of stamp
- * duty on the part above it; beyond the 5th, no exemption.
+ * duty on the part above it; beyond the 5th, no exemption. Up to the same limit, the registrations
+ * of the purchase and of the mortgage are free too (Decreto-Lei 48-D/2024).
  */
-const YOUNG_EXEMPT_UP_TO = 330_539;
+export const YOUNG_EXEMPT_UP_TO = 330_539;
 const YOUNG_PARTIAL_UP_TO = 660_982;
 const YOUNG_RATE = 0.08;
 
@@ -59,3 +61,4 @@ export function purchaseTaxes(price: number, youngShare = 0): { imt: number; sta
     stampDuty: round2((1 - share) * price * STAMP_RATE + share * stampYoung(price)),
   };
 }
+

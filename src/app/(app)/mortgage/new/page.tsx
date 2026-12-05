@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { createOffer } from "@/actions/mortgage";
 import { OfferForm } from "@/components/offer-form";
 import { getT } from "@/i18n/server";
-import { getSettings, listBanks } from "@/lib/data";
+import { listBanks } from "@/lib/data";
+import { ensureEuribor } from "@/lib/euribor-store";
+import { dayOf } from "@/lib/months";
 import { EMPTY_OFFER } from "@/lib/offer-validation";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -10,8 +12,14 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function NewOfferPage() {
-  const [t, banks, settings] = await Promise.all([getT(), listBanks(), getSettings()]);
+  const [t, banks, history] = await Promise.all([getT(), listBanks(), ensureEuribor()]);
   return (
-    <OfferForm action={createOffer} submitText={t.mortgage.addOffer} banks={banks} initial={EMPTY_OFFER} referenceEuribor={settings.referenceEuribor} />
+    <OfferForm
+      action={createOffer}
+      submitText={t.mortgage.addOffer}
+      banks={banks}
+      initial={{ ...EMPTY_OFFER, receivedOn: dayOf(new Date()) }}
+      history={history}
+    />
   );
 }

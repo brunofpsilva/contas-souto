@@ -6,7 +6,12 @@ import { redirect } from "next/navigation";
 import { db, schema } from "@/db";
 import { getT } from "@/i18n/server";
 import { requireUser } from "@/lib/auth";
-import { getSettings, listBanks } from "@/lib/data";
+import { listBanks } from "@/lib/data";
+import { RATE_INDEXES } from "@/lib/domain";
+import { euriborOn } from "@/lib/euribor";
+import { ensureEuribor } from "@/lib/euribor-store";
+import { parseMilestoneDate } from "@/lib/milestones";
+import { dayOf } from "@/lib/months";
 import { readOfferForm, validateHousePurchase, validateOffer, type HousePurchase, type OfferErrors, type OfferValues } from "@/lib/offer-validation";
 import { knownSpelling } from "@/lib/validation";
 
@@ -26,6 +31,18 @@ export type HousePurchaseState = {
 
 const o = schema.mortgageOffers;
 
+/**
+ * The day the simulation was made (today when left empty) and the ECB's Euribor for its index on
+ * that day, saved with it so it doesn't change later. Null on a fixed rate or without the ECB.
+ */
+async function simulationEuribor(values: OfferValues): Promise<{ receivedOn: string; euribor: number | null }> {
+  const parsed = parseMilestoneDate(values.receivedOn);
+  const receivedOn = (parsed.ok && parsed.date) || dayOf(new Date());
+  if (values.rateType === "fixed") return { receivedOn, euribor: null };
+  const index = RATE_INDEXES.find((i) => i === values.rateIndex) ?? null;
+  return { receivedOn, euribor: euriborOn(await ensureEuribor([receivedOn]), index, receivedOn)?.value ?? null };
+}
+
 function isValidId(id: unknown): id is number {
   return typeof id === "number" && Number.isInteger(id) && id > 0;
 }
@@ -35,11 +52,14 @@ export async function createOffer(_previous: OfferFormState, form: FormData): Pr
   const me = await requireUser();
   const t = await getT();
   const values = readOfferForm(form.entries());
-  const r = validateOffer(values, t, (await getSettings()).referenceEuribor);
+  const { receivedOn, euribor } = await simulationEuribor(values);
+  const r = validateOffer(values, t, euribor);
   if (!r.ok) return { errors: r.errors, values };
   r.offer.bank = knownSpelling(r.offer.bank, await listBanks());
 
-  await db.insert(o).values({ ...r.offer, status: "active", source: "manual", createdBy: me.email, updatedBy: me.email });
+  await db
+    .insert(o)
+    .values({ ...r.offer, receivedOn, referenceEuribor: euribor, status: "active", source: "manual", createdBy: me.email, updatedBy: me.email });
   revalidatePath("/", "layout");
   redirect("/mortgage");
 }
@@ -49,7 +69,8 @@ export async function updateOffer(id: number, _previous: OfferFormState, form: F
   const t = await getT();
   const values = readOfferForm(form.entries());
   if (!isValidId(id)) return { errors: {}, message: t.mortgage.gone, values };
-  const r = validateOffer(values, t, (await getSettings()).referenceEuribor);
+  const { receivedOn, euribor } = await simulationEuribor(values);
+  const r = validateOffer(values, t, euribor);
   if (!r.ok) return { errors: r.errors, values };
   r.offer.bank = knownSpelling(r.offer.bank, await listBanks());
 
@@ -60,7 +81,7 @@ export async function updateOffer(id: number, _previous: OfferFormState, form: F
     if (values.version && now.updatedAt.getTime() !== new Date(values.version).getTime()) return "changed";
     await tx
       .update(o)
-      .set({ ...r.offer, updatedBy: me.email, updatedAt: new Date() })
+      .set({ ...r.offer, receivedOn, referenceEuribor: euribor, updatedBy: me.email, updatedAt: new Date() })
       .where(eq(o.id, id));
     return "saved";
   });
@@ -81,7 +102,7 @@ export async function deleteOffer(id: number): Promise<{ ok: false; message: str
   redirect("/mortgage");
 }
 
-/** Saves the house price, the deposit paid, the reference Euribor and the IMT Jovem share (a single "Save"). */
+/** Saves the house price, the deposit paid and the IMT Jovem share (a single "Save"). */
 export async function saveHousePurchase(_previous: HousePurchaseState, form: FormData): Promise<HousePurchaseState> {
   const me = await requireUser();
   const t = await getT();
@@ -89,7 +110,6 @@ export async function saveHousePurchase(_previous: HousePurchaseState, form: For
     {
       housePrice: form.get("housePrice"),
       depositPaid: form.get("depositPaid"),
-      referenceEuribor: form.get("referenceEuribor"),
       youngBuyerShare: form.get("youngBuyerShare"),
     },
     t,
