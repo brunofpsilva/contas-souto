@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { saveHousePurchase, type HousePurchaseState } from "@/actions/mortgage";
-import { ActionMessage } from "@/components/action-message";
+import { ActionBar } from "@/components/action-bar";
 import { Amount } from "@/components/amount";
 import { Field, UnitInput } from "@/components/field";
 import { HelpPopover } from "@/components/help-popover";
@@ -18,9 +18,9 @@ import { parseAmount } from "@/lib/validation";
 const SHARE_TEXT = { 0: "none", 0.5: "half", 1: "all" } as const;
 
 /**
- * Price, deposit paid and IMT Jovem, saved with a single button. Under them, the IMT and the stamp
- * duty on the price, worked out while typing. The deed and the registrations depend on how each
- * bank does the deed: they are in each simulation, with the loan's costs.
+ * Price, deposit paid and IMT Jovem. Under them, the IMT and the stamp duty on the price, worked
+ * out while typing. Saving goes back to the mortgage page. The deed and the registrations depend
+ * on how each bank does the deed: they are in each simulation, with the loan's costs.
  */
 export function HousePurchaseForm({ initial }: { initial: HousePurchase }) {
   const t = useT();
@@ -39,47 +39,42 @@ export function HousePurchaseForm({ initial }: { initial: HousePurchase }) {
   const taxes = priceValue != null && priceValue > 0 ? purchaseTaxes(priceValue, Number(share)) : null;
 
   return (
-    <Card className="p-4">
-      <form action={action} className="grid gap-4" noValidate>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field id="housePrice" label={m.housePrice} error={errors.housePrice}>
-            <UnitInput
-              id="housePrice"
-              name="housePrice"
-              unit="€"
-              value={price}
-              onChange={(ev) => setPrice(ev.target.value)}
-              placeholder="0"
-              {...invalid("housePrice")}
-            />
-          </Field>
-          <Field id="depositPaid" label={m.depositPaid} error={errors.depositPaid}>
-            <UnitInput id="depositPaid" name="depositPaid" unit="€" defaultValue={text(initial.depositPaid)} placeholder="0" {...invalid("depositPaid")} />
-          </Field>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field id="youngBuyerShare" label={m.youngBuyerShare} help={{ label: m.youngBuyerShareHelpLabel, content: m.youngBuyerShareHelp }}>
-            <NativeSelect
-              id="youngBuyerShare"
-              name="youngBuyerShare"
-              value={share}
-              onChange={(ev) => setShare(ev.target.value)}
-            >
-              {YOUNG_SHARES.map((s) => (
-                <option key={s} value={String(s)}>
-                  {m.youngBuyerShares[SHARE_TEXT[s]]}
-                </option>
-              ))}
-            </NativeSelect>
-          </Field>
-        </div>
+    <form action={action} className="grid max-w-xl gap-5" noValidate>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field id="housePrice" label={m.housePrice} error={errors.housePrice}>
+          <UnitInput
+            id="housePrice"
+            name="housePrice"
+            unit="€"
+            value={price}
+            onChange={(ev) => setPrice(ev.target.value)}
+            placeholder="0"
+            {...invalid("housePrice")}
+          />
+        </Field>
+        <Field id="depositPaid" label={m.depositPaid} error={errors.depositPaid}>
+          <UnitInput id="depositPaid" name="depositPaid" unit="€" defaultValue={text(initial.depositPaid)} placeholder="0" {...invalid("depositPaid")} />
+        </Field>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field id="youngBuyerShare" label={m.youngBuyerShare} help={{ label: m.youngBuyerShareHelpLabel, content: m.youngBuyerShareHelp }}>
+          <NativeSelect id="youngBuyerShare" name="youngBuyerShare" value={share} onChange={(ev) => setShare(ev.target.value)}>
+            {YOUNG_SHARES.map((s) => (
+              <option key={s} value={String(s)}>
+                {m.youngBuyerShares[SHARE_TEXT[s]]}
+              </option>
+            ))}
+          </NativeSelect>
+        </Field>
+      </div>
 
-        {taxes && (
-          <section aria-labelledby="purchase-taxes" className="grid gap-1.5 border-t pt-4">
+      {taxes && (
+        <Card className="grid gap-1.5 p-4">
+          <section aria-labelledby="purchase-taxes" className="grid gap-1.5">
             <div className="-my-2 flex items-center justify-between">
-              <h3 id="purchase-taxes" className="text-sm font-medium">
+              <h2 id="purchase-taxes" className="text-sm font-medium">
                 {m.purchaseTaxes}
-              </h3>
+              </h2>
               <HelpPopover label={m.purchaseTaxesHelpLabel} className="-mr-3">
                 {m.taxesNote(IMT_YEAR)}
               </HelpPopover>
@@ -99,15 +94,14 @@ export function HousePurchaseForm({ initial }: { initial: HousePurchase }) {
               </div>
             </dl>
           </section>
-        )}
+        </Card>
+      )}
 
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <Button type="submit" className="max-sm:w-full" disabled={saving}>
-            {saving ? t.common.saving : t.common.save}
-          </Button>
-          {state?.message && <ActionMessage state={{ ok: state.ok, message: state.message }} />}
-        </div>
-      </form>
-    </Card>
+      <ActionBar>
+        <Button type="submit" disabled={saving}>
+          {saving ? t.common.saving : t.common.save}
+        </Button>
+      </ActionBar>
+    </form>
   );
 }

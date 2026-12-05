@@ -71,6 +71,14 @@ export async function listOffers(): Promise<MortgageOffer[]> {
   return db.select().from(o).orderBy(asc(o.id));
 }
 
+/** One offer by its id from the address; null when the id isn't valid or the offer is gone. */
+export async function getOffer(id: number): Promise<MortgageOffer | null> {
+  if (!Number.isInteger(id) || id <= 0) return null;
+  const o = schema.mortgageOffers;
+  const [offer] = await db.select().from(o).where(eq(o.id, id)).limit(1);
+  return offer ?? null;
+}
+
 /** Banks already used, for the form's suggestions. */
 export async function listBanks(): Promise<string[]> {
   const o = schema.mortgageOffers;

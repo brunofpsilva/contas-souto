@@ -22,12 +22,8 @@ export type OfferFormState = {
   values: OfferValues;
 } | null;
 
-export type HousePurchaseState = {
-  ok: boolean;
-  message?: string;
-  errors: Partial<Record<keyof HousePurchase, string>>;
-  at: number;
-} | null;
+/** Only errors come back: once saved, it goes back to the mortgage page. */
+export type HousePurchaseState = { errors: Partial<Record<keyof HousePurchase, string>> } | null;
 
 const o = schema.mortgageOffers;
 
@@ -88,7 +84,7 @@ export async function updateOffer(id: number, _previous: OfferFormState, form: F
 
   revalidatePath("/", "layout");
   if (outcome !== "saved") return { errors: {}, message: t.mortgage[outcome], values };
-  redirect("/mortgage");
+  redirect(`/mortgage/${id}`);
 }
 
 /** Deletes the offer and goes back to the list. Only returns something if it goes wrong. */
@@ -102,7 +98,7 @@ export async function deleteOffer(id: number): Promise<{ ok: false; message: str
   redirect("/mortgage");
 }
 
-/** Saves the house price, the deposit paid and the IMT Jovem share (a single "Save"). */
+/** Saves the house price, the deposit paid and the IMT Jovem share, and goes back to the mortgage page. */
 export async function saveHousePurchase(_previous: HousePurchaseState, form: FormData): Promise<HousePurchaseState> {
   const me = await requireUser();
   const t = await getT();
@@ -114,7 +110,7 @@ export async function saveHousePurchase(_previous: HousePurchaseState, form: For
     },
     t,
   );
-  if (!r.ok) return { ok: false, errors: r.errors, at: Date.now() };
+  if (!r.ok) return { errors: r.errors };
 
   await db
     .insert(schema.settings)
@@ -122,5 +118,5 @@ export async function saveHousePurchase(_previous: HousePurchaseState, form: For
     .onConflictDoUpdate({ target: schema.settings.id, set: { ...r.purchase, updatedBy: me.email, updatedAt: new Date() } });
 
   revalidatePath("/", "layout");
-  return { ok: true, message: t.common.saved, errors: {}, at: Date.now() };
+  redirect("/mortgage");
 }

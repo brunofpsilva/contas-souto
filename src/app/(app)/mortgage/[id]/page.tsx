@@ -1,79 +1,344 @@
-import { eq } from "drizzle-orm";
+import { Check, Pencil, TriangleAlert } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
-import { updateOffer } from "@/actions/mortgage";
-import { OfferForm } from "@/components/offer-form";
-import { db, schema } from "@/db";
-import type { MortgageOffer } from "@/db/schema";
-import { getT } from "@/i18n/server";
+import { Amount } from "@/components/amount";
+import { BudgetBar } from "@/components/budget-bar";
+import { HelpPopover } from "@/components/help-popover";
+import { Section } from "@/components/section";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import type { Messages } from "@/i18n/config";
-import { listBanks, userNames } from "@/lib/data";
-import { getEuriborHistory } from "@/lib/euribor-store";
-import { toInputAmount } from "@/lib/format";
+import { getT } from "@/i18n/server";
+import { getOffer, getSettings, userNames } from "@/lib/data";
+import { euriborOn } from "@/lib/euribor";
+import { ensureEuribor } from "@/lib/euribor-store";
+import { formatEuros, formatNumber, formatPercent, monthYear, shortDate } from "@/lib/format";
 import { dayOf } from "@/lib/months";
-import type { OfferValues } from "@/lib/offer-validation";
-import { DeleteOffer } from "./delete-offer";
+import {
+  atDeed,
+  firstYears,
+  installmentWithEuribor,
+  isExpired,
+  offerEuribor,
+  offerPhases,
+  perMonth,
+  rateLine,
+  resolveOffer,
+  type Phase,
+} from "@/lib/mortgage";
+import { cn } from "@/lib/utils";
+import { KeyFigure, Line } from "../figures";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: (await getT()).nav.editOffer };
+  return { title: (await getT()).nav.offer };
 }
 
-/** The saved offer as the form shows it. The term goes in years when it is a whole number of them. */
-function toValues(t: Messages, o: MortgageOffer): OfferValues {
-  const text = (v: number | null) => (v == null ? "" : toInputAmount(t, v));
-  const inYears = o.termMonths % 12 === 0;
-  return {
-    bank: o.bank,
-    receivedOn: o.receivedOn ?? dayOf(o.createdAt),
-    validUntil: o.validUntil ?? "",
-    amount: text(o.amount),
-    term: String(inYears ? o.termMonths / 12 : o.termMonths),
-    termUnit: inYears ? "years" : "months",
-    rateType: o.rateType,
-    rateIndex: o.rateIndex ?? "",
-    indexValue: text(o.indexValue),
-    spread: text(o.spread),
-    fixedRate: text(o.fixedRate),
-    fixedYears: o.fixedYears == null ? "" : String(o.fixedYears),
-    tan: text(o.tan),
-    taeg: text(o.taeg),
-    installment: text(o.installment),
-    installmentAfter: text(o.installmentAfter),
-    insuranceMonthly: text(o.insuranceMonthly),
-    otherMonthly: text(o.otherMonthly),
-    mtic: text(o.mtic),
-    note: o.note,
-    version: o.updatedAt.toISOString(),
-    costs: o.upfrontCosts.map((c) => ({ name: c.name, amount: toInputAmount(t, c.amount) })),
-    conditions: o.conditions,
-  };
+/** "Anos 1 a 3", or "Meses 1 a 30" when a stretch doesn't start and end on whole years. */
+function phaseLabel(t: Messages, p: Phase): string {
+  const whole = (p.from - 1) % 12 === 0 && p.to % 12 === 0;
+  return whole ? t.mortgage.yearsRange((p.from - 1) / 12 + 1, p.to / 12) : t.mortgage.monthsRange(p.from, p.to);
 }
 
-export default async function EditOfferPage({ params }: PageProps<"/mortgage/[id]">) {
-  const id = Number((await params).id);
-  if (!Number.isInteger(id) || id <= 0) notFound();
-  const [t, [offer], banks, names, history] = await Promise.all([
-    getT(),
-    db.select().from(schema.mortgageOffers).where(eq(schema.mortgageOffers.id, id)).limit(1),
-    listBanks(),
-    userNames(),
-    getEuriborHistory(),
-  ]);
+/**
+ * One simulation, to read (editing is a page of its own): what it costs per month in each stretch
+ * of the rate, with today's Euribor and one point more; what is paid at the deed; the loan and
+ * where its total goes; what the bank asks for. The bank's figures first; "≈" marks the app's.
+ */
+export default async function OfferPage({ params }: PageProps<"/mortgage/[id]">) {
+  const [t, offer, settings, names] = await Promise.all([getT(), params.then(({ id }) => getOffer(Number(id))), getSettings(), userNames()]);
   if (!offer) notFound();
+  const m = t.mortgage;
+  const f = m.form;
+  const o = offer;
+  const today = dayOf(new Date());
+  // With the months this simulation needs (when it has no Euribor of its own) and today's.
+  const history = await ensureEuribor(o.referenceEuribor == null ? [o.receivedOn ?? dayOf(o.createdAt)] : []);
+
+  const r = resolveOffer(o, offerEuribor(o, history));
+  const approx = (calculated: boolean) => (calculated ? m.approx : "");
+  const phases = offerPhases(o, r);
+  const monthly = perMonth(r.installment.value, o);
+  const deed = atDeed(o, r, settings);
+  const first = firstYears(o, r);
+  const years = (n: number) => m.years(formatNumber(t, n));
+  const expired = isExpired(o, today);
+
+  // Today's Euribor for the simulation's index, and the installment with it and with one point more.
+  const variable = o.rateType !== "fixed";
+  const now = variable ? euriborOn(history, o.rateIndex, today) : null;
+  const offerIndex = r.indexValue.value;
+  const showNow = now != null && (offerIndex == null || Math.abs(now.value - offerIndex) >= 0.0005);
+  const base = now?.value ?? offerIndex;
+  const scenarios = variable
+    ? [
+        now && showNow ? { label: m.todayEuribor(formatPercent(t, now.value)), monthly: perMonth(installmentWithEuribor(o, r, now.value), o) } : null,
+        base != null ? { label: now ? m.plusOnePoint : m.plusOnePointFromOffer, monthly: perMonth(installmentWithEuribor(o, r, base + 1), o) } : null,
+      ].filter((s): s is { label: string; monthly: number } => s != null && s.monthly != null)
+    : [];
+
+  const firstPhase = phases.length > 1 ? phases[0] : null;
+  const heroLabel = firstPhase ? m.perMonthFirst(years((firstPhase.to - firstPhase.from + 1) / 12)) : m.perMonthLabel;
+  const parts = [
+    { label: m.installmentShort, v: r.installment.value },
+    { label: m.insurance, v: o.insuranceMonthly },
+    { label: m.otherShort, v: o.otherMonthly },
+  ].filter((p) => p.v != null && p.v > 0);
+  const mtic = r.mtic.value;
+  const costOfCredit = mtic != null && mtic > o.amount ? mtic - o.amount : null;
+  const share = settings.housePrice ? Math.round((o.amount / settings.housePrice) * 100) : null;
+  const meta = [
+    o.receivedOn && m.simulatedOn(shortDate(t, o.receivedOn)),
+    o.source === "claude" && m.readByClaude,
+    o.createdBy && m.createdBy(names.get(o.createdBy) ?? o.createdBy),
+  ].filter(Boolean);
 
   return (
-    <>
-      <OfferForm
-        action={updateOffer.bind(null, offer.id)}
-        submitText={t.common.save}
-        banks={banks}
-        initial={toValues(t, offer)}
-        history={history}
-      />
-      <div className="grid max-w-xl gap-2 border-t pt-4">
-        <DeleteOffer id={offer.id} bank={offer.bank} />
-        {offer.createdBy && <p className="text-ink-muted text-sm">{t.mortgage.createdBy(names.get(offer.createdBy) ?? offer.createdBy)}</p>}
+    // Phones: one column. From md up: the monthly figures and the loan on the left, the deed and the conditions on the right.
+    <div className="grid gap-6 md:grid-cols-12 md:items-start">
+      <header className="flex items-start justify-between gap-3 md:col-span-12">
+        <div className="grid min-w-0 gap-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-2xl font-semibold wrap-break-word">{o.bank}</h2>
+            {(o.status === "review" || o.status === "chosen") && (
+              <Badge variant={o.status === "review" ? "warning" : "neutral"}>{m.statuses[o.status]}</Badge>
+            )}
+          </div>
+          <p className="text-ink-muted">{rateLine(t, o)}</p>
+          {o.validUntil &&
+            (expired ? (
+              <p className="text-warning flex items-center gap-1.5 text-sm font-medium">
+                <TriangleAlert className="size-4 shrink-0" aria-hidden />
+                {m.expired(shortDate(t, o.validUntil))}
+              </p>
+            ) : (
+              <p className="text-ink-muted text-sm">{m.validUntil(shortDate(t, o.validUntil))}</p>
+            ))}
+        </div>
+        <Button asChild variant="outline" className="shrink-0">
+          <Link href={`/mortgage/${o.id}/edit`}>
+            <Pencil aria-hidden />
+            {t.common.edit}
+          </Link>
+        </Button>
+      </header>
+
+      <div className="grid content-start gap-6 md:col-span-7">
+        {/* The one big number: what leaves the accounts every month, at first. */}
+        <Card className="grid gap-1 p-4">
+          <h3 className="text-ink-muted text-sm">{heroLabel}</h3>
+          <p className="text-figure font-semibold">
+            {approx(r.installment.calculated)}
+            <Amount v={monthly} whole />
+          </p>
+          {parts.length > 1 && (
+            <p className="text-ink-muted text-sm">
+              {parts.map((p) => `${p.label} ${formatEuros(t, p.v, { whole: true })}`).join(" · ")}
+            </p>
+          )}
+          <dl className="mt-3 grid grid-cols-3 gap-3 border-t pt-3">
+            <KeyFigure label={m.atDeed}>
+              <Amount v={deed.total} whole />
+            </KeyFigure>
+            <KeyFigure label={f.taeg}>
+              {approx(r.taeg.calculated)}
+              {formatPercent(t, r.taeg.value)}
+            </KeyFigure>
+            <KeyFigure label={m.totalToPay}>
+              {approx(r.mtic.calculated)}
+              <Amount v={mtic} whole />
+            </KeyFigure>
+          </dl>
+        </Card>
+
+        <Section
+          id="rate"
+          title={m.rateAndInstallment}
+          action={
+            variable &&
+            o.rateIndex && (
+              <HelpPopover label={m.euriborHelpLabel} className="-mr-3">
+                {m.euriborHelp(now ? monthYear(t, now.month) : null, m.revision[o.rateIndex])}
+              </HelpPopover>
+            )
+          }
+        >
+          <Card className="p-4">
+            <ol className="grid">
+              {phases.map((p, i) => (
+                <li key={p.from} className="relative grid gap-0.5 pb-5 pl-6 last:pb-0">
+                  {/* A line of dots down the stretches of the rate: dark for the fixed one, lighter for the variable one. */}
+                  <span className={cn("absolute top-1.5 left-0 size-3 rounded-full", p.kind === "fixed" ? "bg-chart-paid" : "bg-chart-unpaid")} aria-hidden />
+                  {i < phases.length - 1 && <span className="bg-line absolute top-5 bottom-0 left-[5px] w-0.5" aria-hidden />}
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="font-medium">{phaseLabel(t, p)}</span>
+                    <span className="text-ink-muted text-sm whitespace-nowrap">
+                      <span className="text-ink text-base font-semibold">
+                        {approx(p.installment.calculated)}
+                        <Amount v={perMonth(p.installment.value, o)} whole />
+                      </span>
+                      {m.perMonth}
+                    </span>
+                  </div>
+                  <span className="text-ink-muted text-sm">
+                    {p.kind === "fixed"
+                      ? m.fixedRateText(formatPercent(t, p.rate))
+                      : `${m.variableRateText(formatPercent(t, r.indexValue.value), formatPercent(t, r.spread.value))} = ${formatPercent(t, p.rate)}`}
+                  </span>
+                  {p.kind === "variable" && scenarios.length > 0 && (
+                    <dl className="bg-surface-muted/60 mt-2 grid gap-1.5 rounded-md px-3 py-2 text-sm">
+                      {scenarios.map((s) => (
+                        <Line key={s.label} label={s.label}>
+                          <span className="font-medium">
+                            {m.approx}
+                            <Amount v={s.monthly} whole />
+                          </span>
+                          <span className="text-ink-muted">{m.perMonth}</span>
+                        </Line>
+                      ))}
+                    </dl>
+                  )}
+                </li>
+              ))}
+            </ol>
+            {!variable && <p className="text-ink-muted mt-2 text-sm">{m.noEuriborEffect}</p>}
+          </Card>
+        </Section>
+
+        <Section id="loan" title={m.loan}>
+          <Card className="grid gap-4 p-4">
+            <dl className="grid gap-2">
+              <Line label={f.amount} sub={share != null ? m.ofPrice(t.percent(String(share))) : undefined}>
+                <Amount v={o.amount} whole />
+              </Line>
+              <Line label={f.term}>{f.inYears(o.termMonths)}</Line>
+              <Line label={f.taeg}>
+                {approx(r.taeg.calculated)}
+                {formatPercent(t, r.taeg.value)}
+              </Line>
+            </dl>
+            {mtic != null && (
+              <div className="grid gap-2 border-t pt-4">
+                <dl>
+                  <Line label={<span className="font-medium">{m.totalToPay}</span>}>
+                    <span className="font-semibold">
+                      {approx(r.mtic.calculated)}
+                      <Amount v={mtic} whole />
+                    </span>
+                  </Line>
+                </dl>
+                {costOfCredit != null && (
+                  <>
+                    {/* What is borrowed and what it costs: two shades of the same colour, with the figures beside them. */}
+                    <BudgetBar paid={o.amount} unpaid={costOfCredit} />
+                    <dl className="grid gap-1 text-sm">
+                      <Line label={<Swatch className="bg-chart-paid">{m.borrowed}</Swatch>}>
+                        <Amount v={o.amount} whole />
+                      </Line>
+                      <Line label={<Swatch className="bg-chart-unpaid">{m.interestAndCosts}</Swatch>}>
+                        <Amount v={costOfCredit} whole />
+                      </Line>
+                    </dl>
+                  </>
+                )}
+              </div>
+            )}
+            {first && (
+              <p className="text-ink-muted border-t pt-4 text-sm">
+                {m.firstYears(years(first.years), first.fixed)}:{" "}
+                {m.paidOfWhich(formatEuros(t, first.paid, { whole: true }), formatEuros(t, first.principal, { whole: true }))}
+              </p>
+            )}
+          </Card>
+        </Section>
       </div>
-    </>
+
+      <div className="grid content-start gap-6 md:col-span-5">
+        <Section
+          id="deed"
+          title={m.atDeed}
+          action={
+            <HelpPopover label={m.atDeedHelpLabel} className="-mr-3">
+              {m.atDeedHelp}
+            </HelpPopover>
+          }
+        >
+          <Card className="p-4">
+            <dl className="grid gap-2">
+              {deed.rest != null && (
+                <Line label={m.restOfPrice}>
+                  <Amount v={deed.rest} />
+                </Line>
+              )}
+              {deed.taxes != null && (
+                <Line label={m.purchaseTaxes}>
+                  <Amount v={deed.taxes} />
+                </Line>
+              )}
+              {o.upfrontCosts.map((c, i) => (
+                <Line key={i} label={c.name}>
+                  <Amount v={c.amount} />
+                </Line>
+              ))}
+              {r.loanStampDuty != null && (
+                <Line label={f.loanStampDuty}>
+                  {m.approx}
+                  <Amount v={r.loanStampDuty} />
+                </Line>
+              )}
+              <Line label={<span className="font-medium">{m.total}</span>} className="mt-1 border-t pt-3">
+                <span className="font-semibold">
+                  <Amount v={deed.total} whole />
+                </span>
+              </Line>
+            </dl>
+            {deed.rest == null && (
+              <p className="text-ink-muted mt-3 text-sm">
+                {m.noHousePriceDeed}{" "}
+                <Link href="/mortgage/house" className="text-brand font-medium underline-offset-4 hover:underline">
+                  {t.common.set}
+                </Link>
+              </p>
+            )}
+          </Card>
+        </Section>
+
+        {(o.conditions.length > 0 || o.note) && (
+          <Section id="conditions" title={f.conditions}>
+            <Card className="grid gap-3 p-4">
+              {o.conditions.length > 0 && (
+                <ul className="grid gap-2">
+                  {o.conditions.map((c, i) => (
+                    <li key={i} className="flex gap-2">
+                      <Check className="text-ink-muted mt-0.5 size-5 shrink-0" aria-hidden />
+                      <span className="min-w-0 wrap-break-word">{c}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {o.note && (
+                <div className={cn("grid gap-0.5", o.conditions.length > 0 && "border-t pt-3")}>
+                  <h3 className="text-ink-muted text-sm">{m.note}</h3>
+                  <p className="wrap-break-word">{o.note}</p>
+                </div>
+              )}
+            </Card>
+          </Section>
+        )}
+
+        {meta.length > 0 && <p className="text-ink-muted text-xs">{meta.join(" · ")}</p>}
+      </div>
+    </div>
+  );
+}
+
+/** A legend entry: the colour of its part of the bar, then the name. */
+function Swatch({ className, children }: { className: string; children: React.ReactNode }) {
+  return (
+    <span className="flex items-center gap-1.5">
+      <span className={cn("size-2.5 shrink-0 rounded-sm", className)} aria-hidden />
+      {children}
+    </span>
   );
 }
