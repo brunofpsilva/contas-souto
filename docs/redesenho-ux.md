@@ -1311,6 +1311,7 @@ O que foi construído segue este documento. As diferenças são estas:
 | Eixo do gráfico | `mesCurto()` ("dez 26") | `mesNoEixo()` ("dez", "jan 27") | Só o mês; o ano aparece na viragem. |
 | Início (15 nov) | Os 4 próximos pagamentos | Um cartão por marco: data, dias que faltam, quanto há a pagar até lá (ou desde o marco anterior) e o saldo depois | Responde à pergunta da app marco a marco; a lista de despesas já está em Despesas. |
 | Marcar como paga (15 nov) | Círculo na linha, com aviso e "Anular" | Só no formulário da despesa (Estado → Paga → Guardar) | Com um toque era demasiado fácil marcar sem querer. Saem o círculo, os avisos e a ação `setStatus`. |
+| Tocar numa despesa (5 dez) | Abre a página de edição (pergunta 9) | Abre uma página de leitura, `/expenses/[id]`: o valor em grande; com vários pagamentos, a barra pago / por pagar e os pagamentos numa linha de pontos; a divisão, a entidade e a nota. "Editar" leva a `/expenses/[id]/edit`, e guardar volta à despesa. | Para consultar, o formulário era denso demais. É o mesmo desenho da página de uma simulação. Marcar como paga passa a levar mais um toque (Editar). |
 
 Dois problemas antigos que apareceram pelo caminho e ficaram corrigidos:
 

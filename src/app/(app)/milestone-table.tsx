@@ -127,7 +127,7 @@ export function MilestoneTable({ rows, reserve }: { rows: MilestoneRow[]; reserv
                         {x.items.map((e) => (
                           <li key={e.id}>
                             <Link
-                              href={`/expenses/${e.expenseId}/edit`}
+                              href={`/expenses/${e.expenseId}`}
                               className="focus-visible:ring-ring/50 hover:bg-surface-muted flex min-h-11 items-center justify-between gap-3 pr-4 pl-10 outline-none focus-visible:ring-3 focus-visible:ring-inset"
                             >
                               <span className="min-w-0 wrap-break-word">

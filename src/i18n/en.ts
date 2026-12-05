@@ -65,6 +65,7 @@ export const en: Messages = {
     budget: "Budget",
     settings: "Settings",
     newExpense: "New expense",
+    expense: "Expense",
     editExpense: "Edit expense",
     monthlySpending: "Monthly spending",
     editRooms: "Edit rooms",
@@ -171,6 +172,9 @@ export const en: Messages = {
     deleteConfirm: (description) => `Delete ${quote(description)}?`,
     gone: "This expense no longer exists.",
     changed: "Someone else changed this expense in the meantime. Open it again to see the changes.",
+    paymentOverdue: (month) => `Overdue · ${month}`,
+    details: "Details",
+    note: "Note",
   },
 
   expenseForm: {

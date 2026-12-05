@@ -110,7 +110,7 @@ export async function updateExpense(id: number, _previous: ExpenseFormState, for
 
   revalidatePath("/", "layout");
   if (outcome !== "saved") return { errors: {}, message: t.expenses[outcome], values };
-  redirect("/expenses");
+  redirect(`/expenses/${id}`);
 }
 
 /** Deletes the expense (and its payments) and goes back to the list. Only returns something if it goes wrong. */

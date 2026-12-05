@@ -1,11 +1,9 @@
-import { asc, eq } from "drizzle-orm";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { updateExpense } from "@/actions/expenses";
 import { ExpenseForm } from "@/components/expense-form";
-import { db, schema } from "@/db";
 import { getT } from "@/i18n/server";
-import { getMilestoneDates, listPayees, listRooms, userNames } from "@/lib/data";
+import { getExpense, getMilestoneDates, listPayees, listRooms, userNames } from "@/lib/data";
 import { NO_ROOM } from "@/lib/domain";
 import { shortDate, toInputAmount } from "@/lib/format";
 import { dayOf } from "@/lib/months";
@@ -16,19 +14,16 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function EditExpensePage({ params }: PageProps<"/expenses/[id]/edit">) {
-  const id = Number((await params).id);
-  if (!Number.isInteger(id) || id <= 0) notFound();
-  const p = schema.payments;
-  const [t, [e], payments, dates, rooms, names, payees] = await Promise.all([
+  const [t, found, dates, rooms, names, payees] = await Promise.all([
     getT(),
-    db.select().from(schema.expenses).where(eq(schema.expenses.id, id)).limit(1),
-    db.select().from(p).where(eq(p.expenseId, id)).orderBy(asc(p.month), asc(p.id)),
+    params.then(({ id }) => getExpense(Number(id))),
     getMilestoneDates(),
     listRooms(),
     userNames(),
     listPayees(),
   ]);
-  if (!e) notFound();
+  if (!found) notFound();
+  const { expense: e, payments } = found;
 
   const name = (email: string) => names.get(email) ?? email;
   // "Paga por…" for the expense; "Pago por…" for one of several payments (Portuguese agreement).

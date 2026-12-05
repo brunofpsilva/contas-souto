@@ -16,7 +16,7 @@ import { formatPercent, monthYear, shortDate } from "@/lib/format";
 import { purchaseTaxes } from "@/lib/house-taxes";
 import { dayOf } from "@/lib/months";
 import { atDeed, isExpired, offerEuribor, offerPhases, perMonth, rateLine, resolveOffer, sortOffers, youngShareKey } from "@/lib/mortgage";
-import { KeyFigure, Line } from "./figures";
+import { KeyFigure, Line } from "@/components/figures";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getT()).nav.mortgage };

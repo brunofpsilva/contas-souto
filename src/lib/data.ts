@@ -1,7 +1,7 @@
 // Reads shared by the pages.
 import { asc, eq, ne } from "drizzle-orm";
 import { db, schema } from "@/db";
-import type { MortgageOffer } from "@/db/schema";
+import type { Expense, MortgageOffer, Payment } from "@/db/schema";
 import { computeAvailable, markIncluded } from "./accounts";
 import type { BudgetRoom } from "./budget";
 import type { Category, Status } from "./domain";
@@ -69,6 +69,21 @@ export async function listRooms(): Promise<BudgetRoom[]> {
 export async function listOffers(): Promise<MortgageOffer[]> {
   const o = schema.mortgageOffers;
   return db.select().from(o).orderBy(asc(o.id));
+}
+
+/**
+ * One expense by its id from the address, with its payments (by month) and the name of its room;
+ * null when the id isn't valid or the expense is gone.
+ */
+export async function getExpense(id: number): Promise<{ expense: Expense; payments: Payment[]; room: string | null } | null> {
+  if (!Number.isInteger(id) || id <= 0) return null;
+  const e = schema.expenses;
+  const p = schema.payments;
+  const [[row], payments] = await Promise.all([
+    db.select({ expense: e, room: schema.rooms.name }).from(e).leftJoin(schema.rooms, eq(schema.rooms.id, e.roomId)).where(eq(e.id, id)).limit(1),
+    db.select().from(p).where(eq(p.expenseId, id)).orderBy(asc(p.month), asc(p.id)),
+  ]);
+  return row ? { expense: row.expense, payments, room: row.room } : null;
 }
 
 /** One offer by its id from the address; null when the id isn't valid or the offer is gone. */

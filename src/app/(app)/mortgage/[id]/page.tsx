@@ -29,7 +29,8 @@ import {
   type Phase,
 } from "@/lib/mortgage";
 import { cn } from "@/lib/utils";
-import { KeyFigure, Line } from "../figures";
+import { KeyFigure, Line } from "@/components/figures";
+import { Timeline, TimelineItem } from "@/components/timeline";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getT()).nav.offer };
@@ -165,12 +166,10 @@ export default async function OfferPage({ params }: PageProps<"/mortgage/[id]">)
           }
         >
           <Card className="p-4">
-            <ol className="grid">
-              {phases.map((p, i) => (
-                <li key={p.from} className="relative grid gap-0.5 pb-5 pl-6 last:pb-0">
-                  {/* A line of dots down the stretches of the rate: dark for the fixed one, lighter for the variable one. */}
-                  <span className={cn("absolute top-1.5 left-0 size-3 rounded-full", p.kind === "fixed" ? "bg-chart-paid" : "bg-chart-unpaid")} aria-hidden />
-                  {i < phases.length - 1 && <span className="bg-line absolute top-5 bottom-0 left-[5px] w-0.5" aria-hidden />}
+            <Timeline>
+              {/* The stretches of the rate: dark for the fixed one, lighter for the variable one. */}
+              {phases.map((p) => (
+                <TimelineItem key={p.from} dot={p.kind === "fixed" ? "dark" : "light"}>
                   <div className="flex items-baseline justify-between gap-3">
                     <span className="font-medium">{phaseLabel(t, p)}</span>
                     <span className="text-ink-muted text-sm whitespace-nowrap">
@@ -199,10 +198,10 @@ export default async function OfferPage({ params }: PageProps<"/mortgage/[id]">)
                       ))}
                     </dl>
                   )}
-                </li>
+                </TimelineItem>
               ))}
-            </ol>
-            {!variable && <p className="text-ink-muted mt-2 text-sm">{m.noEuriborEffect}</p>}
+            </Timeline>
+            {!variable &&<p className="text-ink-muted mt-2 text-sm">{m.noEuriborEffect}</p>}
           </Card>
         </Section>
 
