@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { db, schema } from "@/db";
 import { getT } from "@/i18n/server";
 import { requireUser } from "@/lib/auth";
-import { listBanks } from "@/lib/data";
+import { getSettings, listBanks } from "@/lib/data";
 import { readOfferForm, validateHousePurchase, validateOffer, type HousePurchase, type OfferErrors, type OfferValues } from "@/lib/offer-validation";
 import { knownSpelling } from "@/lib/validation";
 
@@ -35,7 +35,7 @@ export async function createOffer(_previous: OfferFormState, form: FormData): Pr
   const me = await requireUser();
   const t = await getT();
   const values = readOfferForm(form.entries());
-  const r = validateOffer(values, t);
+  const r = validateOffer(values, t, (await getSettings()).referenceEuribor);
   if (!r.ok) return { errors: r.errors, values };
   r.offer.bank = knownSpelling(r.offer.bank, await listBanks());
 
@@ -49,7 +49,7 @@ export async function updateOffer(id: number, _previous: OfferFormState, form: F
   const t = await getT();
   const values = readOfferForm(form.entries());
   if (!isValidId(id)) return { errors: {}, message: t.mortgage.gone, values };
-  const r = validateOffer(values, t);
+  const r = validateOffer(values, t, (await getSettings()).referenceEuribor);
   if (!r.ok) return { errors: r.errors, values };
   r.offer.bank = knownSpelling(r.offer.bank, await listBanks());
 
@@ -81,12 +81,17 @@ export async function deleteOffer(id: number): Promise<{ ok: false; message: str
   redirect("/mortgage");
 }
 
-/** Saves the house price, the deposit paid and the reference Euribor (a single "Save"). */
+/** Saves the house price, the deposit paid, the reference Euribor and the IMT Jovem share (a single "Save"). */
 export async function saveHousePurchase(_previous: HousePurchaseState, form: FormData): Promise<HousePurchaseState> {
   const me = await requireUser();
   const t = await getT();
   const r = validateHousePurchase(
-    { housePrice: form.get("housePrice"), depositPaid: form.get("depositPaid"), referenceEuribor: form.get("referenceEuribor") },
+    {
+      housePrice: form.get("housePrice"),
+      depositPaid: form.get("depositPaid"),
+      referenceEuribor: form.get("referenceEuribor"),
+      youngBuyerShare: form.get("youngBuyerShare"),
+    },
     t,
   );
   if (!r.ok) return { ok: false, errors: r.errors, at: Date.now() };

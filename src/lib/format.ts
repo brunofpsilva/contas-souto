@@ -48,6 +48,11 @@ export function formatPercent(t: Messages, v: number | null | undefined): string
   return v < 0 ? MINUS + text : text;
 }
 
+/** A calculated value as an empty form field shows it: "1 234,56", "3,30", "0,875". */
+export function fieldNumber(t: Messages, v: number, maxDecimals = 2): string {
+  return new Intl.NumberFormat(t.intl, { minimumFractionDigits: 2, maximumFractionDigits: maxDecimals, useGrouping: "always" }).format(v);
+}
+
 /** A plain number in the language's format (accounts in other currencies). */
 export function formatNumber(t: Messages, v: number): string {
   return v.toLocaleString(t.intl);

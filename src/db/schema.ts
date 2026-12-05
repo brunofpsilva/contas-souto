@@ -176,6 +176,8 @@ export const settings = pgTable(
     depositPaid: numeric({ precision: 12, scale: 2, mode: "number" }),
     /** Euribor (%) used to compare offers and to simulate a rise; can be negative. */
     referenceEuribor: numeric({ precision: 6, scale: 3, mode: "number" }),
+    /** Part of the house bought with IMT Jovem (buyers up to 35): 0, 0.5 or 1. */
+    youngBuyerShare: numeric({ precision: 3, scale: 2, mode: "number" }).notNull().default(0),
     updatedBy: text().references(() => users.email),
     updatedAt: now(),
   },
@@ -184,6 +186,7 @@ export const settings = pgTable(
     check("settings_reserve_positive", sql`${t.reserve} >= 0`),
     check("settings_house_price_positive", sql`${t.housePrice} >= 0`),
     check("settings_deposit_positive", sql`${t.depositPaid} >= 0`),
+    check("settings_young_buyer_share_range", sql`${t.youngBuyerShare} BETWEEN 0 AND 1`),
   ],
 );
 
@@ -216,8 +219,11 @@ export const mortgageOffers = pgTable(
     fixedYears: integer(),
     tan: numeric({ precision: 6, scale: 3, mode: "number" }),
     taeg: numeric({ precision: 6, scale: 3, mode: "number" }),
-    /** Monthly installment, as the bank states it; on a mixed rate, during the fixed years. */
-    installment: numeric({ precision: 12, scale: 2, mode: "number" }).notNull(),
+    /**
+     * Monthly installment, as the bank states it; on a mixed rate, during the fixed years. Null:
+     * calculated from the rate (src/lib/mortgage.ts), like the other empty figures.
+     */
+    installment: numeric({ precision: 12, scale: 2, mode: "number" }),
     /** Mixed rate: the installment after the fixed years, if the bank states it. */
     installmentAfter: numeric({ precision: 12, scale: 2, mode: "number" }),
     insuranceMonthly: numeric({ precision: 12, scale: 2, mode: "number" }),

@@ -15,6 +15,7 @@ import {
   type RateType,
 } from "./domain";
 import { parseMilestoneDate } from "./milestones";
+import { resolveOffer, type OfferFigures } from "./mortgage";
 import { parseAmount, parsePercent } from "./validation";
 
 /** An offer as typed in the form (also sent back on errors, so nothing typed is lost). */
@@ -87,7 +88,7 @@ export interface OfferData {
   fixedYears: number | null;
   tan: number | null;
   taeg: number | null;
-  installment: number;
+  installment: number | null;
   installmentAfter: number | null;
   insuranceMonthly: number | null;
   otherMonthly: number | null;
@@ -159,10 +160,15 @@ export const RATE_FIELDS: Record<RateType, { index: boolean; spread: boolean; fi
 };
 
 /**
- * Only the bank, the amount, the term and the installment are required: a simulation in a
- * screenshot rarely shows everything. Fields that don't apply to the rate type are cleared.
+ * Only the bank, the amount, the term and enough to know the installment (the installment itself,
+ * or the rate) are required: a simulation in a screenshot rarely shows everything, and what is
+ * left empty is calculated (`resolveOffer`). Fields that don't apply to the rate type are cleared.
  */
-export function validateOffer(input: OfferValues, t: Messages): { ok: true; offer: OfferData } | { ok: false; errors: OfferErrors } {
+export function validateOffer(
+  input: OfferValues,
+  t: Messages,
+  referenceEuribor: number | null = null,
+): { ok: true; offer: OfferData } | { ok: false; errors: OfferErrors } {
   const v = t.validation;
   const errors: OfferErrors = {};
 
@@ -226,7 +232,7 @@ export function validateOffer(input: OfferValues, t: Messages): { ok: true; offe
   const fixedRate = applies.fixed ? rate("fixedRate") : null;
   const tan = rate("tan", -5);
   const taeg = rate("taeg", -5);
-  const installment = money("installment", { required: true, max: 1e9 });
+  const installment = money("installment", { max: 1e9 });
   const installmentAfter = rateType === "mixed" ? money("installmentAfter", { max: 1e9 }) : null;
   const insuranceMonthly = money("insuranceMonthly", { max: 1e9 });
   const otherMonthly = money("otherMonthly", { max: 1e9 });
@@ -262,31 +268,73 @@ export function validateOffer(input: OfferValues, t: Messages): { ok: true; offe
   if (note.length > NOTE_MAX) errors.note = v.noteTooLong(NOTE_MAX);
 
   if (Object.keys(errors).length) return { ok: false, errors };
+  const offer: OfferData = {
+    bank,
+    phase,
+    validUntil: date.ok ? date.date : null,
+    amount: amount!,
+    termMonths: termMonths!,
+    rateType,
+    rateIndex,
+    indexValue,
+    spread,
+    fixedRate,
+    fixedYears,
+    tan,
+    taeg,
+    installment,
+    installmentAfter,
+    insuranceMonthly,
+    otherMonthly,
+    mtic,
+    upfrontCosts,
+    conditions,
+    note,
+  };
+  // Without the installment and without the rate, nothing else can be calculated.
+  if (resolveOffer(offer, referenceEuribor).installment.value == null) {
+    return { ok: false, errors: { installment: v.installmentOrRate } };
+  }
+  return { ok: true, offer };
+}
+
+/**
+ * The form's figures as typed so far, for the calculations shown while typing: what doesn't read
+ * as a number counts as empty. Null until the amount and the term are there.
+ */
+export function offerFigures(input: OfferValues): OfferFigures | null {
+  const num = (text: string, parse: (s: string) => number | null) => (isEmpty(text) ? null : parse(text));
+  const amount = num(input.amount, parseAmount);
+  const term = Number(input.term.trim());
+  const termMonths = input.termUnit === "months" ? term : term * 12;
+  if (amount == null || amount <= 0 || !input.term.trim() || !Number.isInteger(term) || termMonths < 1 || termMonths > TERM_MAX) return null;
+
+  const rateType = RATE_TYPES.find((r) => r === input.rateType) ?? "variable";
+  const applies = RATE_FIELDS[rateType];
+  const fixedYears = Number(input.fixedYears.trim());
+  const money = (text: string) => {
+    const n = num(text, parseAmount);
+    return n != null && n >= 0 ? n : null;
+  };
   return {
-    ok: true,
-    offer: {
-      bank,
-      phase,
-      validUntil: date.ok ? date.date : null,
-      amount: amount!,
-      termMonths: termMonths!,
-      rateType,
-      rateIndex,
-      indexValue,
-      spread,
-      fixedRate,
-      fixedYears,
-      tan,
-      taeg,
-      installment: installment!,
-      installmentAfter,
-      insuranceMonthly,
-      otherMonthly,
-      mtic,
-      upfrontCosts,
-      conditions,
-      note,
-    },
+    amount,
+    termMonths,
+    rateType,
+    indexValue: applies.index ? num(input.indexValue, parsePercent) : null,
+    spread: applies.spread ? num(input.spread, parsePercent) : null,
+    fixedRate: applies.fixed ? num(input.fixedRate, parsePercent) : null,
+    fixedYears: applies.years && Number.isInteger(fixedYears) && fixedYears >= 1 ? fixedYears : null,
+    tan: num(input.tan, parsePercent),
+    taeg: num(input.taeg, parsePercent),
+    installment: money(input.installment),
+    installmentAfter: rateType === "mixed" ? money(input.installmentAfter) : null,
+    insuranceMonthly: money(input.insuranceMonthly),
+    otherMonthly: money(input.otherMonthly),
+    mtic: money(input.mtic),
+    upfrontCosts: input.costs.flatMap((c) => {
+      const n = money(c.amount);
+      return !isEmpty(c.name) && n != null ? [{ name: c.name, amount: n }] : [];
+    }),
   };
 }
 
@@ -294,11 +342,16 @@ export interface HousePurchase {
   housePrice: number | null;
   depositPaid: number | null;
   referenceEuribor: number | null;
+  /** Part of the house bought with IMT Jovem: 0, 0.5 or 1. */
+  youngBuyerShare: number;
 }
+
+/** The choices for the part of the house with IMT Jovem. */
+export const YOUNG_SHARES = [0, 0.5, 1] as const;
 
 /** Price and deposit (euros) and the reference Euribor (%); each can be left empty. */
 export function validateHousePurchase(
-  input: { housePrice: unknown; depositPaid: unknown; referenceEuribor: unknown },
+  input: { housePrice: unknown; depositPaid: unknown; referenceEuribor: unknown; youngBuyerShare?: unknown },
   t: Messages,
 ): { ok: true; purchase: HousePurchase } | { ok: false; errors: Partial<Record<keyof HousePurchase, string>> } {
   const v = t.validation;
@@ -325,6 +378,9 @@ export function validateHousePurchase(
     else referenceEuribor = n;
   }
 
+  // A select: anything else (an old form, a hand-made request) counts as none.
+  const youngBuyerShare = YOUNG_SHARES.find((s) => String(s) === String(input.youngBuyerShare ?? "")) ?? 0;
+
   if (Object.keys(errors).length) return { ok: false, errors };
-  return { ok: true, purchase: { housePrice, depositPaid, referenceEuribor } };
+  return { ok: true, purchase: { housePrice, depositPaid, referenceEuribor, youngBuyerShare } };
 }

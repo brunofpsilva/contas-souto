@@ -10,7 +10,7 @@ import { getT } from "@/i18n/server";
 import { getSettings, listOffers } from "@/lib/data";
 import { formatPercent, shortDate } from "@/lib/format";
 import { dayOf } from "@/lib/months";
-import { isExpired, monthlyCost, rateSummary, sortOffers } from "@/lib/mortgage";
+import { isExpired, perMonth, rateSummary, resolveOffer, sortOffers } from "@/lib/mortgage";
 import { HousePurchaseForm } from "./house-purchase-form";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -25,14 +25,24 @@ export default async function MortgagePage() {
   const [t, settings, offers] = await Promise.all([getT(), getSettings(), listOffers()]);
   const m = t.mortgage;
   const today = dayOf(new Date());
-  const list = sortOffers(offers);
+  const list = sortOffers(
+    offers.map((o) => {
+      const resolved = resolveOffer(o, settings.referenceEuribor);
+      return { ...o, resolved, perMonth: perMonth(resolved.installment.value, o) };
+    }),
+  );
 
   return (
     // Phones: one column. From md up, the purchase on the left and the offers on the right.
     <div className="grid gap-6 md:grid-cols-12 md:items-start">
       <Section id="house" title={m.housePurchase} className="md:col-span-5">
         <HousePurchaseForm
-          initial={{ housePrice: settings.housePrice, depositPaid: settings.depositPaid, referenceEuribor: settings.referenceEuribor }}
+          initial={{
+            housePrice: settings.housePrice,
+            depositPaid: settings.depositPaid,
+            referenceEuribor: settings.referenceEuribor,
+            youngBuyerShare: settings.youngBuyerShare,
+          }}
         />
       </Section>
 
@@ -42,7 +52,14 @@ export default async function MortgagePage() {
             <ul className="divide-y">
               {list.map((o) => {
                 const expired = isExpired(o, today);
-                const details = [m.phases[o.phase], rateSummary(t, o), o.taeg != null ? m.taeg(formatPercent(t, o.taeg)) : null].filter(Boolean);
+                const { taeg, installment } = o.resolved;
+                // "≈": worked out by the app, not given by the bank.
+                const approx = (calculated: boolean) => (calculated ? m.approx : "");
+                const details = [
+                  m.phases[o.phase],
+                  rateSummary(t, o),
+                  taeg.value != null ? m.taeg(approx(taeg.calculated) + formatPercent(t, taeg.value)) : null,
+                ].filter(Boolean);
                 return (
                   <li key={o.id}>
                     <Link
@@ -57,7 +74,10 @@ export default async function MortgagePage() {
                           )}
                         </span>
                         <span className="text-ink-muted text-sm whitespace-nowrap">
-                          <Amount v={monthlyCost(o)} whole className="text-ink text-base font-medium" />
+                          <span className="text-ink text-base font-medium">
+                            {approx(installment.calculated)}
+                            <Amount v={o.perMonth} whole />
+                          </span>
                           {m.perMonth}
                         </span>
                       </span>

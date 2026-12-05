@@ -13,23 +13,29 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/i18n/client";
 import { BANK_MAX, CONDITION_MAX, COST_NAME_MAX, NOTE_MAX, OFFER_PHASES, OFFER_ROWS_MAX, RATE_INDEXES, RATE_TYPES, TERM_MAX, type RateType } from "@/lib/domain";
-import { RATE_FIELDS, type OfferErrors, type OfferValues } from "@/lib/offer-validation";
+import { fieldNumber, formatEuros, formatPercent } from "@/lib/format";
+import { resolveOffer, type Figure } from "@/lib/mortgage";
+import { offerFigures, RATE_FIELDS, type OfferErrors, type OfferValues } from "@/lib/offer-validation";
 
 /**
  * A mortgage offer, typed by hand (or reviewed, when it came from Claude). Only the bank, the
- * amount, the term and the installment are required; the rate fields follow the rate type.
+ * amount, the term and the rate (or the installment) are required; the rate fields follow the rate
+ * type. What is left empty and can be worked out shows the app's value in its place.
  */
 export function OfferForm({
   action,
   initial,
   submitText,
   banks,
+  referenceEuribor,
 }: {
   action: (previous: OfferFormState, form: FormData) => Promise<OfferFormState>;
   initial: OfferValues;
   submitText: string;
   /** Banks already used, suggested while typing. */
   banks: string[];
+  /** From the house purchase: the Euribor used when the offer doesn't give one. */
+  referenceEuribor: number | null;
 }) {
   const t = useT();
   const [state, submit, saving] = useActionState(action, null);
@@ -46,7 +52,7 @@ export function OfferForm({
       )}
       <p className="text-ink-muted text-sm">{t.mortgage.form.required}</p>
       {v.version && <input type="hidden" name="version" value={v.version} />}
-      <OfferFields v={v} errors={state?.errors ?? {}} banks={banks} />
+      <OfferFields v={v} errors={state?.errors ?? {}} banks={banks} referenceEuribor={referenceEuribor} />
       <ActionBar>
         <Button type="submit" disabled={saving}>
           {saving ? t.common.saving : submitText}
@@ -56,44 +62,96 @@ export function OfferForm({
   );
 }
 
-function OfferFields({ v, errors, banks }: { v: OfferValues; errors: OfferErrors; banks: string[] }) {
+/** The fields the app can work out when they are left empty. */
+type CalculatedKey = "indexValue" | "spread" | "fixedRate" | "tan" | "installment" | "installmentAfter" | "taeg" | "mtic";
+
+function OfferFields({ v, errors, banks, referenceEuribor }: { v: OfferValues; errors: OfferErrors; banks: string[]; referenceEuribor: number | null }) {
   const t = useT();
   const f = t.mortgage.form;
+  const [values, setValues] = useState(v);
   const [rateType, setRateType] = useState<RateType>(RATE_TYPES.find((r) => r === v.rateType) ?? "variable");
-  const [term, setTerm] = useState(v.term);
-  const [termUnit, setTermUnit] = useState(v.termUnit === "months" ? "months" : "years");
   const [costs, setCosts] = useState(v.costs);
   const [conditions, setConditions] = useState(v.conditions);
   const applies = RATE_FIELDS[rateType];
 
-  /** The error of a field and the attributes that tie it to the control. */
-  const err = (key: string) => ({
+  // What the app works out from what is typed so far.
+  const figures = offerFigures({ ...values, rateType, costs });
+  const resolved = figures ? resolveOffer(figures, referenceEuribor) : null;
+
+  const set = (key: keyof OfferValues) => (ev: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
+    setValues((s) => ({ ...s, [key]: ev.target.value }));
+
+  /** The error of a field and the attributes that tie it (and its hint) to the control. */
+  const err = (key: string, hasHint = false) => ({
     error: errors[key],
-    invalid: { "aria-invalid": Boolean(errors[key]), "aria-describedby": errors[key] ? `${key}-error` : undefined },
+    invalid: {
+      "aria-invalid": Boolean(errors[key]),
+      "aria-describedby": errors[key] ? `${key}-error` : hasHint ? `${key}-hint` : undefined,
+    },
   });
 
-  const money = (key: keyof OfferValues & string, label: string, hint?: string) => {
-    const e = err(key);
+  const money = (key: "amount" | "insuranceMonthly" | "otherMonthly", label: string, hint?: string) => {
+    const e = err(key, Boolean(hint));
     return (
       <Field id={key} label={label} error={e.error} hint={hint}>
-        <UnitInput id={key} name={key} unit="€" defaultValue={String(v[key])} placeholder={t.expenseForm.amountPlaceholder} {...e.invalid} />
+        <UnitInput id={key} name={key} unit="€" value={values[key]} onChange={set(key)} placeholder={t.expenseForm.amountPlaceholder} {...e.invalid} />
       </Field>
     );
   };
-  const percent = (key: keyof OfferValues & string, label: string) => {
-    const e = err(key);
+
+  /**
+   * A field the app can work out. Empty, it shows the app's value (in the text colour, not the
+   * placeholder's) and says where it comes from; with the bank's value, it warns when the app's
+   * differs, with a button that empties it to take the app's.
+   */
+  const calculated = (key: CalculatedKey, label: string, unit: "€" | "%", why: string) => {
+    const figure: Figure | undefined = resolved?.[key];
+    const shown = figure?.calculated && figure.value != null ? figure.value : null;
+    const expected = values[key].trim() ? figure?.expected : undefined;
+    const format = (n: number) => (unit === "€" ? fieldNumber(t, n) : fieldNumber(t, n, 3));
+    const hint =
+      shown != null ? (
+        why
+      ) : expected != null ? (
+        <>
+          <span className="text-warning">{f.differs(unit === "€" ? formatEuros(t, expected) : formatPercent(t, expected))}</span>{" "}
+          <button
+            type="button"
+            className="text-brand focus-visible:ring-ring/50 rounded-sm font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-3"
+            onClick={() => {
+              setValues((s) => ({ ...s, [key]: "" }));
+              document.getElementById(key)?.focus();
+            }}
+          >
+            {f.useApp}
+          </button>
+        </>
+      ) : undefined;
+    const e = err(key, hint != null);
     return (
-      <Field id={key} label={label} error={e.error}>
-        <UnitInput id={key} name={key} unit="%" defaultValue={String(v[key])} placeholder="0" {...e.invalid} />
+      <Field id={key} label={label} error={e.error} hint={hint}>
+        <UnitInput
+          id={key}
+          name={key}
+          unit={unit}
+          value={values[key]}
+          onChange={set(key)}
+          placeholder={shown != null ? format(shown) : unit === "€" ? t.expenseForm.amountPlaceholder : "0"}
+          className={shown != null ? "placeholder:text-ink" : undefined}
+          {...e.invalid}
+        />
       </Field>
     );
   };
 
   // How the term reads in years, while typing it in months.
-  const termNumber = Number(term);
+  const termNumber = Number(values.term);
   const termHint =
-    termUnit === "months" && Number.isInteger(termNumber) && termNumber >= 12 && termNumber <= TERM_MAX ? f.inYears(termNumber) : undefined;
-  const termError = err("term");
+    values.termUnit === "months" && Number.isInteger(termNumber) && termNumber >= 12 && termNumber <= TERM_MAX ? f.inYears(termNumber) : undefined;
+  const termError = err("term", Boolean(termHint));
+  const c = f.calculated;
+  // The Euribor of a variable rate comes from the TAN and the spread when both are typed.
+  const indexWhy = rateType === "variable" && values.tan.trim() && values.spread.trim() ? c.indexFromTan : c.indexReference;
 
   return (
     <>
@@ -128,12 +186,12 @@ function OfferFields({ v, errors, banks }: { v: OfferValues; errors: OfferErrors
               name="term"
               inputMode="numeric"
               autoComplete="off"
-              value={term}
-              onChange={(ev) => setTerm(ev.target.value)}
+              value={values.term}
+              onChange={set("term")}
               className="tabular-nums"
               {...termError.invalid}
             />
-            <NativeSelect name="termUnit" aria-label={f.termUnit} value={termUnit} onChange={(ev) => setTermUnit(ev.target.value)}>
+            <NativeSelect name="termUnit" aria-label={f.termUnit} value={values.termUnit === "months" ? "months" : "years"} onChange={set("termUnit")}>
               <option value="years">{f.years}</option>
               <option value="months">{f.months}</option>
             </NativeSelect>
@@ -149,6 +207,25 @@ function OfferFields({ v, errors, banks }: { v: OfferValues; errors: OfferErrors
         options={RATE_TYPES.map((r) => ({ value: r, text: t.mortgage.rateTypes[r] }))}
       />
 
+      {applies.fixed && (
+        <div className="grid gap-5 sm:grid-cols-2">
+          {calculated("fixedRate", f.fixedRate, "%", c.fixedRate)}
+          {applies.years && (
+            <Field id="fixedYears" label={f.fixedYears} error={err("fixedYears").error}>
+              <Input
+                id="fixedYears"
+                name="fixedYears"
+                inputMode="numeric"
+                autoComplete="off"
+                value={values.fixedYears}
+                onChange={set("fixedYears")}
+                className="tabular-nums"
+                {...err("fixedYears").invalid}
+              />
+            </Field>
+          )}
+        </div>
+      )}
       {applies.index && (
         <div className="grid gap-5 sm:grid-cols-2">
           <Field id="rateIndex" label={f.rateIndex}>
@@ -160,38 +237,16 @@ function OfferFields({ v, errors, banks }: { v: OfferValues; errors: OfferErrors
               ))}
             </NativeSelect>
           </Field>
-          {percent("indexValue", f.indexValue)}
-          {percent("spread", f.spread)}
-        </div>
-      )}
-      {applies.fixed && (
-        <div className="grid gap-5 sm:grid-cols-2">
-          {percent("fixedRate", f.fixedRate)}
-          {applies.years && (
-            <Field id="fixedYears" label={f.fixedYears} error={err("fixedYears").error}>
-              <Input
-                id="fixedYears"
-                name="fixedYears"
-                inputMode="numeric"
-                autoComplete="off"
-                defaultValue={v.fixedYears}
-                className="tabular-nums"
-                {...err("fixedYears").invalid}
-              />
-            </Field>
-          )}
+          {calculated("indexValue", f.indexValue, "%", indexWhy)}
+          {calculated("spread", f.spread, "%", c.spread)}
         </div>
       )}
 
       <div className="grid gap-5 sm:grid-cols-2">
-        {percent("tan", f.tan)}
-        {percent("taeg", f.taeg)}
+        {calculated("tan", f.tan, "%", rateType === "variable" ? c.tanVariable : c.tanFixed)}
+        {calculated("installment", rateType === "mixed" ? f.installmentFixed : f.installment, "€", c.installment)}
       </div>
-
-      <div className="grid gap-5 sm:grid-cols-2">
-        {money("installment", rateType === "mixed" ? f.installmentFixed : f.installment)}
-        {rateType === "mixed" && money("installmentAfter", f.installmentAfter)}
-      </div>
+      {rateType === "mixed" && <div className="grid gap-5 sm:grid-cols-2">{calculated("installmentAfter", f.installmentAfter, "€", c.installmentAfter)}</div>}
 
       <div className="grid gap-5 sm:grid-cols-2">
         {money("insuranceMonthly", f.insuranceMonthly)}
@@ -199,15 +254,27 @@ function OfferFields({ v, errors, banks }: { v: OfferValues; errors: OfferErrors
       </div>
 
       <div className="grid gap-5 sm:grid-cols-2">
-        {money("mtic", f.mtic)}
-        <Field id="validUntil" label={f.validUntil} error={err("validUntil").error}>
-          <Input id="validUntil" name="validUntil" type="date" defaultValue={v.validUntil} min="2020-01-01" max="2100-12-31" {...err("validUntil").invalid} />
-        </Field>
+        {calculated("taeg", f.taeg, "%", c.taeg)}
+        {calculated("mtic", f.mtic, "€", c.mtic)}
       </div>
+
+      <Field id="validUntil" label={f.validUntil} error={err("validUntil").error} className="sm:max-w-[calc(50%-0.625rem)]">
+        <Input id="validUntil" name="validUntil" type="date" defaultValue={v.validUntil} min="2020-01-01" max="2100-12-31" {...err("validUntil").invalid} />
+      </Field>
 
       {/* Costs at the deed: a name and an amount per row. */}
       <fieldset className="grid min-w-0 gap-2">
         <legend className="mb-1.5 text-sm leading-none font-medium">{f.upfrontCosts}</legend>
+        {/* The stamp duty on the loan, worked out by the app unless a row already has it. */}
+        {resolved?.loanStampDuty != null && (
+          <div className="grid gap-1">
+            <div className="grid min-h-11 grid-cols-[1fr_8rem_2.75rem] items-center gap-2">
+              <span className="px-3">{f.loanStampDuty}</span>
+              <span className="pr-3 text-right tabular-nums">{formatEuros(t, resolved.loanStampDuty)}</span>
+            </div>
+            <p className="text-ink-muted px-3 text-sm">{f.loanStampDutyHint}</p>
+          </div>
+        )}
         {costs.map((c, i) => (
           <div key={i} className="grid gap-1">
             <div className="grid grid-cols-[1fr_8rem_auto] items-start gap-2">

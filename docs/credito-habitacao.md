@@ -42,6 +42,8 @@ A app responde a **"chega o dinheiro até à escritura e ao fim da obra, e quant
 | 6 | Sem LLM dentro da app. A leitura é feita pelo Claude através de um conector MCP, com a subscrição. A entrada à mão fica sempre disponível. |
 | 7 | O crédito não é um separador. É uma sub-página, com entrada pelo Início. |
 | 8 | A prestação real ainda não sai do Wallet. A regra para não a contar a dobrar nos gastos mensais fica para quando sair a primeira ([secção 7](#7-previsão)). |
+| 9 | Numa proposta, o que fica em branco é calculado pela app, quando dá: Euribor, spread, TAN, prestação, TAEG, MTIC e Imposto do Selo do crédito ([secção 6](#6-contas)). O valor do banco ganha sempre; se não bater certo com as contas, aparece um aviso. |
+| 10 | A Compra da casa calcula o IMT e o Imposto do Selo da compra, com o IMT Jovem (nenhum, metade ou toda a casa). Só habitação própria e permanente no Continente. |
 
 ## 3. Navegação
 
@@ -187,21 +189,43 @@ Acrescenta ao do `redesenho-ux.md`.
 | **Por mês** | Prestação, seguros e outros custos mensais obrigatórios. | Custo mensal real |
 | **Na escritura** | Resto do preço mais custos na escritura. | À cabeça (só no segmento) |
 | **Resto do preço** | Preço − sinal − montante do crédito. Nunca negativo. | Entrada |
-| **Compra da casa** | Preço, sinal e Euribor de referência. | |
+| **Compra da casa** | Preço, sinal, Euribor de referência e IMT Jovem. | |
+| **Calculado** | Valor que a app tira dos outros, num campo deixado em branco. Nas listas leva "≈". | Estimado, automático |
 | **Euribor de referência** | O valor usado para comparar e simular. Um só, escrito à mão. | |
 
 ## 6. Contas
 
-Em `src/lib/mortgage.ts`, com testes em `test/mortgage.test.ts`.
+Em `src/lib/mortgage.ts` (o que é do banco e o que é calculado), `src/lib/mortgage-math.ts` (as fórmulas) e `src/lib/house-taxes.ts` (IMT e Imposto do Selo), com testes em `test/mortgage.test.ts`. O formulário faz as mesmas contas enquanto se escreve.
 
-- **Prestação** pela fórmula da renda constante: `C · i / (1 − (1 + i)^−n)`, com `i` = TAN / 12 e `n` = prazo em meses.
-- **Verificação**: compara a prestação do banco com a calculada. Avisa acima de uma tolerância a afinar com uma FINE real; alguns bancos incluem o imposto do selo de 4 % sobre os juros, outros não, e os arredondamentos variam.
-- **Mista**: depois dos anos fixos, recalcula sobre o capital em dívida com a Euribor de referência mais o spread, se o banco não der a "Prestação depois".
+**O que a app calcula, quando o campo fica em branco**
+
+| Campo | Como |
+|---|---|
+| Euribor usada | TAN − spread, se o banco deu os dois; se não, a Euribor de referência. |
+| Spread / TAN (variável) | Um tira-se do outro: TAN = Euribor + spread. |
+| Taxa fixa / TAN (fixa e mista) | São o mesmo valor nos anos fixos. |
+| Prestação | Renda constante: `C · i / (1 − (1 + i)^−n)`, com `i` = TAN / 12 e `n` = prazo em meses. |
+| Prestação depois (mista) | A mesma fórmula sobre o capital em dívida no fim dos anos fixos, com Euribor + spread e os meses que faltam. |
+| Imposto do Selo do crédito | 0,6 % do montante (prazo de 5 anos ou mais), pago na escritura. Não se soma se um custo já se chamar "Imposto do selo". O de 4 % sobre os juros não se aplica à habitação própria. |
+| MTIC | Todas as prestações, seguros e outros custos mensais até ao fim, mais os custos na escritura. |
+| TAEG | A taxa anual que iguala os pagamentos mensais ao que se recebe (montante − custos na escritura), com uma casa decimal, como os bancos a mostram. |
+
+**Avisos**: quando o banco dá um valor que a app também consegue calcular, compara os dois. Tolerâncias: TAN 0,01 pontos; prestação 1 € ou 0,5 %; TAEG 0,2 pontos; MTIC 2 %. O aviso diz o valor da app, com "Usar o valor da app" para esvaziar o campo. Guarda-se na mesma: os números do banco mandam. As tolerâncias da TAEG e do MTIC afinam-se com uma FINE real, porque o seguro de vida desce com o capital e a app conta-o como fixo.
+
+**Impostos na compra**, na Compra da casa, para habitação própria e permanente no Continente (tabelas de 2026):
+
+- **IMT**: escalões com parcela a abater até 660 982 €; acima, taxa única de 6 % e, acima de 1 150 853 €, de 7,5 %.
+- **Imposto do Selo**: 0,8 % do preço.
+- **IMT Jovem** (até 35 anos, primeira casa): nada até 330 539 €; entre isso e 660 982 €, 8 % de IMT e 0,8 % de Imposto do Selo sobre a parte acima de 330 539 €; acima de 660 982 €, sem isenção. Um casal é avaliado em partes iguais: se só um cumprir, metade da casa tem a isenção.
+- Os escalões mudam com cada Orçamento do Estado.
+
+**Na lista e nas outras contas**
+
 - **Euribor +1 ponto**: a mesma conta com a taxa variável mais 1 ponto. Numa taxa fixa: "Não muda".
 - **Por mês**: prestação + seguros + outros mensais. Numa mista, a dos anos fixos.
-- **Na escritura**: resto do preço + soma dos custos na escritura.
-- **Total**: o MTIC do banco. Sem MTIC, a proposta fica de fora desta ordenação, com "—".
-- Os seguros de vida baixam com o capital; a app usa o valor do banco como constante. É uma simplificação a favor da prudência.
+- **Na escritura**: resto do preço + custos na escritura (com o Imposto do Selo do crédito).
+- **Total**: o MTIC, do banco ou calculado.
+- Os valores calculados levam "≈" na lista e no Início.
 
 ## 7. Previsão
 
@@ -238,7 +262,7 @@ Não há ferramentas para escolher, editar ou apagar.
 
 Migração nova, gerada com `npm run db:generate`.
 
-**`settings`** ganha: `housePrice`, `depositPaid`, `referenceEuribor` (todos opcionais).
+**`settings`** ganha: `housePrice`, `depositPaid`, `referenceEuribor` (todos opcionais) e `youngBuyerShare` (0, 0,5 ou 1: a parte da casa com IMT Jovem).
 
 **`mortgage_offers`**
 
@@ -257,7 +281,7 @@ Migração nova, gerada com `npm run db:generate`.
 | `rateIndex` | enum `euribor_3m`, `euribor_6m`, `euribor_12m` | Nula na fixa. |
 | `indexValue`, `spread`, `fixedRate`, `tan`, `taeg` | numeric(6,3) | Percentagens. |
 | `fixedYears` | integer | Só na mista. |
-| `installment`, `installmentAfter` | numeric(12,2) | `installmentAfter` só na mista. |
+| `installment`, `installmentAfter` | numeric(12,2) | Opcionais: sem valor, são calculadas. `installmentAfter` só na mista. |
 | `insuranceMonthly`, `otherMonthly` | numeric(12,2) | |
 | `mtic` | numeric(14,2) | |
 | `upfrontCosts` | jsonb `{ name, amount }[]` | |
@@ -273,12 +297,12 @@ Cada PR deixa a app a funcionar e passa `typecheck`, `lint` e `test`. Textos sem
 | # | PR | Tamanho | Risco |
 |---|---|---|---|
 | 0 | "Pagamento" nas despesas e este documento | XS | Nenhum |
-| 1 | Compra da casa, tabela das propostas, Nova proposta, lista em `/mortgage`, cartão no Início | M | Baixo |
+| 1 | Compra da casa com IMT e Imposto do Selo, tabela das propostas, Nova proposta com os campos calculados, lista em `/mortgage`, cartão no Início | M | Baixo |
 | 2 | Conector: `/api/mcp`, duas ferramentas, «Por rever» e ecrã Rever | S–M | Médio |
-| 3 | Contas do crédito e testes, verificação da prestação, avisos, Comparar no desktop, versões | M | Médio |
+| 3 | Ordenação por Mensal, Na escritura e Total, avisos na lista, Euribor +1 ponto, Comparar no desktop, versões | M | Médio |
 | 4 | Escolher proposta → previsão: pagamentos "Do crédito", gasto mensal, "Com esta proposta", aviso sem crédito | M | Alto |
 
-O conector vem logo a seguir à base, para as simulações que já chegaram entrarem pelo Claude. O 3 precisa de uma FINE real para afinar a verificação. O 4 vem no fim.
+As contas do crédito e os impostos entraram no 1, para escrever menos em cada proposta. O conector vem a seguir, para as simulações que já chegaram entrarem pelo Claude. O 4 vem no fim.
 
 ## 11. Riscos
 
@@ -292,5 +316,6 @@ O conector vem logo a seguir à base, para as simulações que já chegaram entr
 
 ## 12. Em aberto
 
-- **Uma FINE real**, para afinar a tolerância da verificação e os campos. Fica fora do repositório.
+- **Uma FINE real**, para afinar as tolerâncias dos avisos e confirmar a TAEG calculada. Fica fora do repositório.
+- **A tabela do IMT de 2027**, quando o Orçamento for aprovado: atualizar `src/lib/house-taxes.ts`.
 - **A categoria do Wallet da prestação**, antes da primeira prestação real.

@@ -22,7 +22,7 @@ CREATE TABLE "mortgage_offers" (
 	"fixed_years" integer,
 	"tan" numeric(6, 3),
 	"taeg" numeric(6, 3),
-	"installment" numeric(12, 2) NOT NULL,
+	"installment" numeric(12, 2),
 	"installment_after" numeric(12, 2),
 	"insurance_monthly" numeric(12, 2),
 	"other_monthly" numeric(12, 2),
@@ -43,9 +43,11 @@ CREATE TABLE "mortgage_offers" (
 ALTER TABLE "settings" ADD COLUMN "house_price" numeric(12, 2);--> statement-breakpoint
 ALTER TABLE "settings" ADD COLUMN "deposit_paid" numeric(12, 2);--> statement-breakpoint
 ALTER TABLE "settings" ADD COLUMN "reference_euribor" numeric(6, 3);--> statement-breakpoint
+ALTER TABLE "settings" ADD COLUMN "young_buyer_share" numeric(3, 2) DEFAULT 0 NOT NULL;--> statement-breakpoint
 ALTER TABLE "mortgage_offers" ADD CONSTRAINT "mortgage_offers_replaces_id_mortgage_offers_id_fk" FOREIGN KEY ("replaces_id") REFERENCES "public"."mortgage_offers"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "mortgage_offers" ADD CONSTRAINT "mortgage_offers_created_by_users_email_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("email") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "mortgage_offers" ADD CONSTRAINT "mortgage_offers_updated_by_users_email_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("email") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 CREATE UNIQUE INDEX "mortgage_offers_one_chosen" ON "mortgage_offers" USING btree ("status") WHERE "mortgage_offers"."status" = 'chosen';--> statement-breakpoint
 ALTER TABLE "settings" ADD CONSTRAINT "settings_house_price_positive" CHECK ("settings"."house_price" >= 0);--> statement-breakpoint
-ALTER TABLE "settings" ADD CONSTRAINT "settings_deposit_positive" CHECK ("settings"."deposit_paid" >= 0);
+ALTER TABLE "settings" ADD CONSTRAINT "settings_deposit_positive" CHECK ("settings"."deposit_paid" >= 0);--> statement-breakpoint
+ALTER TABLE "settings" ADD CONSTRAINT "settings_young_buyer_share_range" CHECK ("settings"."young_buyer_share" BETWEEN 0 AND 1);

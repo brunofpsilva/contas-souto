@@ -1,5 +1,5 @@
 {
-  "id": "c19d5242-c6da-47cf-a5ad-15a84a6eea86",
+  "id": "4c649816-80c2-42b9-aea5-842869d601e7",
   "prevId": "e2bfedd6-2762-439b-abbe-bcdb248a91df",
   "version": "7",
   "dialect": "postgresql",
@@ -336,7 +336,7 @@
           "name": "installment",
           "type": "numeric(12, 2)",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "installment_after": {
           "name": "installment_after",
@@ -827,6 +827,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "young_buyer_share": {
+          "name": "young_buyer_share",
+          "type": "numeric(3, 2)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
         "updated_by": {
           "name": "updated_by",
           "type": "text",
@@ -876,6 +883,10 @@
         "settings_deposit_positive": {
           "name": "settings_deposit_positive",
           "value": "\"settings\".\"deposit_paid\" >= 0"
+        },
+        "settings_young_buyer_share_range": {
+          "name": "settings_young_buyer_share_range",
+          "value": "\"settings\".\"young_buyer_share\" BETWEEN 0 AND 1"
         }
       },
       "isRLSEnabled": false

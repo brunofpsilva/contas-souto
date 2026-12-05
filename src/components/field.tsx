@@ -2,7 +2,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 
-/** A form field: label, the control, and the error under it (linked by `${id}-error`). */
+/** A form field: label, the control, and the error under it (linked by `${id}-error`; the hint by `${id}-hint`). */
 export function Field({
   id,
   labelFor = id,
@@ -26,7 +26,11 @@ export function Field({
     <div className={cn("grid content-start gap-1.5", className)}>
       <Label htmlFor={labelFor ?? undefined}>{label}</Label>
       {children}
-      {hint && !error && <p className="text-ink-muted text-sm">{hint}</p>}
+      {hint && !error && (
+        <p id={`${id}-hint`} className="text-ink-muted text-sm">
+          {hint}
+        </p>
+      )}
       {error && (
         <p id={`${id}-error`} className="text-negative text-sm">
           {error}

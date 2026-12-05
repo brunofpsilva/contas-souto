@@ -7,7 +7,7 @@ import { db, schema } from "@/db";
 import type { MortgageOffer } from "@/db/schema";
 import { getT } from "@/i18n/server";
 import type { Messages } from "@/i18n/config";
-import { listBanks, userNames } from "@/lib/data";
+import { getSettings, listBanks, userNames } from "@/lib/data";
 import { toInputAmount } from "@/lib/format";
 import type { OfferValues } from "@/lib/offer-validation";
 import { DeleteOffer } from "./delete-offer";
@@ -50,17 +50,24 @@ function toValues(t: Messages, o: MortgageOffer): OfferValues {
 export default async function EditOfferPage({ params }: PageProps<"/mortgage/[id]">) {
   const id = Number((await params).id);
   if (!Number.isInteger(id) || id <= 0) notFound();
-  const [t, [offer], banks, names] = await Promise.all([
+  const [t, [offer], banks, names, settings] = await Promise.all([
     getT(),
     db.select().from(schema.mortgageOffers).where(eq(schema.mortgageOffers.id, id)).limit(1),
     listBanks(),
     userNames(),
+    getSettings(),
   ]);
   if (!offer) notFound();
 
   return (
     <>
-      <OfferForm action={updateOffer.bind(null, offer.id)} submitText={t.common.save} banks={banks} initial={toValues(t, offer)} />
+      <OfferForm
+        action={updateOffer.bind(null, offer.id)}
+        submitText={t.common.save}
+        banks={banks}
+        initial={toValues(t, offer)}
+        referenceEuribor={settings.referenceEuribor}
+      />
       <div className="grid max-w-xl gap-2 border-t pt-4">
         <DeleteOffer id={offer.id} bank={offer.bank} />
         {offer.createdBy && <p className="text-ink-muted text-sm">{t.mortgage.createdBy(names.get(offer.createdBy) ?? offer.createdBy)}</p>}

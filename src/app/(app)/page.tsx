@@ -9,8 +9,8 @@ import { Section } from "@/components/section";
 import { Card } from "@/components/ui/card";
 import { getT } from "@/i18n/server";
 import { computeBudget, totalsByPayee } from "@/lib/budget";
-import { getAccounts, getMilestoneDates, getTrend, listOffers, listPayments, listRooms } from "@/lib/data";
-import { monthlyCost, sortOffers } from "@/lib/mortgage";
+import { getAccounts, getMilestoneDates, getSettings, getTrend, listOffers, listPayments, listRooms } from "@/lib/data";
+import { perMonth, resolveOffer, sortOffers } from "@/lib/mortgage";
 import { computeForecast } from "@/lib/forecast";
 import { simulate } from "@/lib/simulate";
 import { balancePoints } from "@/lib/forecast-view";
@@ -32,7 +32,7 @@ const TOP_ROOMS = 4;
  * the rooms that cost the most, and how much of each payee is paid. The expense lists are in the other tabs.
  */
 export default async function HomePage() {
-  const [t, expenses, accounts, status, dates, trend, rooms, offers] = await Promise.all([
+  const [t, expenses, accounts, status, dates, trend, rooms, offers, settings] = await Promise.all([
     getT(),
     listPayments(),
     getAccounts(),
@@ -41,10 +41,18 @@ export default async function HomePage() {
     getTrend(),
     listRooms(),
     listOffers(),
+    getSettings(),
   ]);
   // Offers still in play; the cheapest per month among the reviewed ones.
   const liveOffers = offers.filter((o) => o.status === "review" || o.status === "active" || o.status === "chosen");
-  const lowest = sortOffers(liveOffers.filter((o) => o.status !== "review"))[0];
+  const lowest = sortOffers(
+    liveOffers
+      .filter((o) => o.status !== "review")
+      .map((o) => {
+        const { installment } = resolveOffer(o, settings.referenceEuribor);
+        return { ...o, calculated: installment.calculated, perMonth: perMonth(installment.value, o) };
+      }),
+  )[0];
   const f = computeForecast({
     expenses,
     available: accounts.available,
@@ -205,7 +213,8 @@ export default async function HomePage() {
               <span className="grid min-w-0 gap-0.5">
                 <span className="font-medium">{t.mortgage.offerCount(liveOffers.length)}</span>
                 <span className="text-ink-muted text-sm">
-                  {t.mortgage.lowest(lowest.bank)} <Amount v={monthlyCost(lowest)} whole />
+                  {t.mortgage.lowest(lowest.bank)} {lowest.calculated && t.mortgage.approx}
+                  <Amount v={lowest.perMonth} whole />
                   {t.mortgage.perMonth}
                 </span>
               </span>
