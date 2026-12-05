@@ -2,7 +2,7 @@
 
 Plano escrito a 4 dez 2026, no ramo `credito-habitacao-plano`. As decisões da [secção 2](#2-decisões) foram tomadas na mesma conversa.
 
-A app responde a **"chega o dinheiro até à escritura e ao fim da obra, e quanto sobra?"**. O crédito mexe em três peças dessa resposta: o que se paga na escritura, um gasto mensal novo a partir dela, e a escolha entre bancos. Esta funcionalidade responde a **"que proposta escolher, e com ela chega o dinheiro?"**.
+A app responde a **"chega o dinheiro até à escritura e ao fim da obra, e quanto sobra?"**. O crédito mexe em três peças dessa resposta: o que se paga na escritura, um gasto mensal novo a partir dela, e a escolha entre bancos. Esta funcionalidade responde a **"que simulação escolher, e com ela chega o dinheiro?"**.
 
 ## Índice
 
@@ -27,7 +27,7 @@ A app responde a **"chega o dinheiro até à escritura e ao fim da obra, e quant
 
 - Ler FINE e prints é feito pelo Claude, na app do Claude, com a subscrição, através de um conector. Não há créditos da API nem leitor de documentos dentro da app.
 - Rever, comparar, escolher e ver o efeito na previsão é feito na Contas Souto, que é o sítio comum aos dois e funciona sem o Claude.
-- O Claude só cria propostas «Por rever». Escolher e apagar são sempre um toque na app.
+- O Claude só cria simulações «Por rever». Escolher e apagar são sempre um toque na app.
 - Os números que contam na comparação são os do banco (prestação, TAEG, MTIC). As contas da app servem para confirmar, simular a Euribor e calcular a entrada; nunca substituem os números do banco.
 
 ## 2. Decisões
@@ -42,27 +42,27 @@ A app responde a **"chega o dinheiro até à escritura e ao fim da obra, e quant
 | 6 | Sem LLM dentro da app. A leitura é feita pelo Claude através de um conector MCP, com a subscrição. A entrada à mão fica sempre disponível. |
 | 7 | O crédito não é um separador. É uma sub-página, com entrada pelo Início. |
 | 8 | A prestação real ainda não sai do Wallet. A regra para não a contar a dobrar nos gastos mensais fica para quando sair a primeira ([secção 7](#7-previsão)). |
-| 9 | Numa proposta, o que fica em branco é calculado pela app, quando dá: Euribor, spread, TAN, prestação, TAEG, MTIC e Imposto do Selo do crédito ([secção 6](#6-contas)). O valor do banco ganha sempre; se não bater certo com as contas, aparece um aviso. |
+| 9 | Numa simulação, o que fica em branco é calculado pela app, quando dá: Euribor, spread, TAN, prestação, TAEG, MTIC e Imposto do Selo do crédito ([secção 6](#6-contas)). O valor do banco ganha sempre; se não bater certo com as contas, aparece um aviso. |
 | 10 | A Compra da casa calcula o IMT e o Imposto do Selo da compra, com o IMT Jovem (nenhum, metade ou toda a casa). Só habitação própria e permanente no Continente. |
-| 11 | Só se registam as simulações recebidas: sem fases (aprovação, FINE) e sem versões ligadas entre si. Uma simulação nova do mesmo banco é outra proposta. |
+| 11 | Só se registam as simulações recebidas: sem fases (aprovação, FINE) e sem versões ligadas entre si. Cada simulação nova de um banco fica como mais uma na lista. |
 
 ## 3. Navegação
 
 ```text
-/mortgage                    Crédito           comparar propostas, compra da casa
-  /mortgage/new              Nova proposta     entrada à mão
-  /mortgage/[id]             Proposta          detalhe, rever (?review=1), escolher
+/mortgage                    Crédito           comparar simulações, compra da casa
+  /mortgage/new              Nova simulação     entrada à mão
+  /mortgage/[id]             Simulação          detalhe, rever (?review=1), escolher
   /mortgage/compare          Comparar          tabela lado a lado (desktop)
 /api/mcp                     Conector          fora do login do Google, com segredo próprio
 ```
 
-- **Início**: um cartão por baixo dos marcos. Antes de escolher: "Crédito · 3 propostas · Comparar ›", ou "Adicionar proposta" se não houver nenhuma. Depois de escolher: "Banco A · 842 €/mês ›". Com propostas por rever: "2 por rever".
-- **Previsão › Como é calculado**: a linha "Prestação do crédito", com ligação para a proposta escolhida.
-- **Depois da escritura**: as propostas não escolhidas ficam arquivadas; o cartão do Início passa a mostrar só a escolhida.
+- **Início**: um cartão por baixo dos marcos. Antes de escolher: "Crédito · 3 simulações · Comparar ›", ou "Adicionar simulação" se não houver nenhuma. Depois de escolher: "Banco A · 842 €/mês ›". Com simulações por rever: "2 por rever".
+- **Previsão › Como é calculado**: a linha "Prestação do crédito", com ligação para a simulação escolhida.
+- **Depois da escritura**: as simulações não escolhidas ficam arquivadas; o cartão do Início passa a mostrar só a escolhida.
 
 ## 4. Ecrãs a 375 px
 
-Legenda como no `redesenho-ux.md`. `◆` marca a melhor proposta pelo critério escolhido.
+Legenda como no `redesenho-ux.md`. `◆` marca a melhor simulação pelo critério escolhido.
 
 ### 4.1 Crédito
 
@@ -78,7 +78,7 @@ CRÉDITO
 │ │ Euribor de referência    2,45 %   │ │
 │ │                        [ Editar ] │ │
 │ └───────────────────────────────────┘ │
-│ Propostas                             │
+│ Simulações                            │
 │ ┌───────────┬───────────┬───────────┐ │
 │ │▓▓Mensal▓▓▓│ À cabeça  │   Total   │ │
 │ └───────────┴───────────┴───────────┘ │
@@ -95,22 +95,22 @@ CRÉDITO
 │ │ 868 €/mês    +26 €     TAEG 4,0 % │ │
 │ │ ! Montante diferente: 175 000 €   │ │
 │ └───────────────────────────────────┘ │
-│ [         Adicionar proposta        ] │
+│ [         Adicionar simulação       ] │
 └───────────────────────────────────────┘
 ```
 
-- Três critérios: **Mensal** (prestação, seguros e custos mensais obrigatórios), **À cabeça** (resto do preço e custos na escritura), **Total** (MTIC). Cada proposta mostra a diferença para a melhor.
+- Três critérios: **Mensal** (prestação, seguros e custos mensais obrigatórios), **À cabeça** (resto do preço e custos na escritura), **Total** (MTIC). Cada simulação mostra a diferença para a melhor.
 - "Melhor" usa a cor da marca e um ícone, nunca verde: o verde é só "Chega para tudo".
-- Avisos âmbar, um por linha no máximo: montante ou prazo diferentes da maioria, proposta caducada, faltam 7 dias ou menos para caducar.
-- Propostas «Por rever» aparecem no topo, com a etiqueta e sem entrar na ordenação.
+- Avisos âmbar, um por linha no máximo: montante ou prazo diferentes da maioria, simulação caducada, faltam 7 dias ou menos para caducar.
+- Simulações «Por rever» aparecem no topo, com a etiqueta e sem entrar na ordenação.
 - A partir de 768 px, "Comparar" abre a tabela: uma coluna por banco, uma linha por atributo, o melhor de cada linha marcado.
 
-### 4.2 Nova proposta e Rever
+### 4.2 Nova simulação e Rever
 
 ```text
 NOVA PROPOSTA (Rever é igual, ver notas)
 ┌───────────────────────────────────────┐
-│ ‹ Nova proposta                       │
+│ ‹ Nova simulação                      │
 ├───────────────────────────────────────┤
 │ Banco          [ Banco B            ] │
 │ Válida até     [ 12/01/2027         ] │
@@ -135,42 +135,42 @@ NOVA PROPOSTA (Rever é igual, ver notas)
 │ [ Domiciliar ordenado             ] ✕ │
 │ + Adicionar condição                  │
 ├───────────────────────────────────────┤
-│ [         Guardar proposta          ] │
+│ [         Guardar simulação         ] │
 └───────────────────────────────────────┘
 ```
 
 - Com "Mista": aparecem "Anos de taxa fixa", "Taxa fixa" e "Prestação depois".
 - A verificação da prestação ([secção 6](#6-contas)) é um aviso, não um erro: guarda-se na mesma.
-- **Rever** é o mesmo formulário, aberto a partir de uma proposta «Por rever» vinda do Claude: um aviso no topo ("Lida pelo Claude. Confirmar os valores."), e cada campo mostra por baixo a frase de onde saiu. Um campo que não estava no documento fica vazio, com "Não encontrado no documento". O botão é "Confirmar proposta".
+- **Rever** é o mesmo formulário, aberto a partir de uma simulação «Por rever» vinda do Claude: um aviso no topo ("Lida pelo Claude. Confirmar os valores."), e cada campo mostra por baixo a frase de onde saiu. Um campo que não estava no documento fica vazio, com "Não encontrado no documento". O botão é "Confirmar simulação".
 - As linhas dinâmicas usam o mesmo padrão dos pagamentos das despesas.
 
-### 4.3 Proposta
+### 4.3 Simulação
 
 ```text
 PROPOSTA
 ┌───────────────────────────────────────┐
 │ ‹ Banco A                             │
 ├───────────────────────────────────────┤
-│ Com esta proposta                     │
+│ Com esta simulação                    │
 │ ┌───────────────────────────────────┐ │
 │ │ ✓ Cerca de 85 % de chegar ao fim  │ │
 │ │   da obra com a reserva intacta   │ │
 │ │ Na escritura            −6 840 €  │ │
 │ │ Por mês, desde a escritura −842 € │ │
 │ │ Depois da obra            7 649 € │ │
-│ │ [       Escolher proposta       ] │ │
+│ │ [       Escolher simulação      ] │ │
 │ └───────────────────────────────────┘ │
 │ Mista 5 anos · 180 000 € · 35 anos    │
 │ Prestação 812 € · seguros 30 €        │
 │ Se a Euribor subir 1 ponto: +98 €/mês │
 │ Condições: ordenado domiciliado       │
 │ Válida até 12 jan · faltam 8 dias     │
-│ [ Editar ]  [ Apagar proposta ]       │
+│ [ Editar ]  [ Apagar simulação ]      │
 └───────────────────────────────────────┘
 ```
 
 - O cartão de cima usa o mesmo componente de estado do Início.
-- "Escolher proposta" troca a escolhida (só há uma). Na escolhida, o botão é "Deixar de usar na previsão".
+- "Escolher simulação" troca a escolhida (só há uma). Na escolhida, o botão é "Deixar de usar na previsão".
 
 ## 5. Glossário
 
@@ -179,8 +179,8 @@ Acrescenta ao do `redesenho-ux.md`.
 | Termo | Definição | Não usar |
 |---|---|---|
 | **Crédito** | A página e o empréstimo da casa. | Empréstimo, hipoteca |
-| **Proposta** | Uma simulação de um banco, registada na app. | Oferta |
-| **Por rever** / **Escolhida** | Estados de uma proposta. "Por rever" só vem do Claude. | Rascunho, selecionada |
+| **Simulação** | O que um banco enviou com as condições do crédito, registada na app. | Proposta, oferta |
+| **Por rever** / **Escolhida** | Estados de uma simulação. "Por rever" só vem do Claude. | Rascunho, selecionada |
 | **Prestação** | O valor mensal do crédito, sem seguros. Só se usa no crédito. | (nas despesas é "Pagamento") |
 | **Pagamento** | Cada parte de uma despesa paga em várias vezes. | Prestação, parcela |
 | **Por mês** | Prestação, seguros e outros custos mensais obrigatórios. | Custo mensal real |
@@ -226,13 +226,13 @@ Em `src/lib/mortgage.ts` (o que é do banco e o que é calculado), `src/lib/mort
 
 ## 7. Previsão
 
-Só a proposta escolhida entra. Sem proposta escolhida, a Previsão e o Início mostram: "Sem crédito escolhido. A previsão não conta com o resto do preço nem com a prestação."
+Só a simulação escolhida entra. Sem simulação escolhida, a Previsão e o Início mostram: "Sem crédito escolhido. A previsão não conta com o resto do preço nem com a prestação."
 
 | O quê | Onde entra | Como aparece |
 |---|---|---|
-| Resto do preço e custos na escritura | Pagamentos por pagar no marco da escritura, gerados pela app | Na tabela de marcos e no "Por pagar", com a etiqueta "Do crédito". Não aparecem em Despesas e não se editam lá: editam-se na proposta. |
+| Resto do preço e custos na escritura | Pagamentos por pagar no marco da escritura, gerados pela app | Na tabela de marcos e no "Por pagar", com a etiqueta "Do crédito". Não aparecem em Despesas e não se editam lá: editam-se na simulação. |
 | Por mês | Gasto fixo em cada mês a partir do mês a seguir à escritura, igual em todos os caminhos da simulação | Linha "Crédito" no mês a mês e em "Como é calculado". |
-| "Com esta proposta" | `computeForecast` e `simulate` corridos para cada proposta | Cartão da proposta. Medir o tempo com 5 propostas antes de decidir se é preciso guardar em cache. |
+| "Com esta simulação" | `computeForecast` e `simulate` corridos para cada simulação | Cartão da simulação. Medir o tempo com 5 simulações antes de decidir se é preciso guardar em cache. |
 
 **Contagem a dobrar.** Quando a primeira prestação sair das contas, entra nos movimentos do Wallet e a estimativa dos gastos mensais passa a apanhá-la. Antes da primeira prestação real, acrescentar a `trend-rules.ts` uma regra que exclui da estimativa a categoria do Wallet onde ela cair, a partir do mês da escritura. Não há nada a fazer até lá.
 
@@ -248,12 +248,12 @@ Um servidor MCP remoto na própria app, que se adiciona como conector personaliz
 
 | Ferramenta | Entrada | Saída |
 |---|---|---|
-| `listar_propostas` | nada | Propostas com banco, estado e valores principais; compra da casa. |
-| `adicionar_proposta` | Os campos da [secção 9](#9-dados), cada um com a frase de origem | Grava «Por rever». Devolve os avisos da verificação e o link para rever. |
+| `listar_simulacoes` | nada | Simulações com banco, estado e valores principais; compra da casa. |
+| `adicionar_simulacao` | Os campos da [secção 9](#9-dados), cada um com a frase de origem | Grava «Por rever». Devolve os avisos da verificação e o link para rever. |
 
 Não há ferramentas para escolher, editar ou apagar.
 
-**Teste**: em local, ligar o Claude Code a `http://localhost:3000/api/mcp` com uma base de dados local. O claude.ai só no fim, contra produção; o pior que pode acontecer é uma proposta «Por rever» a mais.
+**Teste**: em local, ligar o Claude Code a `http://localhost:3000/api/mcp` com uma base de dados local. O claude.ai só no fim, contra produção; o pior que pode acontecer é uma simulação «Por rever» a mais.
 
 ## 9. Dados
 
@@ -292,12 +292,12 @@ Cada PR deixa a app a funcionar e passa `typecheck`, `lint` e `test`. Textos sem
 | # | PR | Tamanho | Risco |
 |---|---|---|---|
 | 0 | "Pagamento" nas despesas e este documento | XS | Nenhum |
-| 1 | Compra da casa com IMT e Imposto do Selo, tabela das propostas, Nova proposta com os campos calculados, lista em `/mortgage`, cartão no Início | M | Baixo |
+| 1 | Compra da casa com IMT e Imposto do Selo, tabela das simulações, Nova simulação com os campos calculados, lista em `/mortgage`, cartão no Início | M | Baixo |
 | 2 | Conector: `/api/mcp`, duas ferramentas, «Por rever» e ecrã Rever | S–M | Médio |
 | 3 | Ordenação por Mensal, Na escritura e Total, avisos na lista, Euribor +1 ponto, Comparar no desktop | M | Médio |
-| 4 | Escolher proposta → previsão: pagamentos "Do crédito", gasto mensal, "Com esta proposta", aviso sem crédito | M | Alto |
+| 4 | Escolher simulação → previsão: pagamentos "Do crédito", gasto mensal, "Com esta simulação", aviso sem crédito | M | Alto |
 
-As contas do crédito e os impostos entraram no 1, para escrever menos em cada proposta. O conector vem a seguir, para as simulações que já chegaram entrarem pelo Claude. O 4 vem no fim.
+As contas do crédito e os impostos entraram no 1, para escrever menos em cada simulação. O conector vem a seguir, para as simulações que já chegaram entrarem pelo Claude. O 4 vem no fim.
 
 ## 11. Riscos
 
@@ -306,7 +306,7 @@ As contas do crédito e os impostos entraram no 1, para escrever menos em cada p
 | Partir a previsão no PR 4 | Os testes de `forecast`, `simulate`, `home` e `forecast-view` continuam a passar; testes novos para os pagamentos "Do crédito" e o gasto mensal. |
 | Contas do crédito diferentes das do banco | Os números do banco mandam; as contas da app só avisam, com tolerância. |
 | Prestação contada a dobrar depois da escritura | Regra em `trend-rules.ts` antes da primeira prestação real ([secção 7](#7-previsão)). |
-| Endpoint público do conector | Segredo próprio, só duas ferramentas, só grava propostas por rever. |
+| Endpoint público do conector | Segredo próprio, só duas ferramentas, só grava simulações por rever. |
 | Dados pessoais no repositório (é público) | FINE reais só em local, nunca no repositório. Testes e seed com bancos e valores fictícios. |
 
 ## 12. Em aberto
