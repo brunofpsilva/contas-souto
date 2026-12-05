@@ -1,6 +1,7 @@
 // Reads shared by the pages.
 import { asc, eq, ne } from "drizzle-orm";
 import { db, schema } from "@/db";
+import type { MortgageOffer } from "@/db/schema";
 import { computeAvailable, markIncluded } from "./accounts";
 import type { BudgetRoom } from "./budget";
 import type { Category, Status } from "./domain";
@@ -62,6 +63,19 @@ export async function getTrend(): Promise<Trend> {
 export async function listRooms(): Promise<BudgetRoom[]> {
   const r = schema.rooms;
   return db.select({ id: r.id, name: r.name, budget: r.budget }).from(r).orderBy(asc(r.id));
+}
+
+/** Every mortgage offer, in the order they were added (see `sortOffers` for the list's order). */
+export async function listOffers(): Promise<MortgageOffer[]> {
+  const o = schema.mortgageOffers;
+  return db.select().from(o).orderBy(asc(o.id));
+}
+
+/** Banks already used, for the form's suggestions. */
+export async function listBanks(): Promise<string[]> {
+  const o = schema.mortgageOffers;
+  const rows = await db.selectDistinct({ bank: o.bank }).from(o).orderBy(asc(o.bank));
+  return rows.map((r) => r.bank);
 }
 
 /** Payees already used, by name (for the form's suggestions and to keep one spelling). */

@@ -10,9 +10,24 @@ import { isValidMonth } from "./months";
  * "1 234,56", "1.234,56", "1234.56", "1234,5", "1 234 €". Returns null if it isn't a number.
  */
 export function parseAmount(input: unknown): number | null {
-  if (typeof input === "number") return Number.isFinite(input) ? Math.round(input * 100) / 100 : null;
+  const n = parseDecimal(input, /[\s  €]/g, true);
+  return n == null ? null : Math.round(n * 100) / 100;
+}
+
+/**
+ * Reads a percentage: "0,85", "3.250", "2,5 %", "-0,3". A lone dot is always the decimal one
+ * (rates are small numbers), unlike amounts. Rounded to 3 decimals.
+ */
+export function parsePercent(input: unknown): number | null {
+  const n = parseDecimal(input, /[\s  %]/g, false);
+  return n == null ? null : Math.round(n * 1000) / 1000;
+}
+
+/** A number typed with "," or "." as the decimal separator. `thousands`: "1.234" is 1234. */
+function parseDecimal(input: unknown, strip: RegExp, thousands: boolean): number | null {
+  if (typeof input === "number") return Number.isFinite(input) ? input : null;
   if (typeof input !== "string") return null;
-  let s = input.replace(/[\s  €]/g, "");
+  let s = input.replace(strip, "");
   if (!s) return null;
   const hasComma = s.includes(",");
   const hasDot = s.includes(".");
@@ -21,12 +36,12 @@ export function parseAmount(input: unknown): number | null {
     s = s.lastIndexOf(",") > s.lastIndexOf(".") ? s.replace(/\./g, "").replace(",", ".") : s.replace(/,/g, "");
   } else if (hasComma) {
     s = s.replace(",", ".");
-  } else if (hasDot && /^\d{1,3}(\.\d{3})+$/.test(s)) {
+  } else if (thousands && hasDot && /^\d{1,3}(\.\d{3})+$/.test(s)) {
     s = s.replace(/\./g, ""); // "1.234" = one thousand two hundred and thirty-four
   }
   if (!/^-?\d+(\.\d+)?$/.test(s)) return null;
   const n = Number(s);
-  return Number.isFinite(n) ? Math.round(n * 100) / 100 : null;
+  return Number.isFinite(n) ? n : null;
 }
 
 /** A payment as typed in the form. */

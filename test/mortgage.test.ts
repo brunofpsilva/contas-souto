@@ -1,0 +1,381 @@
+import { describe, expect, test } from "vitest";
+import { en } from "@/i18n/en";
+import { pt } from "@/i18n/pt";
+import { formatPercent } from "@/lib/format";
+import { purchaseTaxes } from "@/lib/house-taxes";
+import { hasStampDuty, isExpired, perMonth, rateSummary, resolveOffer, sortOffers, type OfferFigures } from "@/lib/mortgage";
+import { annuity, aprc, balanceAfter, loanStampDuty } from "@/lib/mortgage-math";
+import { EMPTY_OFFER, offerFigures, readOfferForm, validateHousePurchase, validateOffer, type OfferValues } from "@/lib/offer-validation";
+import { routeOf } from "@/lib/routes";
+import { parseAmount, parsePercent } from "@/lib/validation";
+
+const offer = (fields: Partial<OfferValues>): OfferValues => ({
+  ...EMPTY_OFFER,
+  bank: "Banco A",
+  amount: "180 000",
+  term: "35",
+  installment: "812,40",
+  ...fields,
+});
+
+describe("parsePercent", () => {
+  test.each([
+    ["0,85", 0.85],
+    ["0.85", 0.85],
+    ["3.250", 3.25],
+    ["3,250 %", 3.25],
+    ["0,875", 0.875],
+    ["-0,3", -0.3],
+    ["2,5%", 2.5],
+    [3.9999, 4],
+  ])("%s -> %s", (input, expected) => {
+    expect(parsePercent(input)).toBe(expected);
+  });
+
+  test.each(["", "abc", "1,2,3", "%"])("invalid: %s", (input) => {
+    expect(parsePercent(input)).toBeNull();
+  });
+
+  test("amounts still read a lone dot with 3 digits as thousands", () => {
+    expect(parseAmount("1.234")).toBe(1234);
+  });
+});
+
+describe("readOfferForm", () => {
+  test("reads the fields and the rows in the order of N", () => {
+    const v = readOfferForm([
+      ["bank", "Banco A"],
+      ["cost.1.name", "Avaliação"],
+      ["cost.1.amount", "300"],
+      ["cost.0.name", "Imposto do selo"],
+      ["cost.0.amount", "1 080"],
+      ["condition.1", "Cartão"],
+      ["condition.0", "Ordenado"],
+      ["unknown", "x"],
+    ]);
+    expect(v.bank).toBe("Banco A");
+    expect(v.costs).toEqual([
+      { name: "Imposto do selo", amount: "1 080" },
+      { name: "Avaliação", amount: "300" },
+    ]);
+    expect(v.conditions).toEqual(["Ordenado", "Cartão"]);
+    expect(v).not.toHaveProperty("unknown");
+  });
+});
+
+describe("validateOffer", () => {
+  test("a variable offer with only the required fields", () => {
+    const r = validateOffer(offer({}), pt);
+    expect(r).toEqual({
+      ok: true,
+      offer: expect.objectContaining({
+        bank: "Banco A",
+        amount: 180000,
+        termMonths: 420,
+        rateType: "variable",
+        rateIndex: "euribor_12m",
+        spread: null,
+        fixedRate: null,
+        installment: 812.4,
+        upfrontCosts: [],
+        conditions: [],
+      }),
+    });
+  });
+
+  test("the term in months stays in months", () => {
+    const r = validateOffer(offer({ term: "400", termUnit: "months" }), pt);
+    expect(r.ok && r.offer.termMonths).toBe(400);
+  });
+
+  test("required fields and their messages", () => {
+    const r = validateOffer({ ...EMPTY_OFFER }, pt);
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.errors.bank).toBe(pt.validation.bankRequired);
+    expect(r.errors.amount).toBe(pt.validation.amountNotNumber);
+    expect(r.errors.term).toBe(pt.validation.termInvalid(50));
+  });
+
+  test("the installment can be left empty when the rate gives it", () => {
+    const noRate = validateOffer(offer({ installment: "" }), pt, 2.45);
+    expect(noRate).toEqual({ ok: false, errors: { installment: pt.validation.installmentOrRate } });
+    const withSpread = validateOffer(offer({ installment: "", spread: "0,85" }), pt, 2.45);
+    expect(withSpread).toMatchObject({ ok: true, offer: { installment: null, spread: 0.85, indexValue: null } });
+    // Without the reference Euribor, the spread alone is not enough; the TAN is.
+    expect(validateOffer(offer({ installment: "", spread: "0,85" }), pt).ok).toBe(false);
+    expect(validateOffer(offer({ installment: "", tan: "3,3" }), pt).ok).toBe(true);
+  });
+
+  test.each([
+    [{ amount: "0" }, "amount", pt.validation.amountPositive],
+    [{ term: "51" }, "term", pt.validation.termInvalid(50)],
+    [{ term: "2,5" }, "term", pt.validation.termInvalid(50)],
+    [{ spread: "45" }, "spread", pt.validation.rateInvalid(0)],
+    [{ spread: "-1" }, "spread", pt.validation.rateInvalid(0)],
+    [{ validUntil: "2026-02-30" }, "validUntil", pt.validation.dateInvalid],
+    [{ installment: "-5" }, "installment", pt.validation.amountNegative],
+  ])("%o -> error on %s", (fields, key, message) => {
+    const r = validateOffer(offer(fields), pt);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.errors[key]).toBe(message);
+  });
+
+  test("a negative Euribor is accepted", () => {
+    const r = validateOffer(offer({ indexValue: "-0,25" }), pt);
+    expect(r.ok && r.offer.indexValue).toBe(-0.25);
+  });
+
+  test("fields that don't apply to the rate type are cleared", () => {
+    const fixed = validateOffer(offer({ rateType: "fixed", spread: "0,85", indexValue: "2,4", fixedRate: "3,1", fixedYears: "5", installmentAfter: "900" }), pt);
+    expect(fixed).toMatchObject({ ok: true, offer: { rateIndex: null, spread: null, indexValue: null, fixedRate: 3.1, fixedYears: null, installmentAfter: null } });
+    const variable = validateOffer(offer({ fixedRate: "3,1", spread: "0,85" }), pt);
+    expect(variable).toMatchObject({ ok: true, offer: { fixedRate: null, spread: 0.85 } });
+  });
+
+  test("a mixed rate keeps its fixed years only inside the term", () => {
+    const ok = validateOffer(offer({ rateType: "mixed", fixedYears: "5", fixedRate: "2,9", spread: "0,9", installmentAfter: "850" }), pt);
+    expect(ok).toMatchObject({ ok: true, offer: { fixedYears: 5, fixedRate: 2.9, spread: 0.9, installmentAfter: 850 } });
+    const tooLong = validateOffer(offer({ rateType: "mixed", fixedYears: "35" }), pt);
+    expect(tooLong.ok).toBe(false);
+    if (!tooLong.ok) expect(tooLong.errors.fixedYears).toBe(pt.validation.fixedYearsInvalid);
+  });
+
+  test("rows: empty ones are ignored, half-filled ones are errors", () => {
+    const r = validateOffer(
+      offer({
+        costs: [
+          { name: "Imposto do selo", amount: "1 080" },
+          { name: "", amount: "" },
+          { name: "", amount: "300" },
+        ],
+        conditions: ["  Domiciliar  o ordenado ", ""],
+      }),
+      pt,
+    );
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.errors).toEqual({ "cost.2": pt.validation.costNameRequired });
+
+    const fixed = validateOffer(offer({ costs: [{ name: "Imposto do selo", amount: "1 080" }], conditions: ["  Domiciliar  o ordenado ", ""] }), pt);
+    expect(fixed).toMatchObject({ ok: true, offer: { upfrontCosts: [{ name: "Imposto do selo", amount: 1080 }], conditions: ["Domiciliar o ordenado"] } });
+  });
+
+  test("messages follow the language", () => {
+    const r = validateOffer({ ...EMPTY_OFFER }, en);
+    expect(!r.ok && r.errors.bank).toBe(en.validation.bankRequired);
+  });
+});
+
+describe("validateHousePurchase", () => {
+  test("all empty is allowed", () => {
+    expect(validateHousePurchase({ housePrice: "", depositPaid: "", referenceEuribor: "" }, pt)).toEqual({
+      ok: true,
+      purchase: { housePrice: null, depositPaid: null, referenceEuribor: null, youngBuyerShare: 0 },
+    });
+  });
+
+  test("reads euros and a percentage", () => {
+    expect(validateHousePurchase({ housePrice: "250 000", depositPaid: "25.000", referenceEuribor: "2,45", youngBuyerShare: "0.5" }, pt)).toEqual({
+      ok: true,
+      purchase: { housePrice: 250000, depositPaid: 25000, referenceEuribor: 2.45, youngBuyerShare: 0.5 },
+    });
+  });
+
+  test("IMT Jovem: only none, half or all", () => {
+    const share = (v: string) => {
+      const r = validateHousePurchase({ housePrice: "", depositPaid: "", referenceEuribor: "", youngBuyerShare: v }, pt);
+      return r.ok ? r.purchase.youngBuyerShare : null;
+    };
+    expect([share("0"), share("0.5"), share("1"), share("2"), share("")]).toEqual([0, 0.5, 1, 0, 0]);
+  });
+
+  test("the deposit can't be more than the price", () => {
+    expect(validateHousePurchase({ housePrice: "100", depositPaid: "200", referenceEuribor: "" }, pt)).toEqual({
+      ok: false,
+      errors: { depositPaid: pt.validation.depositOverPrice },
+    });
+  });
+});
+
+const row = (bank: string, perMonth: number | null, status: "review" | "active" | "chosen" | "rejected" | "archived" = "active") => ({
+  bank,
+  status,
+  perMonth,
+});
+
+describe("offers", () => {
+  test("per month adds insurance and other costs", () => {
+    expect(perMonth(812.4, { insuranceMonthly: 30.25, otherMonthly: 3.5 })).toBe(846.15);
+    expect(perMonth(800, { insuranceMonthly: null, otherMonthly: null })).toBe(800);
+    expect(perMonth(null, { insuranceMonthly: 30, otherMonthly: null })).toBeNull();
+  });
+
+  test("to review first, then cheapest per month, rejected and archived last", () => {
+    const list = sortOffers([row("C", 900, "rejected"), row("B", 850), row("F", null), row("A", 840), row("D", 700, "review"), row("E", 600, "archived")]);
+    expect(list.map((o) => o.bank)).toEqual(["D", "A", "B", "F", "C", "E"]);
+  });
+
+  test("rate summary", () => {
+    expect(rateSummary(pt, { rateType: "variable", rateIndex: "euribor_12m", fixedYears: null })).toBe("Variável 12M");
+    expect(rateSummary(pt, { rateType: "mixed", rateIndex: "euribor_6m", fixedYears: 5 })).toBe("Mista 5 anos");
+    expect(rateSummary(en, { rateType: "fixed", rateIndex: null, fixedYears: null })).toBe("Fixed");
+  });
+
+  test("expired only after the validity date", () => {
+    expect(isExpired({ validUntil: "2026-12-04" }, "2026-12-04")).toBe(false);
+    expect(isExpired({ validUntil: "2026-12-03" }, "2026-12-04")).toBe(true);
+    expect(isExpired({ validUntil: null }, "2026-12-04")).toBe(false);
+  });
+
+  test("percent format", () => {
+    expect(formatPercent(pt, 3.95)).toBe("3,95 %");
+    expect(formatPercent(pt, 0.875)).toBe("0,875 %");
+    expect(formatPercent(en, 3.95)).toBe("3.95%");
+    expect(formatPercent(pt, -0.25)).toBe("−0,25 %");
+    expect(formatPercent(pt, null)).toBe("—");
+  });
+
+  test("the mortgage pages hang from Home", () => {
+    expect(routeOf("/mortgage")).toMatchObject({ title: "mortgage", tab: "/", parent: "/" });
+    expect(routeOf("/mortgage/new")).toMatchObject({ title: "newOffer", parent: "/mortgage" });
+    expect(routeOf("/mortgage/12")).toMatchObject({ title: "editOffer", parent: "/mortgage" });
+  });
+});
+
+describe("mortgage maths", () => {
+  test("installment by the French method", () => {
+    expect(annuity(180000, 3.3, 420)).toBe(723.22);
+    expect(annuity(180000, 3.1, 360)).toBe(768.63);
+    expect(annuity(120000, 0, 120)).toBe(1000);
+  });
+
+  test("what is still owed", () => {
+    expect(balanceAfter(180000, 2.9, 420, 0)).toBeCloseTo(180000, 6);
+    expect(balanceAfter(180000, 2.9, 420, 420)).toBeCloseTo(0, 6);
+    expect(balanceAfter(180000, 2.9, 420, 60)).toBeCloseTo(164025.66, 2);
+    expect(balanceAfter(120000, 0, 120, 30)).toBe(90000);
+  });
+
+  test("stamp duty on the loan by term", () => {
+    expect(loanStampDuty(180000, 420)).toBe(1080);
+    expect(loanStampDuty(180000, 36)).toBe(900);
+    expect(loanStampDuty(10000, 6)).toBe(24);
+  });
+
+  test("APRC: without costs it is the effective rate of the TAN", () => {
+    expect(aprc(180000, Array(420).fill(723.22))).toBe(3.4);
+    expect(aprc(180000 - 1080, Array(420).fill(723.22 + 30))).toBe(3.7);
+    expect(aprc(0, [100])).toBeNull();
+    expect(aprc(1000, [])).toBeNull();
+  });
+});
+
+describe("purchase taxes", () => {
+  test.each([
+    [100000, 0, 0, 800],
+    [150000, 0, 1008.98, 1200],
+    [250000, 0, 7042.04, 2000],
+    [330539, 0, 12679.77, 2644.31],
+    [700000, 0, 42000, 5600],
+    [2000000, 0, 150000, 16000],
+    // IMT Jovem: nothing up to 330 539 €, 8 % and 0,8 % on the part above it up to 660 982 €.
+    [250000, 1, 0, 0],
+    [400000, 1, 5556.88, 555.69],
+    [700000, 1, 42000, 5600],
+    // Half the house (a couple where only one qualifies).
+    [250000, 0.5, 3521.02, 1000],
+  ])("%d € with %d IMT Jovem -> IMT %d, stamp duty %d", (price, share, imt, stampDuty) => {
+    expect(purchaseTaxes(price, share)).toEqual({ imt, stampDuty });
+  });
+});
+
+const figures = (fields: Partial<OfferFigures>): OfferFigures => ({
+  amount: 180000,
+  termMonths: 420,
+  rateType: "variable",
+  indexValue: null,
+  spread: null,
+  fixedRate: null,
+  fixedYears: null,
+  tan: null,
+  taeg: null,
+  installment: null,
+  installmentAfter: null,
+  insuranceMonthly: null,
+  otherMonthly: null,
+  mtic: null,
+  upfrontCosts: [],
+  ...fields,
+});
+
+describe("resolveOffer", () => {
+  test("variable: everything from the spread and the reference Euribor", () => {
+    const r = resolveOffer(figures({ spread: 0.85 }), 2.45);
+    expect(r.indexValue).toEqual({ value: 2.45, calculated: true });
+    expect(r.tan).toEqual({ value: 3.3, calculated: true });
+    expect(r.installment).toEqual({ value: 723.22, calculated: true });
+    expect(r.loanStampDuty).toBe(1080);
+    expect(r.upfrontTotal).toBe(1080);
+    expect(r.mtic).toEqual({ value: 304832.4, calculated: true });
+    expect(r.taeg).toEqual({ value: 3.4, calculated: true });
+  });
+
+  test("variable: the Euribor and the spread from the TAN", () => {
+    expect(resolveOffer(figures({ tan: 3.3, spread: 0.85 }), null).indexValue).toEqual({ value: 2.45, calculated: true });
+    expect(resolveOffer(figures({ tan: 3.3, indexValue: 2.45 }), null).spread).toEqual({ value: 0.85, calculated: true });
+    // Nothing to work the installment out from.
+    expect(resolveOffer(figures({ spread: 0.85 }), null).installment).toEqual({ value: null, calculated: false });
+  });
+
+  test("the bank's figures win, with the app's when they differ", () => {
+    const r = resolveOffer(figures({ indexValue: 2.45, spread: 0.85, tan: 3.5, installment: 812.4, taeg: 3.95 }), null);
+    expect(r.tan).toEqual({ value: 3.5, calculated: false, expected: 3.3 });
+    // The installment is checked against the bank's own TAN.
+    expect(r.installment).toEqual({ value: 812.4, calculated: false, expected: annuity(180000, 3.5, 420) });
+    const close = resolveOffer(figures({ indexValue: 2.45, spread: 0.85, installment: 724, insuranceMonthly: 30, taeg: 3.8 }), null);
+    expect(close.installment).toEqual({ value: 724, calculated: false });
+    expect(close.taeg).toEqual({ value: 3.8, calculated: false });
+  });
+
+  test("fixed: the TAN and the fixed rate stand for each other", () => {
+    expect(resolveOffer(figures({ rateType: "fixed", tan: 3.1, termMonths: 360 }), 2.45)).toMatchObject({
+      fixedRate: { value: 3.1, calculated: true },
+      installment: { value: 768.63, calculated: true },
+      indexValue: { value: null },
+      installmentAfter: { value: null },
+    });
+  });
+
+  test("mixed: after the fixed years, Euribor + spread on what is still owed", () => {
+    const r = resolveOffer(figures({ rateType: "mixed", fixedRate: 2.9, fixedYears: 5, spread: 0.9 }), 2.45);
+    expect(r.tan).toEqual({ value: 2.9, calculated: true });
+    expect(r.tanAfter).toBe(3.35);
+    expect(r.installment.value).toBe(682.72);
+    expect(r.installmentAfter).toEqual({ value: 722.88, calculated: true });
+    expect(r.mtic.value).toBe(Math.round((60 * 682.72 + 360 * 722.88 + 1080) * 100) / 100);
+  });
+
+  test("a cost row that is already the stamp duty", () => {
+    expect(hasStampDuty([{ name: "Imposto do Selo" }])).toBe(true);
+    expect(hasStampDuty([{ name: "IMPOSTO DE SELO s/ crédito" }])).toBe(true);
+    expect(hasStampDuty([{ name: "Avaliação" }])).toBe(false);
+    const r = resolveOffer(figures({ spread: 0.85, upfrontCosts: [{ name: "Imposto do selo", amount: 1080 }, { name: "Avaliação", amount: 250 }] }), 2.45);
+    expect(r.loanStampDuty).toBeNull();
+    expect(r.upfrontTotal).toBe(1330);
+  });
+});
+
+describe("offerFigures", () => {
+  test("reads what is typed so far; what isn't a number counts as empty", () => {
+    expect(offerFigures(offer({ term: "420", termUnit: "months", spread: "0,85", tan: "abc", costs: [{ name: "Avaliação", amount: "250" }, { name: "", amount: "9" }] }))).toMatchObject({
+      amount: 180000,
+      termMonths: 420,
+      spread: 0.85,
+      tan: null,
+      installment: 812.4,
+      upfrontCosts: [{ name: "Avaliação", amount: 250 }],
+    });
+    expect(offerFigures(offer({ amount: "" }))).toBeNull();
+    expect(offerFigures(offer({ term: "70" }))).toBeNull();
+  });
+});

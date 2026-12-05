@@ -40,6 +40,19 @@ export function compactNumber(t: Messages, v: number): string {
   return new Intl.NumberFormat(t.intl, { notation: "compact", maximumFractionDigits: 1 }).format(v);
 }
 
+/** A rate in percent: "3,95 %" / "3.95%"; "0,875 %" keeps the third decimal. Without a value, a dash. */
+export function formatPercent(t: Messages, v: number | null | undefined): string {
+  if (v == null || !Number.isFinite(v)) return "—";
+  // The number from Intl, the sign from the dictionary: the space before "%" varies between ICU versions.
+  const text = t.percent(new Intl.NumberFormat(t.intl, { minimumFractionDigits: 2, maximumFractionDigits: 3 }).format(Math.abs(v)));
+  return v < 0 ? MINUS + text : text;
+}
+
+/** A calculated value as an empty form field shows it: "1 234,56", "3,30", "0,875". */
+export function fieldNumber(t: Messages, v: number, maxDecimals = 2): string {
+  return new Intl.NumberFormat(t.intl, { minimumFractionDigits: 2, maximumFractionDigits: maxDecimals, useGrouping: "always" }).format(v);
+}
+
 /** A plain number in the language's format (accounts in other currencies). */
 export function formatNumber(t: Messages, v: number): string {
   return v.toLocaleString(t.intl);

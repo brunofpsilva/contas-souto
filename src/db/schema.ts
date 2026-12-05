@@ -6,6 +6,7 @@ import {
   date,
   index,
   integer,
+  jsonb,
   numeric,
   pgEnum,
   pgTable,
@@ -14,11 +15,28 @@ import {
   uniqueIndex,
   varchar,
 } from "drizzle-orm/pg-core";
-import { CATEGORIES, DESCRIPTION_MAX, NOTE_MAX, PAYEE_MAX, ROOM_NAME_MAX, STATUSES, SYNC_SOURCES } from "../lib/domain";
+import {
+  BANK_MAX,
+  CATEGORIES,
+  DESCRIPTION_MAX,
+  NOTE_MAX,
+  OFFER_SOURCES,
+  OFFER_STATUSES,
+  PAYEE_MAX,
+  RATE_INDEXES,
+  RATE_TYPES,
+  ROOM_NAME_MAX,
+  STATUSES,
+  SYNC_SOURCES,
+} from "../lib/domain";
 
 export const categoryEnum = pgEnum("expense_category", CATEGORIES);
 export const statusEnum = pgEnum("expense_status", STATUSES);
 export const syncSourceEnum = pgEnum("sync_source", SYNC_SOURCES);
+export const offerStatusEnum = pgEnum("offer_status", OFFER_STATUSES);
+export const offerSourceEnum = pgEnum("offer_source", OFFER_SOURCES);
+export const rateTypeEnum = pgEnum("rate_type", RATE_TYPES);
+export const rateIndexEnum = pgEnum("rate_index", RATE_INDEXES);
 
 const now = () => timestamp({ withTimezone: true }).notNull().defaultNow();
 
@@ -150,10 +168,82 @@ export const settings = pgTable(
     deedDate: date({ mode: "string" }),
     /** YYYY-MM-DD; null = no date yet. Day the end of construction is paid to the contractor. */
     constructionEndDate: date({ mode: "string" }),
+    /** House purchase (for the mortgage): price and deposit already paid; null = not set. */
+    housePrice: numeric({ precision: 12, scale: 2, mode: "number" }),
+    depositPaid: numeric({ precision: 12, scale: 2, mode: "number" }),
+    /** Euribor (%) used to compare offers and to simulate a rise; can be negative. */
+    referenceEuribor: numeric({ precision: 6, scale: 3, mode: "number" }),
+    /** Part of the house bought with IMT Jovem (buyers up to 35): 0, 0.5 or 1. */
+    youngBuyerShare: numeric({ precision: 3, scale: 2, mode: "number" }).notNull().default(0),
     updatedBy: text().references(() => users.email),
     updatedAt: now(),
   },
-  (t) => [check("settings_single_row", sql`${t.id} = 1`), check("settings_reserve_positive", sql`${t.reserve} >= 0`)],
+  (t) => [
+    check("settings_single_row", sql`${t.id} = 1`),
+    check("settings_reserve_positive", sql`${t.reserve} >= 0`),
+    check("settings_house_price_positive", sql`${t.housePrice} >= 0`),
+    check("settings_deposit_positive", sql`${t.depositPaid} >= 0`),
+    check("settings_young_buyer_share_range", sql`${t.youngBuyerShare} BETWEEN 0 AND 1`),
+  ],
+);
+
+/**
+ * A mortgage simulation from a bank. The bank's own figures are kept
+ * as given; the app only checks them and compares (docs/credito-habitacao.md).
+ */
+export const mortgageOffers = pgTable(
+  "mortgage_offers",
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    bank: varchar({ length: BANK_MAX }).notNull(),
+    status: offerStatusEnum().notNull().default("active"),
+    source: offerSourceEnum().notNull().default("manual"),
+    receivedOn: date({ mode: "string" }),
+    validUntil: date({ mode: "string" }),
+    amount: numeric({ precision: 12, scale: 2, mode: "number" }).notNull(),
+    termMonths: integer().notNull(),
+    rateType: rateTypeEnum().notNull(),
+    /** Variable and mixed rates; null on a fixed rate. */
+    rateIndex: rateIndexEnum(),
+    /** Percentages. `indexValue` is the Euribor the bank used. */
+    indexValue: numeric({ precision: 6, scale: 3, mode: "number" }),
+    spread: numeric({ precision: 6, scale: 3, mode: "number" }),
+    fixedRate: numeric({ precision: 6, scale: 3, mode: "number" }),
+    /** Mixed rate: years at the fixed rate. */
+    fixedYears: integer(),
+    tan: numeric({ precision: 6, scale: 3, mode: "number" }),
+    taeg: numeric({ precision: 6, scale: 3, mode: "number" }),
+    /**
+     * Monthly installment, as the bank states it; on a mixed rate, during the fixed years. Null:
+     * calculated from the rate (src/lib/mortgage.ts), like the other empty figures.
+     */
+    installment: numeric({ precision: 12, scale: 2, mode: "number" }),
+    /** Mixed rate: the installment after the fixed years, if the bank states it. */
+    installmentAfter: numeric({ precision: 12, scale: 2, mode: "number" }),
+    insuranceMonthly: numeric({ precision: 12, scale: 2, mode: "number" }),
+    /** Other required monthly costs (account fees, bundled products). */
+    otherMonthly: numeric({ precision: 12, scale: 2, mode: "number" }),
+    /** Montante total imputado ao consumidor. */
+    mtic: numeric({ precision: 14, scale: 2, mode: "number" }),
+    /** Costs paid at the deed (stamp duty, valuation, fees…). */
+    upfrontCosts: jsonb().$type<{ name: string; amount: number }[]>().notNull().default([]),
+    /** What the bank asks for (salary account, card, insurance with the bank…). */
+    conditions: jsonb().$type<string[]>().notNull().default([]),
+    /** Read by Claude: the sentence each field came from, by field name. */
+    sources: jsonb().$type<Record<string, string>>(),
+    note: varchar({ length: NOTE_MAX }).notNull().default(""),
+    createdBy: text().references(() => users.email),
+    createdAt: now(),
+    updatedBy: text().references(() => users.email),
+    updatedAt: now(),
+  },
+  (t) => [
+    check("mortgage_offers_amount_positive", sql`${t.amount} > 0`),
+    check("mortgage_offers_term_range", sql`${t.termMonths} BETWEEN 1 AND 600`),
+    check("mortgage_offers_installment_positive", sql`${t.installment} >= 0`),
+    // At most one offer feeds the forecast.
+    uniqueIndex("mortgage_offers_one_chosen").on(t.status).where(sql`${t.status} = 'chosen'`),
+  ],
 );
 
 /** Day-to-day spending and rent written by hand for a cycle (replaces the automatic forecast). */
@@ -199,3 +289,4 @@ export type Transaction = typeof transactions.$inferSelect;
 export type Settings = typeof settings.$inferSelect;
 export type Sync = typeof syncs.$inferSelect;
 export type User = typeof users.$inferSelect;
+export type MortgageOffer = typeof mortgageOffers.$inferSelect;
