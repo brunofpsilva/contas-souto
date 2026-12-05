@@ -269,7 +269,7 @@ Não há ferramentas para escolher, editar ou apagar.
 
 Migração nova, gerada com `npm run db:generate`.
 
-**`settings`** ganha: `housePrice`, `depositPaid` (opcionais) e `youngBuyerShare` (0, 0,5 ou 1: a parte da casa com IMT Jovem). `referenceEuribor` ficou sem uso (a Euribor passou para cada simulação) e sai numa migração seguinte, depois de nenhuma versão em produção a ler.
+**`settings`** ganha: `housePrice`, `depositPaid` (opcionais) e `youngBuyerShare` (0, 0,5 ou 1: a parte da casa com IMT Jovem; por defeito, toda). `referenceEuribor` ficou sem uso (a Euribor passou para cada simulação) e sai numa migração seguinte, depois de nenhuma versão em produção a ler.
 
 **`mortgage_offers`**
 

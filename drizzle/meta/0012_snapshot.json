@@ -1,5 +1,5 @@
 {
-  "id": "261cd636-0b5f-4206-965a-aa3d94dece6f",
+  "id": "d03a71fd-466a-4d3f-a4ba-a30047470a87",
   "prevId": "4f1dec4c-1812-4522-ba0a-e24ade64cc3e",
   "version": "7",
   "dialect": "postgresql",
@@ -858,7 +858,7 @@
           "type": "numeric(3, 2)",
           "primaryKey": false,
           "notNull": true,
-          "default": 0
+          "default": 1
         },
         "updated_by": {
           "name": "updated_by",

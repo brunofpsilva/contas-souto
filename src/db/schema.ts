@@ -177,8 +177,8 @@ export const settings = pgTable(
      * (mortgage_offers.reference_euribor). Dropped in a later migration, once no deployment reads it.
      */
     referenceEuribor: numeric({ precision: 6, scale: 3, mode: "number" }),
-    /** Part of the house bought with IMT Jovem (buyers up to 35): 0, 0.5 or 1. */
-    youngBuyerShare: numeric({ precision: 3, scale: 2, mode: "number" }).notNull().default(0),
+    /** Part of the house bought with IMT Jovem (buyers up to 35): 0, 0.5 or 1; all of it by default. */
+    youngBuyerShare: numeric({ precision: 3, scale: 2, mode: "number" }).notNull().default(1),
     updatedBy: text().references(() => users.email),
     updatedAt: now(),
   },
