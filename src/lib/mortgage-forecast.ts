@@ -36,14 +36,26 @@ export interface LoanPlan {
  * What the simulation puts into a forecast that starts in `from` and runs for at most `months`
  * cycles, with the deed on `deedDate`. The money is lent at the deed and the first installment is
  * paid the cycle after it (decision 1). On a mixed rate, each month takes its stretch's per month;
- * a stretch the app can't work out keeps the first one's.
+ * a stretch the app can't work out keeps the first one's. The perks' value at the deed lowers the
+ * payments there.
  */
 export function loanPlan(o: OfferFigures, r: ResolvedOffer, house: House, deedDate: string, from: Month, months: number): LoanPlan {
   const deedMonth = monthOfDate(deedDate);
   const end = addMonths(from, months);
 
   const deed = atDeed(o, r, house);
-  const amounts: Record<LoanPaymentKey, number | null> = { rest: deed.rest, taxes: deed.taxes, costs: r.upfrontTotal };
+  // What the bank's perks are worth at the deed comes off the costs, then the taxes, then the rest
+  // of the price: the payments add up to the simulation's "at the deed", none below zero.
+  let perks = deed.perks;
+  const less = (amount: number | null) => {
+    if (amount == null) return null;
+    const used = Math.min(Math.max(amount, 0), perks);
+    perks -= used;
+    return Math.round((amount - used) * 100) / 100;
+  };
+  const costs = less(r.upfrontTotal);
+  const taxes = less(deed.taxes);
+  const amounts: Record<LoanPaymentKey, number | null> = { rest: less(deed.rest), taxes, costs };
   const payments =
     deedMonth < from
       ? []

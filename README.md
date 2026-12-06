@@ -92,10 +92,10 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 
 ## Claude connector
 
-Claude reads a bank's mortgage simulation (a FINE, a screenshot) in a claude.ai conversation and saves it in the app through a remote MCP server at `/api/mcp`. A simulation saved this way is «Por rever» until someone confirms it in the app. The connector has two tools, `list_mortgage_simulations` and `add_mortgage_simulation`, and can't choose, edit or delete anything (`docs/credito-habitacao.md`, section 8).
+Claude reads a bank's mortgage simulation (a FINE, a screenshot) in a claude.ai conversation and saves it in the app through a remote MCP server at `/api/mcp`. A simulation saved this way is «Por rever» until someone confirms it in the app. The connector has five tools: `list_mortgage_simulations`, `get_mortgage_simulation` and `get_mortgage_simulation_document` to read, `add_mortgage_simulation` to add one and `update_mortgage_simulation` to change one. Claude saves the text it read from the document with the simulation; the file itself (a PDF, a print) is attached on the simulation's page in the app, since a custom connector can't receive files. A later conversation reads both to check a simulation: a print comes back as an image, a PDF as a link to attach to the conversation. A change counts at once and keeps the status (on the chosen simulation, the forecast changes too); the page then says "Alterada pelo Claude". Nothing chooses or deletes a simulation (`docs/credito-habitacao.md`, section 8).
 
 1. Generate a secret (above) and set it as `MCP_SECRET` in Vercel (Production), then redeploy.
-2. In claude.ai, open Settings › Connectors › Add custom connector. Use the URL `<NEXTAUTH_URL>/api/mcp`, choose "No sign in", and add the request header `x-api-key` with the secret. Keep `add_mortgage_simulation` asking for approval before each use, so a document can't add a simulation by itself.
+2. In claude.ai, open Settings › Connectors › Add custom connector. Use the URL `<NEXTAUTH_URL>/api/mcp`, choose "No sign in", and add the request header `x-api-key` with the secret. Keep `add_mortgage_simulation` and `update_mortgage_simulation` asking for approval before each use, so a document can't add or change a simulation by itself.
 3. In a conversation, share the document and ask Claude to add the simulation. It answers with the link to review it (built from `NEXTAUTH_URL`, never from the request).
 
 Locally, the same endpoint answers on `http://localhost:3000/api/mcp` with `MCP_SECRET` set in `.env`.

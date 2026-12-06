@@ -10,8 +10,11 @@ import { sameSecret } from "@/lib/secret";
 /** Each answer is a single message: a request that runs longer is stuck. */
 export const maxDuration = 30;
 
-/** A simulation with every field and its sources is a few KB. */
-const MAX_BODY = 64 * 1024;
+/**
+ * A simulation with every field and its sources is a few KB; its document's transcription adds up
+ * to DOCUMENT_TEXT_MAX characters (up to 3 bytes each in UTF-8, some escaped in the JSON).
+ */
+const MAX_BODY = 192 * 1024;
 
 /** The app's address, for the links in the answers: always the configured one, never the request's. */
 const appUrl = () => (process.env.NEXTAUTH_URL ?? "").replace(/\/+$/, "");

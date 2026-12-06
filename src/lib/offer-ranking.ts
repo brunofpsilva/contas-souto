@@ -6,6 +6,7 @@ import type { OfferStatus } from "./domain";
 import { formatEuros, shortDate } from "./format";
 import { isExpired } from "./mortgage";
 import { daysBetween } from "./months";
+import { nameKey } from "./validation";
 
 /** What the list is sorted by: what leaves the accounts every month, what is paid at the deed, the MTIC. */
 export const CRITERIA = ["monthly", "deed", "total"] as const;
@@ -92,6 +93,29 @@ export function rankOffers<T extends Placed>(offers: readonly T[], value: (o: T)
     const v = values[i];
     return { offer, best: best[i], more: top != null && comparable[i] && !best[i] && v != null ? Math.round(v) - Math.round(top) : null };
   });
+}
+
+/** The simulations of one bank, in the list's order. */
+export interface BankGroup<T> {
+  bank: string;
+  offers: T[];
+}
+
+/**
+ * The simulations by bank: each bank where its first simulation is in the list's order (so a bank
+ * with one to review comes first, then the one with the best), its simulations in that order.
+ * Banks are told apart without minding case or accents; the group takes the first one's name.
+ */
+export function groupByBank<T>(items: readonly T[], bankOf: (item: T) => string): BankGroup<T>[] {
+  const groups = new Map<string, BankGroup<T>>();
+  for (const item of items) {
+    const bank = bankOf(item);
+    const key = nameKey(bank);
+    const group = groups.get(key);
+    if (group) group.offers.push(item);
+    else groups.set(key, { bank, offers: [item] });
+  }
+  return [...groups.values()];
 }
 
 /** Days before the end of its validity from which an offer gets a warning. */

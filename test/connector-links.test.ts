@@ -4,14 +4,16 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/data", () => ({
   listOffers: async () => [
     {
-      id: 7, bank: "Banco A", status: "review", source: "claude", receivedOn: "2026-11-10", validUntil: null, amount: 200000, termMonths: 480,
+      id: 7, bank: "Banco A", origin: "", status: "review", source: "claude", receivedOn: "2026-11-10", validUntil: null, amount: 200000, termMonths: 480,
       rateType: "fixed", rateIndex: null, indexValue: null, spread: null, fixedRate: 3.1, referenceEuribor: null, fixedYears: null, tan: null,
       taeg: null, installment: 800, installmentAfter: null, insuranceMonthly: null, otherMonthly: null, mtic: null, upfrontCosts: [],
-      conditions: [], sources: null, note: "", createdBy: null, createdAt: new Date(), updatedBy: null, updatedAt: new Date(),
+      conditions: [], legacyConditions: [], perks: [], earlyRepaymentFixed: null, earlyRepaymentVariable: null, sources: null, documentText: null, note: "",
+      createdBy: null, createdAt: new Date(), updatedBy: null, updatedAt: new Date(), claudeEditedAt: null,
     },
   ],
   getSettings: async () => ({ housePrice: 250000, depositPaid: 25000, youngBuyerShare: 1 }),
   listBanks: async () => [],
+  countOfferDocuments: async () => new Map(),
 }));
 vi.mock("@/lib/euribor-store", () => ({ getEuriborHistory: async () => ({}), simulationEuribor: async () => ({ receivedOn: "2026-11-10", euribor: null }) }));
 

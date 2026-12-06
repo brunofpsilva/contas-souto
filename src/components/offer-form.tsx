@@ -10,16 +10,30 @@ import { SegmentedChoice } from "@/components/segmented";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/i18n/client";
-import { BANK_MAX, CONDITION_MAX, COST_NAME_MAX, NOTE_MAX, OFFER_ROWS_MAX, RATE_INDEXES, RATE_TYPES, TERM_MAX, type RateType } from "@/lib/domain";
+import {
+  BANK_MAX,
+  CONDITION_KINDS,
+  CONDITION_MAX,
+  COST_NAME_MAX,
+  NOTE_MAX,
+  OFFER_ROWS_MAX,
+  ORIGIN_MAX,
+  PERK_MAX,
+  RATE_INDEXES,
+  RATE_TYPES,
+  TERM_MAX,
+  type RateType,
+} from "@/lib/domain";
 import { euriborOn, type EuriborHistory } from "@/lib/euribor";
 import { fieldNumber, formatEuros, formatPercent, monthYear } from "@/lib/format";
 import { YOUNG_EXEMPT_UP_TO } from "@/lib/house-taxes";
 import { dayOf } from "@/lib/months";
 import { resolveOffer, type Figure } from "@/lib/mortgage";
-import { offerFigures, RATE_FIELDS, type OfferErrors, type OfferValues } from "@/lib/offer-validation";
+import { EMPTY_CONDITION, offerFigures, RATE_FIELDS, type ConditionValues, type OfferErrors, type OfferValues } from "@/lib/offer-validation";
 
 /**
  * A mortgage offer, typed by hand (or reviewed, when it came from Claude: `review`, with the
@@ -33,6 +47,7 @@ export function OfferForm({
   initial,
   submitText,
   banks,
+  origins,
   history,
   review = false,
   sources = null,
@@ -42,6 +57,8 @@ export function OfferForm({
   submitText: string;
   /** Banks already used, suggested while typing. */
   banks: string[];
+  /** Origins already used ("Banco" first), suggested while typing. */
+  origins: string[];
   /** The ECB's Euribor by month, for the offers that don't give the one they used. */
   history: EuriborHistory;
   /** A simulation read by Claude, still to confirm. */
@@ -65,7 +82,7 @@ export function OfferForm({
       {review && <Alert variant="warning">{t.mortgage.reviewNotice}</Alert>}
       <p className="text-ink-muted text-sm">{t.mortgage.form.required}</p>
       {v.version && <input type="hidden" name="version" value={v.version} />}
-      <OfferFields v={v} errors={state?.errors ?? {}} banks={banks} history={history} sources={review ? (sources ?? {}) : null} />
+      <OfferFields v={v} errors={state?.errors ?? {}} banks={banks} origins={origins} history={history} sources={review ? (sources ?? {}) : null} />
       <ActionBar>
         <Button type="submit" disabled={saving}>
           {saving ? t.common.saving : submitText}
@@ -75,19 +92,34 @@ export function OfferForm({
   );
 }
 
-/** The fields the app can work out when they are left empty. */
-type CalculatedKey = "indexValue" | "spread" | "fixedRate" | "tan" | "installment" | "installmentAfter" | "taeg" | "mtic";
+/** The fields the app can work out when they are left empty (the commissions: the law's most). */
+type CalculatedKey =
+  | "indexValue"
+  | "spread"
+  | "fixedRate"
+  | "tan"
+  | "installment"
+  | "installmentAfter"
+  | "taeg"
+  | "mtic"
+  | "earlyRepaymentFixed"
+  | "earlyRepaymentVariable";
+
+/** The commissions on paying early: a bank's above the law's most is warned about as such. */
+const LAW_CAPPED: readonly CalculatedKey[] = ["earlyRepaymentFixed", "earlyRepaymentVariable"];
 
 function OfferFields({
   v,
   errors,
   banks,
+  origins,
   history,
   sources,
 }: {
   v: OfferValues;
   errors: OfferErrors;
   banks: string[];
+  origins: string[];
   history: EuriborHistory;
   /** Null outside a review. */
   sources: Record<string, string> | null;
@@ -98,6 +130,8 @@ function OfferFields({
   const [rateType, setRateType] = useState<RateType>(RATE_TYPES.find((r) => r === v.rateType) ?? "variable");
   const [costs, setCosts] = useState(v.costs);
   const [conditions, setConditions] = useState(v.conditions);
+  const [perks, setPerks] = useState(v.perks);
+  const m = t.mortgage;
   const applies = RATE_FIELDS[rateType];
 
   // The ECB's Euribor for the index on the simulation's date (today when it is empty), as saving does.
@@ -106,7 +140,7 @@ function OfferFields({
   const ecb = rateType === "fixed" ? null : euriborOn(history, rateIndex, madeOn);
 
   // What the app works out from what is typed so far.
-  const figures = offerFigures({ ...values, rateType, costs });
+  const figures = offerFigures({ ...values, rateType, costs, perks });
   const resolved = figures ? resolveOffer(figures, ecb?.value ?? null) : null;
 
   const set = (key: keyof OfferValues) => (ev: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
@@ -119,7 +153,8 @@ function OfferFields({
   const source = (key: string) => {
     if (!sources) return undefined;
     if (sources[key]) return t.mortgage.inDocument(sources[key]);
-    const sent = key === "costs" ? v.costs.length > 0 : key === "conditions" ? v.conditions.length > 0 : String(v[key as keyof OfferValues] ?? "").trim() !== "";
+    const rows = { costs: v.costs, conditions: v.conditions, perks: v.perks }[key];
+    const sent = rows ? rows.length > 0 : String(v[key as keyof OfferValues] ?? "").trim() !== "";
     return sent ? undefined : t.mortgage.notInDocument;
   };
 
@@ -152,12 +187,15 @@ function OfferFields({
     const shown = figure?.calculated && figure.value != null ? figure.value : null;
     const expected = values[key].trim() ? figure?.expected : undefined;
     const format = (n: number) => (unit === "€" ? fieldNumber(t, n) : fieldNumber(t, n, 3));
+    const law = LAW_CAPPED.includes(key);
+    const differs = (n: number) =>
+      key === "earlyRepaymentVariable" ? f.noVariableFee : (law ? f.aboveLaw : f.differs)(unit === "€" ? formatEuros(t, n) : formatPercent(t, n));
     const hint =
       shown != null ? (
         why
       ) : expected != null ? (
         <>
-          <span className="text-warning">{f.differs(unit === "€" ? formatEuros(t, expected) : formatPercent(t, expected))}</span>{" "}
+          <span className="text-warning">{differs(expected)}</span>{" "}
           <button
             type="button"
             className="text-brand focus-visible:ring-ring/50 rounded-sm font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-3"
@@ -166,7 +204,7 @@ function OfferFields({
               document.getElementById(key)?.focus();
             }}
           >
-            {f.useApp}
+            {law ? f.useLaw : f.useApp}
           </button>
         </>
       ) : undefined;
@@ -218,6 +256,28 @@ function OfferFields({
             ))}
           </datalist>
         </Field>
+        {/* Who gave it: the bank itself or an intermediary, free text with the ones already used. */}
+        <Field id="origin" label={f.origin} error={err("origin", true).error} hint={f.originHint} source={source("origin")}>
+          <Input
+            id="origin"
+            name="origin"
+            list="origins"
+            defaultValue={v.origin}
+            maxLength={ORIGIN_MAX}
+            autoComplete="off"
+            autoCapitalize="words"
+            enterKeyHint="next"
+            {...err("origin", true).invalid}
+          />
+          <datalist id="origins">
+            {origins.map((o) => (
+              <option key={o} value={o} />
+            ))}
+          </datalist>
+        </Field>
+      </div>
+
+      <div className="grid gap-5 sm:grid-cols-2">
         <Field id="receivedOn" label={f.receivedOn} error={err("receivedOn").error} source={source("receivedOn")}>
           <Input
             id="receivedOn"
@@ -314,6 +374,12 @@ function OfferFields({
         {calculated("mtic", f.mtic, "€", c.mtic)}
       </div>
 
+      {/* Paying early: the commission of each stretch of the rate there is. */}
+      <div className="grid gap-5 sm:grid-cols-2">
+        {applies.fixed && calculated("earlyRepaymentFixed", f.earlyRepaymentFixed, "%", c.earlyRepaymentFixed)}
+        {applies.index && calculated("earlyRepaymentVariable", f.earlyRepaymentVariable, "%", c.earlyRepaymentVariable)}
+      </div>
+
       <Field id="validUntil" label={f.validUntil} error={err("validUntil").error} source={source("validUntil")} className="sm:max-w-[calc(50%-0.625rem)]">
         <Input id="validUntil" name="validUntil" type="date" defaultValue={v.validUntil} min="2020-01-01" max="2100-12-31" {...err("validUntil").invalid} />
       </Field>
@@ -379,46 +445,150 @@ function OfferFields({
         )}
       </fieldset>
 
-      {/* What the bank asks for, one per row. */}
-      <fieldset className="grid min-w-0 gap-2">
-        <legend className="mb-1.5 text-sm leading-none font-medium">{f.conditions}</legend>
-        {conditions.map((c, i) => (
-          <div key={i} className="grid gap-1">
-            <div className="grid grid-cols-[1fr_auto] items-start gap-2">
+      {/* What the bank asks for: one box per condition, with its kind, the bank's details, whether
+          there is no loan without it or it lowers the rate and, then, by how many points. */}
+      <fieldset className="relative grid min-w-0 gap-3">
+        <legend className="float-left text-sm leading-none font-medium">{f.conditions}</legend>
+        <HelpPopover label={m.conditionsHelpLabel} className="absolute -top-[15px] -right-3">
+          {m.conditionsHelp}
+        </HelpPopover>
+        {conditions.map((c, i) => {
+          const change = (patch: Partial<ConditionValues>) => setConditions(conditions.map((x, k) => (k === i ? { ...x, ...patch } : x)));
+          const error = errors[`condition.${i}`];
+          const forRate = c.required !== "loan";
+          return (
+            <div key={i} className="border-line grid gap-2 rounded-lg border p-3">
+              <div className="grid grid-cols-[1fr_auto] items-start gap-2">
+                <NativeSelect
+                  name={`condition.${i}.kind`}
+                  aria-label={`${f.conditionKind} ${i + 1}`}
+                  value={c.kind}
+                  onChange={(ev) => change({ kind: ev.target.value })}
+                  aria-invalid={Boolean(error)}
+                  aria-describedby={error ? `condition-${i}-error` : undefined}
+                >
+                  <option value="">{f.chooseKind}</option>
+                  {CONDITION_KINDS.map((k) => (
+                    <option key={k} value={k}>
+                      {m.conditionKinds[k]}
+                    </option>
+                  ))}
+                </NativeSelect>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={f.removeCondition(i + 1)}
+                  onClick={() => setConditions(conditions.filter((_, k) => k !== i))}
+                >
+                  <X aria-hidden />
+                </Button>
+              </div>
               <Input
-                name={`condition.${i}`}
-                aria-label={`${f.conditions} ${i + 1}`}
-                value={c}
-                onChange={(ev) => setConditions(conditions.map((x, k) => (k === i ? ev.target.value : x)))}
+                name={`condition.${i}.detail`}
+                aria-label={`${f.conditionDetail} ${i + 1}`}
+                value={c.detail}
+                onChange={(ev) => change({ detail: ev.target.value })}
                 maxLength={CONDITION_MAX}
                 placeholder={f.conditionPlaceholder}
                 autoCapitalize="sentences"
-                aria-invalid={Boolean(errors[`condition.${i}`])}
-                aria-describedby={errors[`condition.${i}`] ? `condition-${i}-error` : undefined}
+                aria-invalid={Boolean(error)}
               />
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label={f.removeCondition(i + 1)}
-                onClick={() => setConditions(conditions.filter((_, k) => k !== i))}
-              >
+              <SegmentedChoice
+                name={`condition.${i}.required`}
+                label={`${f.conditionRequired} ${i + 1}`}
+                hideLabel
+                value={forRate ? "rate" : "loan"}
+                onChange={(r) => change({ required: r })}
+                options={(["loan", "rate"] as const).map((r) => ({ value: r, text: f.requiredOptions[r] }))}
+              />
+              {forRate && (
+                <div className="grid grid-cols-[1fr_8rem] items-center gap-2">
+                  <Label htmlFor={`condition-${i}-rateIncrease`} className="font-normal">
+                    {f.rateIncrease}
+                  </Label>
+                  <UnitInput
+                    id={`condition-${i}-rateIncrease`}
+                    name={`condition.${i}.rateIncrease`}
+                    unit={f.pointsUnit}
+                    value={c.rateIncrease}
+                    onChange={(ev) => change({ rateIncrease: ev.target.value })}
+                    placeholder="0"
+                    className="pr-16"
+                    aria-invalid={Boolean(error)}
+                  />
+                </div>
+              )}
+              {error && (
+                <p id={`condition-${i}-error`} className="text-negative text-sm">
+                  {error}
+                </p>
+              )}
+            </div>
+          );
+        })}
+        {errors.conditions && <p className="text-negative text-sm">{errors.conditions}</p>}
+        {source("conditions") && <SourceLine>{source("conditions")}</SourceLine>}
+        {conditions.length < OFFER_ROWS_MAX && (
+          <Button type="button" variant="ghost" className="text-brand -ml-4 justify-self-start" onClick={() => setConditions([...conditions, { ...EMPTY_CONDITION }])}>
+            <Plus aria-hidden />
+            {f.addCondition}
+          </Button>
+        )}
+      </fieldset>
+
+      {/* What the bank offers: a sentence and, for money at the deed, its amount. */}
+      <fieldset className="relative grid min-w-0 gap-3">
+        <legend className="float-left text-sm leading-none font-medium">{f.perks}</legend>
+        <HelpPopover label={m.perksHelpLabel} className="absolute -top-[15px] -right-3">
+          {m.perksHelp}
+        </HelpPopover>
+        {/* The sentence gets the whole width (it is longer than a cost's name), the amount goes under it. */}
+        {perks.map((p, i) => (
+          <div key={i} className="border-line grid gap-2 rounded-lg border p-3">
+            <div className="grid grid-cols-[1fr_auto] items-start gap-2">
+              <Input
+                name={`perk.${i}.text`}
+                aria-label={`${f.perkText} ${i + 1}`}
+                value={p.text}
+                onChange={(ev) => setPerks(perks.map((x, k) => (k === i ? { ...x, text: ev.target.value } : x)))}
+                maxLength={PERK_MAX}
+                placeholder={f.perkPlaceholder}
+                autoCapitalize="sentences"
+                aria-invalid={Boolean(errors[`perk.${i}`])}
+                aria-describedby={errors[`perk.${i}`] ? `perk-${i}-error` : undefined}
+              />
+              <Button type="button" variant="ghost" size="icon" aria-label={f.removePerk(i + 1)} onClick={() => setPerks(perks.filter((_, k) => k !== i))}>
                 <X aria-hidden />
               </Button>
             </div>
-            {errors[`condition.${i}`] && (
-              <p id={`condition-${i}-error`} className="text-negative text-sm">
-                {errors[`condition.${i}`]}
+            <div className="grid grid-cols-[1fr_8rem] items-center gap-2">
+              <Label htmlFor={`perk-${i}-atDeed`} className="font-normal">
+                {f.perkAtDeed}
+              </Label>
+              <UnitInput
+                id={`perk-${i}-atDeed`}
+                name={`perk.${i}.atDeed`}
+                unit="€"
+                value={p.atDeed}
+                onChange={(ev) => setPerks(perks.map((x, k) => (k === i ? { ...x, atDeed: ev.target.value } : x)))}
+                placeholder={t.expenseForm.amountPlaceholder}
+                aria-invalid={Boolean(errors[`perk.${i}`])}
+              />
+            </div>
+            {errors[`perk.${i}`] && (
+              <p id={`perk-${i}-error`} className="text-negative text-sm">
+                {errors[`perk.${i}`]}
               </p>
             )}
           </div>
         ))}
-        {errors.conditions && <p className="text-negative text-sm">{errors.conditions}</p>}
-        {source("conditions") && <SourceLine>{source("conditions")}</SourceLine>}
-        {conditions.length < OFFER_ROWS_MAX && (
-          <Button type="button" variant="ghost" className="text-brand -ml-4 justify-self-start" onClick={() => setConditions([...conditions, ""])}>
+        {errors.perks && <p className="text-negative text-sm">{errors.perks}</p>}
+        {source("perks") && <SourceLine>{source("perks")}</SourceLine>}
+        {perks.length < OFFER_ROWS_MAX && (
+          <Button type="button" variant="ghost" className="text-brand -ml-4 justify-self-start" onClick={() => setPerks([...perks, { text: "", atDeed: "" }])}>
             <Plus aria-hidden />
-            {f.addCondition}
+            {f.addPerk}
           </Button>
         )}
       </fieldset>

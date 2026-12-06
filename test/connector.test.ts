@@ -32,7 +32,12 @@ const MIXED: OfferInput = {
     { name: "Avaliação", amount: 300 },
     { name: "Registos", amount: 250 },
   ],
-  conditions: ["Domiciliar o ordenado"],
+  conditions: [
+    { kind: "salary", detail: "dos dois titulares", required: true },
+    { kind: "lifeInsurance", required: false, rateIncrease: 0.25 },
+  ],
+  perks: [{ text: "Cashback de 1 000 € na escritura", atDeed: 1000 }],
+  earlyRepaymentFixed: 2,
   note: "Simulação de teste",
   sources: { spread: "Spread: 0,85%" },
 };
@@ -65,7 +70,13 @@ describe("connector: from Claude's fields to an offer", () => {
         { name: "Avaliação", amount: 300 },
         { name: "Registos", amount: 250 },
       ],
-      conditions: ["Domiciliar o ordenado"],
+      conditions: [
+        { kind: "salary", detail: "dos dois titulares", required: true, rateIncrease: null },
+        { kind: "lifeInsurance", detail: "", required: false, rateIncrease: 0.25 },
+      ],
+      perks: [{ text: "Cashback de 1 000 € na escritura", atDeed: 1000 }],
+      earlyRepaymentFixed: 2,
+      earlyRepaymentVariable: null,
       note: "Simulação de teste",
     });
   });
@@ -131,7 +142,7 @@ describe("connector: checks sent back to Claude", () => {
     if (!r.ok) throw new Error("invalid");
     const { differs, calculated } = offerChecks(resolveOffer(r.offer, 2.5));
     expect(differs).toEqual([{ field: "installment", bank: 650, app: 682.72 }]);
-    expect(calculated.map((c) => c.field)).toEqual(["installmentAfter", "mtic", "loanStampDuty"]);
+    expect(calculated.map((c) => c.field)).toEqual(["installmentAfter", "mtic", "earlyRepaymentVariable", "loanStampDuty"]);
   });
 });
 
@@ -161,16 +172,28 @@ async function rpc(fetcher: (r: Request) => Promise<Response>, body: unknown, he
 }
 
 describe("connector: the MCP server", () => {
-  it("offers the two tools, one of them read only", async () => {
+  it("offers five tools: three read only, one to add and one to change", async () => {
     const handler = createMcpHandler(() => connectorServer("https://app.example"));
     const { json } = await rpc(handler.fetch, { jsonrpc: "2.0", id: 1, method: "tools/list" });
     const tools: { name: string; annotations?: { readOnlyHint?: boolean }; inputSchema: { properties: Record<string, unknown>; required?: string[] } }[] =
       json.result.tools;
-    expect(tools.map((x) => x.name)).toEqual(["list_mortgage_simulations", "add_mortgage_simulation"]);
-    expect(tools[0].annotations?.readOnlyHint).toBe(true);
-    expect(tools[1].annotations?.readOnlyHint).toBe(false);
-    expect(tools[1].inputSchema.required).toEqual(["bank", "amount", "termMonths", "rateType"]);
-    expect(Object.keys(tools[1].inputSchema.properties)).toContain("sources");
+    expect(tools.map((x) => x.name)).toEqual([
+      "list_mortgage_simulations",
+      "get_mortgage_simulation",
+      "get_mortgage_simulation_document",
+      "add_mortgage_simulation",
+      "update_mortgage_simulation",
+    ]);
+    expect(tools.map((x) => x.annotations?.readOnlyHint)).toEqual([true, true, true, false, false]);
+    expect(tools[1].inputSchema.required).toEqual(["id"]);
+    expect(tools[2].inputSchema.required).toEqual(["id", "documentId"]);
+    expect(tools[3].inputSchema.required).toEqual(["bank", "amount", "termMonths", "rateType"]);
+    expect(Object.keys(tools[3].inputSchema.properties)).toEqual(
+      expect.arrayContaining(["sources", "conditions", "perks", "earlyRepaymentFixed", "origin", "documentText"]),
+    );
+    // A change needs only the id: every other field is optional.
+    expect(tools[4].inputSchema.required).toEqual(["id"]);
+    expect(Object.keys(tools[4].inputSchema.properties)).toEqual(expect.arrayContaining(["id", "bank", "conditions", "perks", "sources", "origin", "documentText"]));
   });
 });
 
@@ -196,6 +219,6 @@ describe("connector: the endpoint", () => {
     vi.stubEnv("MCP_SECRET", "s3cret-for-tests");
     const { status, json } = await rpc(POST, list, { "x-api-key": "s3cret-for-tests" });
     expect(status).toBe(200);
-    expect(json.result.tools).toHaveLength(2);
+    expect(json.result.tools).toHaveLength(5);
   });
 });

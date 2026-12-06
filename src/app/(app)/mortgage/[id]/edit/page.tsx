@@ -5,11 +5,11 @@ import { OfferForm } from "@/components/offer-form";
 import type { MortgageOffer } from "@/db/schema";
 import { getT } from "@/i18n/server";
 import type { Messages } from "@/i18n/config";
-import { getOffer, listBanks, userNames } from "@/lib/data";
+import { getOffer, listBanks, listOrigins, userNames } from "@/lib/data";
 import { getEuriborHistory } from "@/lib/euribor-store";
 import { toInputAmount } from "@/lib/format";
 import { dayOf } from "@/lib/months";
-import type { OfferValues } from "@/lib/offer-validation";
+import { originSuggestions, type OfferValues } from "@/lib/offer-validation";
 import { DeleteOffer } from "./delete-offer";
 import { requireUser } from "@/lib/auth";
 
@@ -23,6 +23,7 @@ function toValues(t: Messages, o: MortgageOffer): OfferValues {
   const inYears = o.termMonths % 12 === 0;
   return {
     bank: o.bank,
+    origin: o.origin,
     receivedOn: o.receivedOn ?? dayOf(o.createdAt),
     validUntil: o.validUntil ?? "",
     amount: text(o.amount),
@@ -41,19 +42,23 @@ function toValues(t: Messages, o: MortgageOffer): OfferValues {
     insuranceMonthly: text(o.insuranceMonthly),
     otherMonthly: text(o.otherMonthly),
     mtic: text(o.mtic),
+    earlyRepaymentFixed: text(o.earlyRepaymentFixed),
+    earlyRepaymentVariable: text(o.earlyRepaymentVariable),
     note: o.note,
     version: o.updatedAt.toISOString(),
     costs: o.upfrontCosts.map((c) => ({ name: c.name, amount: toInputAmount(t, c.amount) })),
-    conditions: o.conditions,
+    conditions: o.conditions.map((c) => ({ kind: c.kind, detail: c.detail, required: c.required ? "loan" : "rate", rateIncrease: text(c.rateIncrease) })),
+    perks: o.perks.map((p) => ({ text: p.text, atDeed: text(p.atDeed) })),
   };
 }
 
 export default async function EditOfferPage({ params }: PageProps<"/mortgage/[id]/edit">) {
   await requireUser();
-  const [t, offer, banks, names, history] = await Promise.all([
+  const [t, offer, banks, origins, names, history] = await Promise.all([
     getT(),
     params.then(({ id }) => getOffer(Number(id))),
     listBanks(),
+    listOrigins(),
     userNames(),
     getEuriborHistory(),
   ]);
@@ -67,6 +72,7 @@ export default async function EditOfferPage({ params }: PageProps<"/mortgage/[id
         action={updateOffer.bind(null, offer.id)}
         submitText={review ? t.mortgage.confirmOffer : t.common.save}
         banks={banks}
+        origins={originSuggestions(t, origins)}
         initial={toValues(t, offer)}
         history={history}
         review={review}

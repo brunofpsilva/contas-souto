@@ -3,6 +3,7 @@ import {
   boolean,
   char,
   check,
+  customType,
   date,
   index,
   integer,
@@ -20,10 +21,14 @@ import {
   BANK_MAX,
   CATEGORIES,
   DESCRIPTION_MAX,
+  DOCUMENT_NAME_MAX,
   NOTE_MAX,
   OFFER_SOURCES,
   OFFER_STATUSES,
+  ORIGIN_MAX,
   PAYEE_MAX,
+  type OfferCondition,
+  type OfferPerk,
   RATE_INDEXES,
   RATE_TYPES,
   ROOM_NAME_MAX,
@@ -40,6 +45,9 @@ export const rateTypeEnum = pgEnum("rate_type", RATE_TYPES);
 export const rateIndexEnum = pgEnum("rate_index", RATE_INDEXES);
 
 const now = () => timestamp({ withTimezone: true }).notNull().defaultNow();
+
+/** Bytes, as Node gives and takes them (postgres.js reads bytea into a Buffer). */
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
 
 /** Who has signed in to the app (updated on every sign-in). Used to show names instead of emails. */
 export const users = pgTable("users", {
@@ -195,6 +203,8 @@ export const mortgageOffers = pgTable(
   {
     id: integer().primaryKey().generatedAlwaysAsIdentity(),
     bank: varchar({ length: BANK_MAX }).notNull(),
+    /** Who gave the simulation: "Banco" or a credit intermediary's name; empty when not said. */
+    origin: varchar({ length: ORIGIN_MAX }).notNull().default(""),
     status: offerStatusEnum().notNull().default("active"),
     source: offerSourceEnum().notNull().default("manual"),
     /** When the bank made the simulation; its Euribor is the average of the month before. */
@@ -232,15 +242,36 @@ export const mortgageOffers = pgTable(
     mtic: numeric({ precision: 14, scale: 2, mode: "number" }),
     /** Costs paid at the deed (stamp duty, valuation, fees…). */
     upfrontCosts: jsonb().$type<{ name: string; amount: number }[]>().notNull().default([]),
-    /** What the bank asks for (salary account, card, insurance with the bank…). */
-    conditions: jsonb().$type<string[]>().notNull().default([]),
+    /** What the bank asks for (salary account, card, insurance with the bank…), by kind. */
+    conditions: jsonb("offer_conditions").$type<OfferCondition[]>().notNull().default([]),
+    /**
+     * The conditions as plain sentences, before they had a kind: no longer read or written (their
+     * rows were copied to `offer_conditions`). The column goes in a later migration, once no
+     * deployed version reads it.
+     */
+    legacyConditions: jsonb("conditions").$type<string[]>().notNull().default([]),
+    /** What the bank offers (cashback, the deed paid…); an amount at the deed lowers what is paid there. */
+    perks: jsonb().$type<OfferPerk[]>().notNull().default([]),
+    /**
+     * Commission on paying part of the loan early, in percent of what is paid, as the bank states
+     * it: in the fixed-rate years and in the variable-rate ones. Null: the law's (src/lib/mortgage.ts).
+     */
+    earlyRepaymentFixed: numeric({ precision: 6, scale: 3, mode: "number" }),
+    earlyRepaymentVariable: numeric({ precision: 6, scale: 3, mode: "number" }),
     /** Read by Claude: the sentence each field came from, by field name. */
     sources: jsonb().$type<Record<string, string>>(),
+    /**
+     * Read by Claude: the document the simulation came from, as Claude transcribed it, so another
+     * chat can check the simulation against it without the file (the file itself is in offer_documents).
+     */
+    documentText: text(),
     note: varchar({ length: NOTE_MAX }).notNull().default(""),
     createdBy: text().references(() => users.email),
     createdAt: now(),
     updatedBy: text().references(() => users.email),
     updatedAt: now(),
+    /** When Claude last changed it (the connector); null once it is saved in the app. */
+    claudeEditedAt: timestamp({ withTimezone: true }),
   },
   (t) => [
     check("mortgage_offers_amount_positive", sql`${t.amount} > 0`),
@@ -249,6 +280,28 @@ export const mortgageOffers = pgTable(
     // At most one offer feeds the forecast.
     uniqueIndex("mortgage_offers_one_chosen").on(t.status).where(sql`${t.status} = 'chosen'`),
   ],
+);
+
+/**
+ * The files a simulation came from (a bank's PDF, prints), attached in the app: kept so a later chat
+ * with Claude can check the simulation against them. Gone with the simulation.
+ */
+export const offerDocuments = pgTable(
+  "offer_documents",
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    offerId: integer()
+      .notNull()
+      .references(() => mortgageOffers.id, { onDelete: "cascade" }),
+    name: varchar({ length: DOCUMENT_NAME_MAX }).notNull(),
+    /** One of DOCUMENT_TYPES, told by the file's first bytes. */
+    type: varchar({ length: 40 }).notNull(),
+    size: integer().notNull(),
+    data: bytea().notNull(),
+    createdBy: text().references(() => users.email),
+    createdAt: now(),
+  },
+  (t) => [index("offer_documents_offer_idx").on(t.offerId)],
 );
 
 /** Euribor from the ECB: the average of the daily rates of each month (%), by index. */
@@ -308,3 +361,4 @@ export type Settings = typeof settings.$inferSelect;
 export type Sync = typeof syncs.$inferSelect;
 export type User = typeof users.$inferSelect;
 export type MortgageOffer = typeof mortgageOffers.$inferSelect;
+export type OfferDocument = typeof offerDocuments.$inferSelect;
