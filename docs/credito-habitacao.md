@@ -83,9 +83,9 @@ CRÉDITO
 │ │ Falta pagar (i)       225 000 €   │ │
 │ └───────────────────────────────────┘ │
 │ Simulações                            │
-│ ┌───────────┬───────────┬───────────┐ │
-│ │▓▓Mensal▓▓▓│ À cabeça  │   Total   │ │
-│ └───────────┴───────────┴───────────┘ │
+│ ┌──────────┬────────────┬───────────┐ │
+│ │▓▓Mensal▓▓│Na escritura│   Total   │ │
+│ └──────────┴────────────┴───────────┘ │
 │ ┌───────────────────────────────────┐ │
 │ │ Banco A               ◆ Melhor  › │ │
 │ │ Mista 3 anos · Euribor 6M         │ │
@@ -108,12 +108,13 @@ CRÉDITO
 ```
 
 - **Compra da casa** é um resumo: o que falta pagar na escritura (preço − sinal + impostos), com o crédito e dinheiro próprio. Edita-se em `/mortgage/house`; ao gravar, volta-se aqui.
-- Cada simulação é um cartão que abre a sua página: por mês (e, numa mista, a partir de quando muda), e os três números da comparação. Os critérios e o "◆ Melhor" ficam para o PR 3.
-- Três critérios: **Mensal** (prestação, seguros e custos mensais obrigatórios), **À cabeça** (resto do preço e custos na escritura), **Total** (MTIC). Cada simulação mostra a diferença para a melhor.
+- Cada simulação é um cartão que abre a sua página: por mês (e, numa mista, a partir de quando muda), e os três números da comparação.
+- Três critérios: **Mensal** (prestação, seguros e custos mensais obrigatórios), **Na escritura** (resto do preço, impostos e custos na escritura), **Total** (MTIC). O critério fica no endereço (`?sort=deed`, `?sort=total`; sem nada, Mensal), para voltar à mesma ordem. Só aparecem com duas simulações ou mais fora de «Por rever».
+- Concorrem ao "◆ Melhor" as simulações ativas ou escolhida e dentro da validade. Precisa de duas com valor; empatadas (ao euro, como se mostram), são todas "Melhor"; todas iguais, nenhuma. As outras que concorrem mostram a diferença para a melhor ("+13 €/mês"); para o leitor de ecrã, "13 €/mês a mais do que a melhor".
 - "Melhor" usa a cor da marca e um ícone, nunca verde: o verde é só "Chega para tudo".
-- Avisos âmbar, um por linha no máximo: montante ou prazo diferentes da maioria, simulação caducada, faltam 7 dias ou menos para caducar.
-- Simulações «Por rever» aparecem no topo, com a etiqueta e sem entrar na ordenação.
-- A partir de 768 px, "Comparar" abre a tabela: uma coluna por banco, uma linha por atributo, o melhor de cada linha marcado.
+- Ordem: «Por rever» no topo, com a etiqueta e sem entrar na ordenação (por banco); depois as válidas, as caducadas, as recusadas e as arquivadas, cada grupo da melhor para a pior. O Início e o conector usam a mesma ordem, por Mensal.
+- Avisos âmbar, um por cartão no máximo, por esta ordem: simulação caducada; faltam 7 dias ou menos para caducar; montante diferente da maioria; prazo diferente da maioria. A maioria conta só as simulações em jogo e válidas; sem um valor mais comum (por exemplo, duas simulações com montantes diferentes), todas têm o aviso, porque a comparação não é entre iguais. A validade continua por baixo quando o aviso não é sobre ela.
+- A partir de 768 px, "Comparar" abre a tabela (`/mortgage/compare`): uma coluna por banco, pela ordem da lista e com as mesmas etiquetas, uma linha por atributo, o melhor de cada linha marcado com "◆" na cor da marca (só entre as que concorrem, e só onde menos é melhor). A linha do critério escolhido tem fundo. Os avisos ficam na célula a que dizem respeito (montante, prazo, validade). Com muitos bancos, a tabela desliza para o lado e a coluna dos nomes fica.
 
 ### 4.2 Nova simulação e Rever
 
@@ -214,7 +215,8 @@ Acrescenta ao do `redesenho-ux.md`.
 | **Prestação** | O valor mensal do crédito, sem seguros. Só se usa no crédito. | (nas despesas é "Pagamento") |
 | **Pagamento** | Cada parte de uma despesa paga em várias vezes. | Prestação, parcela |
 | **Por mês** | Prestação, seguros e outros custos mensais obrigatórios. | Custo mensal real |
-| **Na escritura** | Resto do preço mais custos na escritura. | À cabeça (só no segmento) |
+| **Na escritura** | Resto do preço, impostos na compra e custos na escritura. Também o nome do critério da lista. | À cabeça |
+| **Melhor** | A simulação que ganha pelo critério escolhido, entre as válidas e confirmadas. Cor da marca e "◆". | Recomendada, vencedora |
 | **Resto do preço** | Preço − sinal − montante do crédito. Nunca negativo. | Entrada |
 | **Compra da casa** | Preço, sinal e IMT Jovem. | |
 | **Calculado** | Valor que a app tira dos outros, num campo deixado em branco. Nas listas leva "≈". | Estimado, automático |
@@ -339,8 +341,8 @@ Cada PR deixa a app a funcionar e passa `typecheck`, `lint` e `test`. Textos sem
 |---|---|---|---|---|
 | 0 | "Pagamento" nas despesas e este documento | XS | Nenhum | #16 |
 | 1 | Compra da casa com IMT e Imposto do Selo, tabela das simulações, Nova simulação com os campos calculados, lista em `/mortgage`, cartão no Início | M | Baixo | #17, #18 (Euribor do BCE), #19 (página da simulação) |
-| 2 | Conector: `/api/mcp`, duas ferramentas, «Por rever» e ecrã Rever. Apaga a coluna `settings.reference_euribor`. | S–M | Médio | |
-| 3 | Ordenação por Mensal, Na escritura e Total, avisos na lista, Comparar no desktop (a Euribor +1 ponto já está na página da simulação) | M | Médio | |
+| 2 | Conector: `/api/mcp`, duas ferramentas, «Por rever» e ecrã Rever. Apaga a coluna `settings.reference_euribor`. | S–M | Médio | #21 (apaga a coluna), #22 |
+| 3 | Ordenação por Mensal, Na escritura e Total, avisos na lista, Comparar no desktop (a Euribor +1 ponto já está na página da simulação) | M | Médio | #23 |
 | 4 | Escolher simulação → previsão: pagamentos "Do crédito", gasto mensal, "Com esta simulação", aviso sem crédito | M | Alto | |
 
 As contas do crédito e os impostos entraram no 1, para escrever menos em cada simulação. O conector vem a seguir, para as simulações que já chegaram entrarem pelo Claude. O 4 vem no fim.

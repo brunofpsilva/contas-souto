@@ -15,7 +15,6 @@ import {
   perMonth,
   rateSummary,
   resolveOffer,
-  sortOffers,
   type OfferFigures,
 } from "@/lib/mortgage";
 import { annuity, aprc, balanceAfter, loanStampDuty } from "@/lib/mortgage-math";
@@ -212,22 +211,11 @@ describe("validateHousePurchase", () => {
   });
 });
 
-const row = (bank: string, perMonth: number | null, status: "review" | "active" | "chosen" | "rejected" | "archived" = "active") => ({
-  bank,
-  status,
-  perMonth,
-});
-
 describe("offers", () => {
   test("per month adds insurance and other costs", () => {
     expect(perMonth(812.4, { insuranceMonthly: 30.25, otherMonthly: 3.5 })).toBe(846.15);
     expect(perMonth(800, { insuranceMonthly: null, otherMonthly: null })).toBe(800);
     expect(perMonth(null, { insuranceMonthly: 30, otherMonthly: null })).toBeNull();
-  });
-
-  test("to review first, then cheapest per month, rejected and archived last", () => {
-    const list = sortOffers([row("C", 900, "rejected"), row("B", 850), row("F", null), row("A", 840), row("D", 700, "review"), row("E", 600, "archived")]);
-    expect(list.map((o) => o.bank)).toEqual(["D", "A", "B", "F", "C", "E"]);
   });
 
   test("rate summary", () => {
@@ -257,6 +245,7 @@ describe("offers", () => {
     // Editing goes back to the simulation it came from.
     expect(routeOf("/mortgage/12/edit")).toMatchObject({ title: "editOffer", tab: "/", parent: "/mortgage/12" });
     expect(routeOf("/mortgage/house")).toMatchObject({ title: "housePurchase", parent: "/mortgage" });
+    expect(routeOf("/mortgage/compare")).toMatchObject({ title: "compareOffers", tab: "/", parent: "/mortgage" });
     expect(routeOf("/mortgage/house/edit").title).toBeNull();
   });
 });

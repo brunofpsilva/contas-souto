@@ -2,7 +2,7 @@
 // offer costs and in which order they are shown (docs/credito-habitacao.md, section 6).
 // The bank's figures always win; the app's own result only fills the gaps or warns.
 import type { Messages } from "@/i18n/config";
-import type { OfferStatus, RateIndex, RateType } from "./domain";
+import type { RateIndex, RateType } from "./domain";
 import { euriborOn, type EuriborHistory } from "./euribor";
 import { purchaseTaxes } from "./house-taxes";
 import { annuity, aprc, balanceAfter, loanStampDuty } from "./mortgage-math";
@@ -254,17 +254,19 @@ export function perMonth(installment: number | null, o: { insuranceMonthly: numb
   return installment == null ? null : round2(installment + (o.insuranceMonthly ?? 0) + (o.otherMonthly ?? 0));
 }
 
-/** Where each status goes in the list: offers to review first, rejected and archived last. */
-const STATUS_ORDER: Record<OfferStatus, number> = { review: 0, chosen: 1, active: 1, rejected: 2, archived: 3 };
-
-/** Offers to review first, then the cheapest per month (without a monthly figure, last); ties by bank name. */
-export function sortOffers<T extends { status: OfferStatus; bank: string; perMonth: number | null }>(offers: readonly T[]): T[] {
-  return [...offers].sort(
-    (a, b) =>
-      STATUS_ORDER[a.status] - STATUS_ORDER[b.status] ||
-      (a.perMonth ?? Infinity) - (b.perMonth ?? Infinity) ||
-      a.bank.localeCompare(b.bank),
-  );
+/**
+ * What the list and the comparison show of an offer: its figures, per month, from which year and
+ * how much per month after the fixed years (mixed), and what is paid at the deed.
+ */
+export function offerSummary(o: OfferFigures, euribor: number | null, house: House) {
+  const resolved = resolveOffer(o, euribor);
+  const after = offerPhases(o, resolved)[1] ?? null;
+  return {
+    resolved,
+    perMonth: perMonth(resolved.installment.value, o),
+    after: after && { year: (after.from - 1) / 12 + 1, perMonth: perMonth(after.installment.value, o), calculated: after.installment.calculated },
+    deed: atDeed(o, resolved, house),
+  };
 }
 
 /** "Variável 12M", "Mista 5 anos", "Fixa". */

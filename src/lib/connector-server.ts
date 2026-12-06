@@ -8,7 +8,9 @@ import { messagesFor } from "@/i18n/config";
 import { cleanSources, offerChecks, offerInputSchema, toOfferValues, type OfferInput } from "./connector";
 import { getSettings, listBanks, listOffers } from "./data";
 import { getEuriborHistory, simulationEuribor } from "./euribor-store";
-import { offerEuribor, perMonth, resolveOffer, sortOffers } from "./mortgage";
+import { offerEuribor, perMonth, resolveOffer } from "./mortgage";
+import { dayOf } from "./months";
+import { sortOffers } from "./offer-ranking";
 import { validateOffer } from "./offer-validation";
 import { knownSpelling } from "./validation";
 
@@ -48,7 +50,11 @@ export function connectorServer(appUrl: string): McpServer {
       const r = resolveOffer(o, offerEuribor(o, history));
       return { o, r, perMonth: perMonth(r.installment.value, o) };
     });
-    const sorted = sortOffers(rows.map((x) => ({ ...x, status: x.o.status, bank: x.o.bank })));
+    const sorted = sortOffers(
+      rows.map((x) => ({ ...x, status: x.o.status, bank: x.o.bank, validUntil: x.o.validUntil })),
+      (x) => x.perMonth,
+      dayOf(new Date()),
+    );
     return answer({
       house: { price: settings.housePrice, depositPaid: settings.depositPaid, imtJovemShare: settings.youngBuyerShare },
       simulations: sorted.map(({ o, r, perMonth }) => ({
@@ -104,7 +110,7 @@ export function connectorServer(appUrl: string): McpServer {
     {
       title: "List mortgage simulations",
       description:
-        "Lists the mortgage simulations saved in Contas Souto, those to review first and then the cheapest per month, with their status and main figures; " +
+        "Lists the mortgage simulations saved in Contas Souto, those to review first, then the valid ones from the cheapest per month, then the expired ones, with their status and main figures; " +
         "and the house purchase (price, deposit already paid, the part with IMT Jovem). Figures the app worked out are marked in `calculated`.",
       annotations: { readOnlyHint: true, openWorldHint: false },
     },

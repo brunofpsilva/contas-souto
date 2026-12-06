@@ -44,6 +44,7 @@ const ROUTES: [RegExp, RouteEntry][] = [
   [/^\/mortgage$/, { title: "mortgage", tab: "/", parent: "/" }],
   [/^\/mortgage\/new$/, { title: "newOffer", tab: "/", parent: "/mortgage" }],
   [/^\/mortgage\/house$/, { title: "housePurchase", tab: "/", parent: "/mortgage" }],
+  [/^\/mortgage\/compare$/, { title: "compareOffers", tab: "/", parent: "/mortgage" }],
   [/^\/mortgage\/\d+$/, { title: "offer", tab: "/", parent: "/mortgage" }],
   [/^\/mortgage\/\d+\/edit$/, { title: "editOffer", tab: "/", parent: (path) => path.replace(/\/edit$/, "") }],
 ];

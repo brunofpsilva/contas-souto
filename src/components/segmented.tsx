@@ -13,17 +13,20 @@ const SELECTED = "bg-surface text-ink shadow-segment";
 export function SegmentedLinks({
   label,
   options,
+  scroll,
   className,
 }: {
   /** Name of the group for screen readers, for example "Filter expenses". */
   label: string;
   options: { href: string; text: string; active: boolean }[];
+  /** False keeps the page where it is (segments in the middle of a page). */
+  scroll?: boolean;
   className?: string;
 }) {
   return (
     <nav aria-label={label} className={cn(TRACK, className)}>
       {options.map((o) => (
-        <Link key={o.href} href={o.href} aria-current={o.active ? "page" : undefined} className={TARGET}>
+        <Link key={o.href} href={o.href} scroll={scroll} aria-current={o.active ? "page" : undefined} className={TARGET}>
           <span className={cn(PILL, o.active && SELECTED, "group-focus-visible/segment:ring-ring/50 group-focus-visible/segment:ring-3")}>
             {o.text}
           </span>
