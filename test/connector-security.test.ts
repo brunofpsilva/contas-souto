@@ -27,8 +27,15 @@ describe("security: what a document read by Claude can't do", () => {
   it("loses control and invisible characters (NUL, bidi overrides, zero-width), not line breaks", () => {
     expect(plainText("Banco\u0000 A‮​")).toBe("Banco A");
     expect(plainText("linha 1\nlinha 2")).toBe("linha 1\nlinha 2");
-    const v = toOfferValues({ ...FIXED, bank: "Banco‮ A", note: "a\u0000b", conditions: ["c​d"], upfrontCosts: [{ name: "e\u0007f", amount: 1 }] });
-    expect([v.bank, v.note, v.conditions[0], v.costs[0].name]).toEqual(["Banco A", "ab", "cd", "ef"]);
+    const v = toOfferValues({
+      ...FIXED,
+      bank: "Banco‮ A",
+      note: "a\u0000b",
+      conditions: [{ kind: "other", detail: "c​d", required: false }],
+      perks: [{ text: "g‮h" }],
+      upfrontCosts: [{ name: "e\u0007f", amount: 1 }],
+    });
+    expect([v.bank, v.note, v.conditions[0].detail, v.perks[0].text, v.costs[0].name]).toEqual(["Banco A", "ab", "cd", "gh", "ef"]);
     expect(cleanSources({ spread: "Spread‮: 0,85%" })).toEqual({ spread: "Spread: 0,85%" });
   });
 
@@ -71,9 +78,9 @@ describe("security: the endpoint", () => {
     expect(res.status).toBe(400);
   });
 
-  it("refuses bodies bigger than a simulation", async () => {
+  it("refuses bodies bigger than a simulation with its transcription", async () => {
     vi.stubEnv("MCP_SECRET", "s3cret-for-tests");
-    const res = await post({ jsonrpc: "2.0", id: 1, method: "tools/list", params: { pad: "a".repeat(70 * 1024) } }, { "mcp-protocol-version": "2025-06-18" });
+    const res = await post({ jsonrpc: "2.0", id: 1, method: "tools/list", params: { pad: "a".repeat(200 * 1024) } }, { "mcp-protocol-version": "2025-06-18" });
     expect(res.status).toBe(413);
   });
 

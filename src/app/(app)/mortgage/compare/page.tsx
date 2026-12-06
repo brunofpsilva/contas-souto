@@ -10,13 +10,14 @@ import { getT } from "@/i18n/server";
 import { requireUser } from "@/lib/auth";
 import { getSettings, listOffers } from "@/lib/data";
 import { ensureEuribor } from "@/lib/euribor-store";
-import { formatPercent, shortDate } from "@/lib/format";
-import { offerEuribor, offerSummary, rateLine, type Figure } from "@/lib/mortgage";
+import { fieldNumber, formatPercent, shortDate } from "@/lib/format";
+import { offerEuribor, offerOrigin, offerSummary, rateLine, type Figure } from "@/lib/mortgage";
 import { dayOf } from "@/lib/months";
 import {
   CRITERIA,
   criterionOf,
   criterionValue,
+  groupByBank,
   inPlay,
   isComparable,
   markBest,
@@ -48,8 +49,8 @@ interface Row {
 }
 
 /**
- * The simulations still in play side by side, from md up: one column per bank, in the list's
- * order, one row per attribute, the best of each row marked (among the valid confirmed ones).
+ * The simulations still in play side by side, from md up: one column per simulation, a bank's side
+ * by side under its name, in the list's order (docs/credito-habitacao.md, section 4.1), one row per attribute, the best of each row marked (among the valid confirmed ones).
  * Warnings sit in the cell they are about (docs/credito-habitacao.md, section 4.1).
  */
 export default async function ComparePage({ searchParams }: PageProps<"/mortgage/compare">) {
@@ -62,8 +63,13 @@ export default async function ComparePage({ searchParams }: PageProps<"/mortgage
   const live = offers.filter(inPlay);
   const history = await ensureEuribor(live.filter((o) => o.referenceEuribor == null).map((o) => o.receivedOn ?? dayOf(o.createdAt)));
   const rows = live.map((o) => ({ ...o, ...offerSummary(o, offerEuribor(o, history), settings) }));
-  const ranked = rankOffers(rows, (o) => criterionValue(criterion, o), today);
+  // The list's order, by bank: a bank's simulations next to each other.
+  const banks = groupByBank(rankOffers(rows, (o) => criterionValue(criterion, o), today), (r) => r.offer.bank);
+  const ranked = banks.flatMap((g) => g.offers);
   const cols = ranked.map((r) => r.offer);
+  // The first column of each bank after the first: a line before it.
+  const starts = new Set(banks.slice(1).map((g) => g.offers[0].offer.id));
+  const startLine = (id: number) => starts.has(id) && "border-l";
   const eligible = cols.map((o) => isComparable(o, today));
   const warnings = offerWarnings(rows, today);
 
@@ -171,6 +177,8 @@ export default async function ComparePage({ searchParams }: PageProps<"/mortgage
           ]
         : []),
       { label: m.offerCosts, values: cols.map((o) => o.resolved.upfrontTotal), cells: cols.map((o) => euros(o.resolved.upfrontTotal)) },
+      // What the perks are worth at the deed comes off (more is better, so no "best" here).
+      ...(any((o) => o.deed.perks > 0) ? [{ label: m.perks, cells: cols.map((o) => (o.deed.perks > 0 ? euros(-o.deed.perks) : "—")) }] : []),
       { label: m.atDeed, values: cols.map((o) => o.deed.total), cells: cols.map((o) => euros(o.deed.total)), strong: true, criterion: "deed" },
     ],
     [
@@ -182,6 +190,27 @@ export default async function ComparePage({ searchParams }: PageProps<"/mortgage
         strong: true,
         criterion: "total",
       },
+      // Paying early: the commission of each stretch of the rate (the law's most when the bank didn't say).
+      ...(any((o) => o.rateType !== "variable")
+        ? [
+            {
+              label: f.earlyRepaymentFixed,
+              values: cols.map((o) => o.resolved.earlyRepaymentFixed.value),
+              decimals: 3,
+              cells: cols.map((o) => (o.rateType === "variable" ? "—" : percent(o.resolved.earlyRepaymentFixed))),
+            },
+          ]
+        : []),
+      ...(any((o) => o.rateType !== "fixed")
+        ? [
+            {
+              label: f.earlyRepaymentVariable,
+              values: cols.map((o) => o.resolved.earlyRepaymentVariable.value),
+              decimals: 3,
+              cells: cols.map((o) => (o.rateType === "fixed" ? "—" : percent(o.resolved.earlyRepaymentVariable))),
+            },
+          ]
+        : []),
     ],
     [
       {
@@ -199,7 +228,31 @@ export default async function ComparePage({ searchParams }: PageProps<"/mortgage
                 o.conditions.length ? (
                   <ul key={o.id} className="grid gap-1">
                     {o.conditions.map((c, i) => (
-                      <li key={i}>{c}</li>
+                      <li key={i} className="grid">
+                        <span>{c.kind === "other" ? c.detail : m.conditionKinds[c.kind]}</span>
+                        <span className="text-ink-muted text-sm">
+                          {c.required ? f.requiredOptions.loan : c.rateIncrease != null ? m.points(fieldNumber(t, c.rateIncrease, 3)) : f.requiredOptions.rate}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  "—"
+                ),
+              ),
+            },
+          ]
+        : []),
+      ...(any((o) => o.perks.length > 0)
+        ? [
+            {
+              label: m.perks,
+              wrap: true,
+              cells: cols.map((o) =>
+                o.perks.length ? (
+                  <ul key={o.id} className="grid gap-1">
+                    {o.perks.map((p, i) => (
+                      <li key={i}>{p.text}</li>
                     ))}
                   </ul>
                 ) : (
@@ -220,27 +273,43 @@ export default async function ComparePage({ searchParams }: PageProps<"/mortgage
       <Card className="relative overflow-x-auto">
         <table className="w-full border-separate border-spacing-0 tabular-nums">
           <caption className="sr-only">{m.compareCaption}</caption>
+          {/* The labels, then one group of columns per bank, so its name heads its simulations. */}
+          <colgroup />
+          {banks.map((g) => (
+            <colgroup key={g.bank} span={g.offers.length} />
+          ))}
           <thead>
             <tr>
-              <td className="bg-card sticky left-0 z-10" />
+              <td rowSpan={2} className="bg-card sticky left-0 z-10" />
+              {banks.map((g, n) => (
+                <th key={g.bank} scope="colgroup" colSpan={g.offers.length} className={cn("border-line px-3 pt-3 text-left font-normal", n > 0 && "border-l")}>
+                  <span className="flex items-center gap-2">
+                    <BankLogo bank={g.bank} size="sm" />
+                    <span className="min-w-0 text-lg font-semibold wrap-break-word">{g.bank}</span>
+                  </span>
+                </th>
+              ))}
+            </tr>
+            <tr>
               {ranked.map(({ offer: o, best }) => (
-                <th key={o.id} scope="col" className="min-w-44 p-3 text-left align-bottom font-normal">
+                <th key={o.id} scope="col" className={cn("border-line min-w-44 px-3 pt-2 pb-3 text-left align-bottom font-normal", startLine(o.id))}>
                   <span className="grid justify-items-start gap-1">
-                    <span className="flex flex-wrap gap-1">
-                      {best && <BestBadge>{m.best}</BestBadge>}
-                      {(o.status === "review" || o.status === "chosen") && (
-                        <Badge variant={o.status === "review" ? "warning" : "neutral"}>{m.statuses[o.status]}</Badge>
-                      )}
-                    </span>
-                    <span className="flex items-center gap-2">
-                      <BankLogo bank={o.bank} size="sm" />
-                      <Link
-                        href={`/mortgage/${o.id}`}
-                        className="focus-visible:ring-ring/50 min-w-0 rounded-sm text-lg font-semibold wrap-break-word underline-offset-4 outline-none hover:underline focus-visible:ring-3"
-                      >
-                        {o.bank}
-                      </Link>
-                    </span>
+                    {(best || o.status === "review" || o.status === "chosen") && (
+                      <span className="flex flex-wrap gap-1">
+                        {best && <BestBadge>{m.best}</BestBadge>}
+                        {(o.status === "review" || o.status === "chosen") && (
+                          <Badge variant={o.status === "review" ? "warning" : "neutral"}>{m.statuses[o.status]}</Badge>
+                        )}
+                      </span>
+                    )}
+                    {/* Where it came from and when: what tells a bank's simulations apart. */}
+                    <Link
+                      href={`/mortgage/${o.id}`}
+                      className="focus-visible:ring-ring/50 min-w-0 rounded-sm text-sm font-medium wrap-break-word underline-offset-4 outline-none hover:underline focus-visible:ring-3"
+                    >
+                      <span className="sr-only">{o.bank}: </span>
+                      {offerOrigin(t, o)}
+                    </Link>
                   </span>
                 </th>
               ))}
@@ -259,7 +328,7 @@ export default async function ComparePage({ searchParams }: PageProps<"/mortgage
                       <span className={sorted || row.strong ? "font-medium" : "text-ink-muted"}>{row.label}</span>
                     </th>
                     {row.cells.map((c, i) => (
-                      <td key={cols[i].id} className={cn(cell, row.wrap ? "max-w-64 wrap-break-word" : "whitespace-nowrap", row.strong && "font-semibold")}>
+                      <td key={cols[i].id} className={cn(cell, startLine(cols[i].id), row.wrap ? "max-w-64 wrap-break-word" : "whitespace-nowrap", row.strong && "font-semibold")}>
                         {best?.[i] ? (
                           <span className="text-brand inline-flex items-center gap-1.5">
                             <BestMark />

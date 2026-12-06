@@ -1,15 +1,24 @@
 "use server";
 
-import { and, eq, ne } from "drizzle-orm";
+import { and, count, eq, ne } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db, schema } from "@/db";
 import { getT } from "@/i18n/server";
 import { requireUser } from "@/lib/auth";
-import { listBanks } from "@/lib/data";
-import { isRowId } from "@/lib/domain";
+import { listBanks, listOrigins } from "@/lib/data";
+import { isRowId, OFFER_DOCUMENTS_MAX } from "@/lib/domain";
 import { simulationEuribor } from "@/lib/euribor-store";
-import { readOfferForm, validateHousePurchase, validateOffer, type HousePurchase, type OfferErrors, type OfferValues } from "@/lib/offer-validation";
+import { checkDocument, documentName } from "@/lib/offer-documents";
+import {
+  originSuggestions,
+  readOfferForm,
+  validateHousePurchase,
+  validateOffer,
+  type HousePurchase,
+  type OfferErrors,
+  type OfferValues,
+} from "@/lib/offer-validation";
 import { knownSpelling } from "@/lib/validation";
 
 export type OfferFormState = {
@@ -33,6 +42,7 @@ export async function createOffer(_previous: OfferFormState, form: FormData): Pr
   const r = validateOffer(values, t, euribor);
   if (!r.ok) return { errors: r.errors, values };
   r.offer.bank = knownSpelling(r.offer.bank, await listBanks());
+  r.offer.origin = knownSpelling(r.offer.origin, originSuggestions(t, await listOrigins()));
 
   await db
     .insert(o)
@@ -51,6 +61,7 @@ export async function updateOffer(id: number, _previous: OfferFormState, form: F
   const r = validateOffer(values, t, euribor);
   if (!r.ok) return { errors: r.errors, values };
   r.offer.bank = knownSpelling(r.offer.bank, await listBanks());
+  r.offer.origin = knownSpelling(r.offer.origin, originSuggestions(t, await listOrigins()));
 
   const outcome = await db.transaction(async (tx) => {
     // Locked until the end; changed since the form was loaded: saving would undo that change.
@@ -60,7 +71,8 @@ export async function updateOffer(id: number, _previous: OfferFormState, form: F
     const status = now.status === "review" ? "active" : now.status;
     await tx
       .update(o)
-      .set({ ...r.offer, receivedOn, referenceEuribor: euribor, status, updatedBy: me.email, updatedAt: new Date() })
+      // Saved in the app: no longer "changed by Claude".
+      .set({ ...r.offer, receivedOn, referenceEuribor: euribor, status, updatedBy: me.email, updatedAt: new Date(), claudeEditedAt: null })
       .where(eq(o.id, id));
     return "saved";
   });
@@ -121,6 +133,58 @@ export async function stopUsingOffer(id: number): Promise<ChoiceResult> {
   if (!isRowId(id)) return { ok: false, message: t.common.somethingWrong };
   await db.update(o).set({ status: "active" }).where(and(eq(o.id, id), eq(o.status, "chosen")));
   revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+/** Only an error comes back: once attached, the page shows the file. */
+export type DocumentState = { error: string } | null;
+
+const d = schema.offerDocuments;
+
+/**
+ * Attaches a file the simulation came from (the bank's PDF, a print), for a later chat with Claude
+ * to check the simulation against it: a PDF or an image, told by its first bytes, at most
+ * OFFER_DOCUMENTS_MAX per simulation (docs/credito-habitacao.md, section 8).
+ */
+export async function attachOfferDocument(offerId: number, _previous: DocumentState, form: FormData): Promise<DocumentState> {
+  const me = await requireUser();
+  const t = await getT();
+  if (!isRowId(offerId)) return { error: t.common.somethingWrong };
+  const file = form.get("file");
+  if (!(file instanceof File)) return { error: t.validation.documentMissing };
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const check = checkDocument(bytes, t);
+  if (!check.ok) return { error: check.error };
+
+  const outcome = await db.transaction(async (tx) => {
+    // The simulation locked until the end: two files at once can't go past the most.
+    const [offer] = await tx.select({ id: o.id }).from(o).where(eq(o.id, offerId)).for("update");
+    if (!offer) return "gone";
+    const [{ attached }] = await tx.select({ attached: count() }).from(d).where(eq(d.offerId, offerId));
+    if (attached >= OFFER_DOCUMENTS_MAX) return "full";
+    await tx.insert(d).values({
+      offerId,
+      name: documentName(file.name, check.type, t.mortgage.documentFallback),
+      type: check.type,
+      size: bytes.length,
+      data: Buffer.from(bytes),
+      createdBy: me.email,
+    });
+    return "saved";
+  });
+  if (outcome === "gone") return { error: t.mortgage.gone };
+  if (outcome === "full") return { error: t.validation.documentsTooMany(OFFER_DOCUMENTS_MAX) };
+  revalidatePath(`/mortgage/${offerId}`);
+  return null;
+}
+
+/** Takes a file off a simulation. */
+export async function deleteOfferDocument(offerId: number, id: number): Promise<ChoiceResult> {
+  await requireUser();
+  const t = await getT();
+  if (!isRowId(offerId) || !isRowId(id)) return { ok: false, message: t.common.somethingWrong };
+  await db.delete(d).where(and(eq(d.id, id), eq(d.offerId, offerId)));
+  revalidatePath(`/mortgage/${offerId}`);
   return { ok: true };
 }
 

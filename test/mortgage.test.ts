@@ -18,7 +18,7 @@ import {
   type OfferFigures,
 } from "@/lib/mortgage";
 import { annuity, aprc, balanceAfter, loanStampDuty } from "@/lib/mortgage-math";
-import { EMPTY_OFFER, offerFigures, readOfferForm, validateHousePurchase, validateOffer, type OfferValues } from "@/lib/offer-validation";
+import { EMPTY_CONDITION, EMPTY_OFFER, offerFigures, readOfferForm, validateHousePurchase, validateOffer, type OfferValues } from "@/lib/offer-validation";
 import { routeOf } from "@/lib/routes";
 import { parseAmount, parsePercent } from "@/lib/validation";
 
@@ -62,8 +62,16 @@ describe("readOfferForm", () => {
       ["cost.1.amount", "300"],
       ["cost.0.name", "Imposto do selo"],
       ["cost.0.amount", "1 080"],
-      ["condition.1", "Cartão"],
-      ["condition.0", "Ordenado"],
+      ["condition.1.kind", "card"],
+      ["condition.1.required", "rate"],
+      ["condition.1.rateIncrease", "0,1"],
+      ["condition.0.kind", "salary"],
+      ["condition.0.detail", "Dos dois"],
+      ["condition.0.required", "loan"],
+      // A form from before the conditions had a kind: the sentence is its detail.
+      ["condition.2", "Subscrever um PPR"],
+      ["perk.0.text", "Cashback"],
+      ["perk.0.atDeed", "1 000"],
       ["unknown", "x"],
     ]);
     expect(v.bank).toBe("Banco A");
@@ -71,7 +79,12 @@ describe("readOfferForm", () => {
       { name: "Imposto do selo", amount: "1 080" },
       { name: "Avaliação", amount: "300" },
     ]);
-    expect(v.conditions).toEqual(["Ordenado", "Cartão"]);
+    expect(v.conditions).toEqual([
+      { kind: "salary", detail: "Dos dois", required: "loan", rateIncrease: "" },
+      { kind: "card", detail: "", required: "rate", rateIncrease: "0,1" },
+      { kind: "", detail: "Subscrever um PPR", required: "", rateIncrease: "" },
+    ]);
+    expect(v.perks).toEqual([{ text: "Cashback", atDeed: "1 000" }]);
     expect(v).not.toHaveProperty("unknown");
   });
 });
@@ -124,8 +137,9 @@ describe("validateOffer", () => {
     [{ amount: "0" }, "amount", pt.validation.amountPositive],
     [{ term: "51" }, "term", pt.validation.termInvalid(50)],
     [{ term: "2,5" }, "term", pt.validation.termInvalid(50)],
-    [{ spread: "45" }, "spread", pt.validation.rateInvalid(0)],
-    [{ spread: "-1" }, "spread", pt.validation.rateInvalid(0)],
+    [{ spread: "45" }, "spread", pt.validation.rateInvalid(0, 30)],
+    [{ spread: "-1" }, "spread", pt.validation.rateInvalid(0, 30)],
+    [{ rateType: "fixed", fixedRate: "3", earlyRepaymentFixed: "12" }, "earlyRepaymentFixed", pt.validation.rateInvalid(0, 10)],
     [{ validUntil: "2026-02-30" }, "validUntil", pt.validation.dateInvalid],
     [{ installment: "-5" }, "installment", pt.validation.amountPositive],
     [{ installment: "0" }, "installment", pt.validation.amountPositive],
@@ -163,15 +177,21 @@ describe("validateOffer", () => {
           { name: "", amount: "" },
           { name: "", amount: "300" },
         ],
-        conditions: ["  Domiciliar  o ordenado ", ""],
+        conditions: [{ ...EMPTY_CONDITION, kind: "salary", detail: "  dos  dois " }, { ...EMPTY_CONDITION }],
       }),
       pt,
     );
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.errors).toEqual({ "cost.2": pt.validation.costNameRequired });
 
-    const fixed = validateOffer(offer({ costs: [{ name: "Imposto do selo", amount: "1 080" }], conditions: ["  Domiciliar  o ordenado ", ""] }), pt);
-    expect(fixed).toMatchObject({ ok: true, offer: { upfrontCosts: [{ name: "Imposto do selo", amount: 1080 }], conditions: ["Domiciliar o ordenado"] } });
+    const fixed = validateOffer(
+      offer({ costs: [{ name: "Imposto do selo", amount: "1 080" }], conditions: [{ ...EMPTY_CONDITION, kind: "salary", detail: "  dos  dois " }, { ...EMPTY_CONDITION }] }),
+      pt,
+    );
+    expect(fixed).toMatchObject({
+      ok: true,
+      offer: { upfrontCosts: [{ name: "Imposto do selo", amount: 1080 }], conditions: [{ kind: "salary", detail: "dos dois", required: false, rateIncrease: null }] },
+    });
   });
 
   test("messages follow the language", () => {
@@ -313,6 +333,9 @@ const figures = (fields: Partial<OfferFigures>): OfferFigures => ({
   otherMonthly: null,
   mtic: null,
   upfrontCosts: [],
+  perks: [],
+  earlyRepaymentFixed: null,
+  earlyRepaymentVariable: null,
   ...fields,
 });
 
@@ -408,17 +431,22 @@ describe("offer view", () => {
     const r = resolveOffer(figures({ amount: 200000, spread: 0.85, upfrontCosts: [{ name: "Avaliação", amount: 300 }] }), 2.45);
     expect(r.upfrontTotal).toBe(1500); // 300 + stamp duty on the loan, 1 200
     // IMT Jovem on the whole house, below the limit: no taxes.
-    expect(atDeed({ amount: 200000 }, r, { housePrice: 250000, depositPaid: 25000, youngBuyerShare: 1 })).toEqual({ rest: 25000, taxes: 0, total: 26500 });
+    expect(atDeed({ amount: 200000, perks: [] }, r, { housePrice: 250000, depositPaid: 25000, youngBuyerShare: 1 })).toEqual({ rest: 25000, taxes: 0, perks: 0, total: 26500 });
     const taxes = purchaseTaxes(250000, 0);
-    expect(atDeed({ amount: 200000 }, r, { housePrice: 250000, depositPaid: 25000, youngBuyerShare: 0 })).toEqual({
+    expect(atDeed({ amount: 200000, perks: [] }, r, { housePrice: 250000, depositPaid: 25000, youngBuyerShare: 0 })).toEqual({
       rest: 25000,
       taxes: Math.round((taxes.imt + taxes.stampDuty) * 100) / 100,
+      perks: 0,
       total: Math.round((26500 + taxes.imt + taxes.stampDuty) * 100) / 100,
     });
     // A loan bigger than what is missing leaves nothing to pay of the price.
-    expect(atDeed({ amount: 240000 }, r, { housePrice: 250000, depositPaid: 25000, youngBuyerShare: 1 }).rest).toBe(0);
+    expect(atDeed({ amount: 240000, perks: [] }, r, { housePrice: 250000, depositPaid: 25000, youngBuyerShare: 1 }).rest).toBe(0);
     // Without the house price: only the offer's costs.
-    expect(atDeed({ amount: 200000 }, r, { housePrice: null, depositPaid: 25000, youngBuyerShare: 1 })).toEqual({ rest: null, taxes: null, total: 1500 });
+    expect(atDeed({ amount: 200000, perks: [] }, r, { housePrice: null, depositPaid: 25000, youngBuyerShare: 1 })).toEqual({ rest: null, taxes: null, perks: 0, total: 1500 });
+    // The perks' value at the deed comes off, never below zero.
+    const cashback = [{ text: "Cashback", atDeed: 2000 }, { text: "Cartão sem anuidade", atDeed: null }];
+    expect(atDeed({ amount: 200000, perks: cashback }, r, { housePrice: 250000, depositPaid: 25000, youngBuyerShare: 1 })).toMatchObject({ perks: 2000, total: 24500 });
+    expect(atDeed({ amount: 200000, perks: cashback }, r, { housePrice: null, depositPaid: null, youngBuyerShare: 1 }).total).toBe(0);
   });
 
   test("first years: the fixed ones on a mixed rate, five otherwise", () => {
@@ -558,6 +586,9 @@ describe("offerEuribor", () => {
       otherMonthly: null,
       mtic: null,
       upfrontCosts: [],
+      perks: [],
+      earlyRepaymentFixed: null,
+      earlyRepaymentVariable: null,
     };
     const september = resolveOffer(figures, offerEuribor(saved, HISTORY));
     const october = resolveOffer(figures, offerEuribor({ ...saved, receivedOn: "2026-11-02" }, HISTORY));

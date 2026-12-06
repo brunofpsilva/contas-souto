@@ -2,10 +2,11 @@
 // offer costs and in which order they are shown (docs/credito-habitacao.md, section 6).
 // The bank's figures always win; the app's own result only fills the gaps or warns.
 import type { Messages } from "@/i18n/config";
-import type { RateIndex, RateType } from "./domain";
+import type { OfferCondition, OfferPerk, RateIndex, RateType } from "./domain";
 import { euriborOn, type EuriborHistory } from "./euribor";
 import { purchaseTaxes } from "./house-taxes";
-import { annuity, aprc, balanceAfter, loanStampDuty } from "./mortgage-math";
+import { amortize, annuity, aprc, balanceAfter, COMMISSION_STAMP_DUTY, loanStampDuty, type RatePhase } from "./mortgage-math";
+import { shortDate } from "./format";
 import { dayOf } from "./months";
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -28,7 +29,20 @@ export interface OfferFigures {
   otherMonthly: number | null;
   mtic: number | null;
   upfrontCosts: { name: string; amount: number }[];
+  /** What the bank offers; an amount at the deed lowers what is paid there. */
+  perks: OfferPerk[];
+  /** Commission on paying early, in percent: in the fixed-rate years and in the variable ones. */
+  earlyRepaymentFixed: number | null;
+  earlyRepaymentVariable: number | null;
 }
+
+/**
+ * The most a bank can charge for paying part of a home loan early, in percent of what is paid
+ * (Decreto-Lei 74-A/2017, article 23): 2 % while the rate is fixed. While it is variable, nothing:
+ * the Orçamento do Estado for 2027, passed on 24 Nov 2026, ends the commission from 2027 (the 0,5 %
+ * of 2026 was its maximum before). The stamp duty on the commission is added on top.
+ */
+export const EARLY_REPAYMENT_MAX = { fixed: 2, variable: 0 } as const;
 
 /**
  * One figure of an offer: the bank's, or the app's when the bank gave none (`calculated`). When
@@ -56,6 +70,12 @@ export interface ResolvedOffer {
   loanStampDuty: number | null;
   /** Costs at the deed, the stamp duty on the loan included. */
   upfrontTotal: number;
+  /**
+   * Commission on paying early in the fixed years (fixed and mixed rates) and in the variable ones
+   * (variable and mixed): the bank's, or the law's most. A bank's above the law's has it in `expected`.
+   */
+  earlyRepaymentFixed: Figure;
+  earlyRepaymentVariable: Figure;
 }
 
 const NONE: Figure = { value: null, calculated: false };
@@ -150,7 +170,15 @@ export function resolveOffer(o: OfferFigures, euribor: number | null): ResolvedO
     mtic: pick(o.mtic, appMtic, (a) => a * 0.02),
     loanStampDuty: stamp,
     upfrontTotal,
+    earlyRepaymentFixed: o.rateType === "variable" ? NONE : upToLaw(o.earlyRepaymentFixed, EARLY_REPAYMENT_MAX.fixed),
+    earlyRepaymentVariable: o.rateType === "fixed" ? NONE : upToLaw(o.earlyRepaymentVariable, EARLY_REPAYMENT_MAX.variable),
   };
+}
+
+/** A commission the law caps: the bank's, warned when above the law's most; without it, the most. */
+function upToLaw(bank: number | null, most: number): Figure {
+  if (bank == null) return { value: most, calculated: true };
+  return bank > most + 1e-9 ? { value: bank, calculated: false, expected: most } : { value: bank, calculated: false };
 }
 
 /**
@@ -214,17 +242,28 @@ export interface House {
   youngBuyerShare: number;
 }
 
+/** What the bank's perks are worth at the deed: money received there, or not paid. */
+export function perksAtDeed(perks: readonly OfferPerk[]): number {
+  return round2(perks.reduce((s, p) => s + (p.atDeed ?? 0), 0));
+}
+
 /**
  * What is paid at the deed with this offer: the rest of the price (price − deposit − loan, never
- * below zero), the purchase taxes and the offer's own costs (the stamp duty on the loan included).
- * Without the house price, only the offer's costs.
+ * below zero), the purchase taxes and the offer's own costs (the stamp duty on the loan included),
+ * less what the bank's perks are worth there (`perks`), never below zero in all. Without the house
+ * price, only the offer's costs and perks.
  */
-export function atDeed(o: Pick<OfferFigures, "amount">, r: Pick<ResolvedOffer, "upfrontTotal">, house: House): { rest: number | null; taxes: number | null; total: number } {
-  if (house.housePrice == null || house.housePrice <= 0) return { rest: null, taxes: null, total: r.upfrontTotal };
+export function atDeed(
+  o: Pick<OfferFigures, "amount" | "perks">,
+  r: Pick<ResolvedOffer, "upfrontTotal">,
+  house: House,
+): { rest: number | null; taxes: number | null; perks: number; total: number } {
+  const perks = perksAtDeed(o.perks);
+  if (house.housePrice == null || house.housePrice <= 0) return { rest: null, taxes: null, perks, total: Math.max(0, round2(r.upfrontTotal - perks)) };
   const rest = Math.max(0, round2(house.housePrice - (house.depositPaid ?? 0) - o.amount));
   const t = purchaseTaxes(house.housePrice, house.youngBuyerShare);
   const taxes = round2(t.imt + t.stampDuty);
-  return { rest, taxes, total: round2(rest + taxes + r.upfrontTotal) };
+  return { rest, taxes, perks, total: Math.max(0, round2(rest + taxes + r.upfrontTotal - perks)) };
 }
 
 /** Years shown in "the first years" of a loan that isn't mixed (the US Loan Estimate uses 5). */
@@ -247,6 +286,81 @@ export function firstYears(o: OfferFigures, r: ResolvedOffer): { years: number; 
     paid: round2(monthly * months),
     principal: round2(o.amount - balanceAfter(o.amount, rate, o.termMonths, months)),
   };
+}
+
+/** The amount of the prepayment examples on a simulation's page. */
+export const PREPAYMENT_EXAMPLE = 20_000;
+
+/** Paying `amount` early at one moment of the loan, and what it is worth either way the bank allows. */
+export interface PrepaymentExample {
+  /** Installments paid before it. */
+  after: number;
+  /** The rate at that moment. */
+  kind: "fixed" | "variable";
+  /** The commission, in percent (the bank's or the law's), and what it costs with its stamp duty. */
+  rate: Figure;
+  fee: number;
+  /** Keeping the end: how much less each installment is, and the interest saved less the commission. */
+  lowerInstallment: { less: number; saved: number };
+  /** Keeping the installment: how many months sooner it ends, and the interest saved less the commission. */
+  shorterTerm: { months: number; saved: number };
+}
+
+/**
+ * Paying `amount` early: on a mixed rate, once in the fixed years (after a year, or half of them
+ * when they are fewer than two) and once as the variable rate starts; on the other rates, after a
+ * year. The rates are the simulation's to the end (its Euribor; insurance is left out), so the
+ * figures are a guide, with "≈". Empty without the rates, or when the loan is too short for it.
+ */
+export function prepaymentExamples(o: OfferFigures, r: ResolvedOffer, amount = PREPAYMENT_EXAMPLE): PrepaymentExample[] {
+  const phases = offerPhases(o, r);
+  if (phases.some((p) => p.rate == null)) return [];
+  const rates: RatePhase[] = phases.map((p) => ({ months: p.to - p.from + 1, rate: p.rate! }));
+  const base = amortize(o.amount, rates);
+  if (!base) return [];
+
+  const moments: { after: number; kind: "fixed" | "variable" }[] =
+    phases.length > 1
+      ? [
+          { after: Math.min(12, Math.floor(phases[0].to / 2)), kind: "fixed" },
+          { after: phases[1].from - 1, kind: "variable" },
+        ]
+      : [{ after: Math.min(12, o.termMonths - 1), kind: phases[0].kind }];
+
+  return moments.flatMap(({ after, kind }): PrepaymentExample[] => {
+    if (after < 1) return [];
+    // What is still owed then: the example can't pay more than that.
+    const now = amortize(o.amount, rates, { after, amount: 0, keep: "installment" });
+    const lower = amortize(o.amount, rates, { after, amount, keep: "installment" });
+    const shorter = amortize(o.amount, rates, { after, amount, keep: "term" });
+    if (!now?.installmentAfter || !lower || lower.installmentAfter == null || !shorter) return [];
+    const rate = kind === "fixed" ? r.earlyRepaymentFixed : r.earlyRepaymentVariable;
+    const fee = round2(((amount * (rate.value ?? 0)) / 100) * (1 + COMMISSION_STAMP_DUTY));
+    return [
+      {
+        after,
+        kind,
+        rate,
+        fee,
+        lowerInstallment: { less: round2(now.installmentAfter - lower.installmentAfter), saved: round2(base.interest - lower.interest - fee) },
+        shorterTerm: { months: base.months - shorter.months, saved: round2(base.interest - shorter.interest - fee) },
+      },
+    ];
+  });
+}
+
+/**
+ * The conditions that only lower the rate, and what the first stretch would cost per month
+ * without them: the rate up by the points the bank gave for each (summed). Null when none has them.
+ */
+export function withoutConditions(
+  o: OfferFigures & { conditions: readonly OfferCondition[] },
+  r: ResolvedOffer,
+): { points: number; perMonth: number | null } | null {
+  const points = round3(o.conditions.reduce((s, c) => s + (!c.required && c.rateIncrease ? c.rateIncrease : 0), 0));
+  if (!(points > 0)) return null;
+  const rate = r.tan.value;
+  return { points, perMonth: rate == null ? null : perMonth(annuity(o.amount, rate + points, o.termMonths), o) };
 }
 
 /** What leaves the accounts every month: installment, insurance and other required costs. */
@@ -281,6 +395,16 @@ export function rateSummary(t: Messages, o: { rateType: RateType; rateIndex: Rat
 export function rateLine(t: Messages, o: { rateType: RateType; rateIndex: RateIndex | null; fixedYears: number | null }): string {
   const summary = rateSummary(t, o);
   return o.rateType === "mixed" && o.rateIndex ? `${summary} · Euribor ${t.mortgage.indexShort[o.rateIndex]}` : summary;
+}
+
+/**
+ * Where a simulation came from and when: "Intermediário X · Simulação de 12 nov", or only the date
+ * when the origin wasn't said. Without a date, the day it was saved, as the form shows it.
+ */
+export function offerOrigin(t: Messages, o: { origin: string; receivedOn: string | null; createdAt: Date }): string {
+  // The date never splits over two lines ("20 nov").
+  const date = shortDate(t, o.receivedOn ?? dayOf(o.createdAt)).replace(/ /g, " ");
+  return [o.origin, t.mortgage.simulatedOn(date)].filter(Boolean).join(" · ");
 }
 
 /** The IMT Jovem share as a key of the texts: none, half or all of the house. */

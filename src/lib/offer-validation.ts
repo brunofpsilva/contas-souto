@@ -2,13 +2,19 @@
 import type { Messages } from "@/i18n/config";
 import {
   BANK_MAX,
+  CONDITION_KINDS,
   CONDITION_MAX,
   COST_NAME_MAX,
   NOTE_MAX,
   OFFER_ROWS_MAX,
+  ORIGIN_MAX,
+  PERK_MAX,
+  RATE_INCREASE_MAX,
   RATE_INDEXES,
   RATE_TYPES,
   TERM_MAX,
+  type OfferCondition,
+  type OfferPerk,
   type RateIndex,
   type RateType,
 } from "./domain";
@@ -19,6 +25,8 @@ import { parseAmount, parsePercent } from "./validation";
 /** An offer as typed in the form (also sent back on errors, so nothing typed is lost). */
 export interface OfferValues {
   bank: string;
+  /** Who gave the simulation: "Banco" or an intermediary. */
+  origin: string;
   /** When the bank made the simulation (YYYY-MM-DD). */
   receivedOn: string;
   validUntil: string;
@@ -39,15 +47,29 @@ export interface OfferValues {
   insuranceMonthly: string;
   otherMonthly: string;
   mtic: string;
+  earlyRepaymentFixed: string;
+  earlyRepaymentVariable: string;
   note: string;
   /** When the offer was last changed (ISO), as the edit form loaded it; empty for a new one. */
   version: string;
   costs: { name: string; amount: string }[];
-  conditions: string[];
+  conditions: ConditionValues[];
+  perks: { text: string; atDeed: string }[];
 }
+
+/** A condition as typed: `required` is "loan" (no loan without it) or "rate" (it lowers the rate). */
+export interface ConditionValues {
+  kind: string;
+  detail: string;
+  required: string;
+  rateIncrease: string;
+}
+
+export const EMPTY_CONDITION: ConditionValues = { kind: "", detail: "", required: "rate", rateIncrease: "" };
 
 export const EMPTY_OFFER: OfferValues = {
   bank: "",
+  origin: "",
   receivedOn: "",
   validUntil: "",
   amount: "",
@@ -66,15 +88,19 @@ export const EMPTY_OFFER: OfferValues = {
   insuranceMonthly: "",
   otherMonthly: "",
   mtic: "",
+  earlyRepaymentFixed: "",
+  earlyRepaymentVariable: "",
   note: "",
   version: "",
   costs: [],
   conditions: [],
+  perks: [],
 };
 
 /** The columns of an offer that the form sets. */
 export interface OfferData {
   bank: string;
+  origin: string;
   receivedOn: string | null;
   validUntil: string | null;
   amount: number;
@@ -92,16 +118,20 @@ export interface OfferData {
   insuranceMonthly: number | null;
   otherMonthly: number | null;
   mtic: number | null;
+  earlyRepaymentFixed: number | null;
+  earlyRepaymentVariable: number | null;
   upfrontCosts: { name: string; amount: number }[];
-  conditions: string[];
+  conditions: OfferCondition[];
+  perks: OfferPerk[];
   note: string;
 }
 
-/** Keys: the field names, and "cost.N" / "condition.N" for the rows. */
+/** Keys: the field names, and "cost.N" / "condition.N" / "perk.N" for the rows. */
 export type OfferErrors = Partial<Record<string, string>>;
 
 const TEXT_FIELDS = [
   "bank",
+  "origin",
   "receivedOn",
   "validUntil",
   "amount",
@@ -120,36 +150,60 @@ const TEXT_FIELDS = [
   "insuranceMonthly",
   "otherMonthly",
   "mtic",
+  "earlyRepaymentFixed",
+  "earlyRepaymentVariable",
   "note",
   "version",
 ] as const satisfies readonly (keyof OfferValues)[];
 
-/** Reads the form: the offer's fields, the rows "cost.N.name|amount" and "condition.N", in the order of N. */
+/**
+ * Reads the form: the offer's fields and the rows "cost.N.name|amount", "condition.N.kind|detail|
+ * required|rateIncrease" and "perk.N.text|atDeed", in the order of N. A bare "condition.N" (a form
+ * from before conditions had a kind) is its detail.
+ */
 export function readOfferForm(entries: Iterable<[string, unknown]>): OfferValues {
-  const v: OfferValues = { ...EMPTY_OFFER, termUnit: "", rateType: "", rateIndex: "", costs: [], conditions: [] };
+  const v: OfferValues = { ...EMPTY_OFFER, termUnit: "", rateType: "", rateIndex: "", costs: [], conditions: [], perks: [] };
   const costs = new Map<number, { name: string; amount: string }>();
-  const conditions = new Map<number, string>();
+  const conditions = new Map<number, ConditionValues>();
+  const perks = new Map<number, { text: string; atDeed: string }>();
   for (const [key, raw] of entries) {
     const value = String(raw ?? "");
     const cost = /^cost\.(\d{1,3})\.(name|amount)$/.exec(key);
-    const condition = /^condition\.(\d{1,3})$/.exec(key);
+    const condition = /^condition\.(\d{1,3})(?:\.(kind|detail|required|rateIncrease))?$/.exec(key);
+    const perk = /^perk\.(\d{1,3})\.(text|atDeed)$/.exec(key);
     if (cost) {
       const n = Number(cost[1]);
       const row = costs.get(n) ?? { name: "", amount: "" };
       row[cost[2] as "name" | "amount"] = value;
       costs.set(n, row);
     } else if (condition) {
-      conditions.set(Number(condition[1]), value);
+      const n = Number(condition[1]);
+      const row = conditions.get(n) ?? { ...EMPTY_CONDITION, required: "" };
+      row[(condition[2] ?? "detail") as keyof ConditionValues] = value;
+      conditions.set(n, row);
+    } else if (perk) {
+      const n = Number(perk[1]);
+      const row = perks.get(n) ?? { text: "", atDeed: "" };
+      row[perk[2] as "text" | "atDeed"] = value;
+      perks.set(n, row);
     } else if ((TEXT_FIELDS as readonly string[]).includes(key)) {
       v[key as (typeof TEXT_FIELDS)[number]] = value;
     }
   }
-  v.costs = [...costs.entries()].sort(([a], [b]) => a - b).map(([, r]) => r);
-  v.conditions = [...conditions.entries()].sort(([a], [b]) => a - b).map(([, c]) => c);
+  const inOrder = <T,>(rows: Map<number, T>) => [...rows.entries()].sort(([a], [b]) => a - b).map(([, r]) => r);
+  v.costs = inOrder(costs);
+  v.conditions = inOrder(conditions);
+  v.perks = inOrder(perks);
   return v;
 }
 
 const isEmpty = (s: string) => !s.trim();
+
+/** The origin field's suggestions: the bank itself first, then the intermediaries already used. */
+export function originSuggestions(t: Messages, used: readonly string[]): string[] {
+  const bank = t.mortgage.form.originBank;
+  return [bank, ...used.filter((o) => o.toLocaleLowerCase(t.intl) !== bank.toLocaleLowerCase(t.intl))];
+}
 
 /** The rate fields that apply to each type; the others are cleared on save. */
 export const RATE_FIELDS: Record<RateType, { index: boolean; spread: boolean; fixed: boolean; years: boolean }> = {
@@ -198,13 +252,13 @@ export function validateOffer(
     return null;
   };
 
-  /** A percentage between `min` and 30, or null when empty. */
-  const rate = (key: (typeof TEXT_FIELDS)[number], min = 0): number | null => {
+  /** A percentage between `min` and `max`, or null when empty. */
+  const rate = (key: (typeof TEXT_FIELDS)[number], min = 0, max = 30): number | null => {
     const text = String(input[key]);
     if (isEmpty(text)) return null;
     const n = parsePercent(text);
-    if (n == null || n < min || n > 30) {
-      errors[key] = v.rateInvalid(min);
+    if (n == null || n < min || n > max) {
+      errors[key] = v.rateInvalid(min, max);
       return null;
     }
     return n;
@@ -238,6 +292,9 @@ export function validateOffer(
   const insuranceMonthly = money("insuranceMonthly", { max: 1e9 });
   const otherMonthly = money("otherMonthly", { max: 1e9 });
   const mtic = money("mtic", { max: 1e12 });
+  // The commissions on paying early: the fixed years' on fixed and mixed rates, the variable ones' on variable and mixed.
+  const earlyRepaymentFixed = applies.fixed ? rate("earlyRepaymentFixed", 0, 10) : null;
+  const earlyRepaymentVariable = applies.index ? rate("earlyRepaymentVariable", 0, 10) : null;
 
   // Rows: an empty row is ignored; a row with only a name or only an amount is an error.
   const upfrontCosts: { name: string; amount: number }[] = [];
@@ -255,22 +312,48 @@ export function validateOffer(
     else upfrontCosts.push({ name, amount: n });
   });
 
-  const conditions: string[] = [];
-  const conditionRows = input.conditions.filter((c) => !isEmpty(c));
-  if (conditionRows.length > OFFER_ROWS_MAX) errors.conditions = v.tooManyRows(OFFER_ROWS_MAX);
+  // Conditions: a row without a kind, a detail or points is empty; one with only a detail is "other".
+  const conditions: OfferCondition[] = [];
+  const emptyCondition = (c: ConditionValues) => isEmpty(c.kind) && isEmpty(c.detail) && isEmpty(c.rateIncrease);
+  if (input.conditions.filter((c) => !emptyCondition(c)).length > OFFER_ROWS_MAX) errors.conditions = v.tooManyRows(OFFER_ROWS_MAX);
   input.conditions.forEach((c, i) => {
-    const text = c.trim().replace(/\s+/g, " ");
-    if (!text) return;
-    if (text.length > CONDITION_MAX) errors[`condition.${i}`] = v.conditionTooLong(CONDITION_MAX);
-    else conditions.push(text);
+    if (emptyCondition(c)) return;
+    const kind = CONDITION_KINDS.find((k) => k === c.kind) ?? "other";
+    const detail = c.detail.trim().replace(/\s+/g, " ");
+    const required = c.required === "loan";
+    const increase = required || isEmpty(c.rateIncrease) ? null : parsePercent(c.rateIncrease);
+    if (kind === "other" && !detail) errors[`condition.${i}`] = v.conditionDetailRequired;
+    else if (detail.length > CONDITION_MAX) errors[`condition.${i}`] = v.conditionTooLong(CONDITION_MAX);
+    else if (!required && !isEmpty(c.rateIncrease) && (increase == null || increase <= 0 || increase > RATE_INCREASE_MAX)) {
+      errors[`condition.${i}`] = v.rateIncreaseInvalid(RATE_INCREASE_MAX);
+    } else conditions.push({ kind, detail, required, rateIncrease: increase });
+  });
+
+  // Perks: a sentence and, if it is money at the deed, its amount.
+  const perks: OfferPerk[] = [];
+  const emptyPerk = (p: { text: string; atDeed: string }) => isEmpty(p.text) && isEmpty(p.atDeed);
+  if (input.perks.filter((p) => !emptyPerk(p)).length > OFFER_ROWS_MAX) errors.perks = v.tooManyRows(OFFER_ROWS_MAX);
+  input.perks.forEach((p, i) => {
+    if (emptyPerk(p)) return;
+    const text = p.text.trim().replace(/\s+/g, " ");
+    const n = isEmpty(p.atDeed) ? null : parseAmount(p.atDeed);
+    if (!text) errors[`perk.${i}`] = v.perkTextRequired;
+    else if (text.length > PERK_MAX) errors[`perk.${i}`] = v.perkTooLong(PERK_MAX);
+    else if (!isEmpty(p.atDeed) && n == null) errors[`perk.${i}`] = v.amountNotNumber;
+    else if (n != null && n < 0) errors[`perk.${i}`] = v.amountNegative;
+    else if (n != null && n >= 1e9) errors[`perk.${i}`] = v.amountTooLarge;
+    else perks.push({ text, atDeed: n || null });
   });
 
   const note = input.note.trim();
   if (note.length > NOTE_MAX) errors.note = v.noteTooLong(NOTE_MAX);
+  const origin = input.origin.trim().replace(/\s+/g, " ");
+  if (origin.length > ORIGIN_MAX) errors.origin = v.originTooLong(ORIGIN_MAX);
 
   if (Object.keys(errors).length) return { ok: false, errors };
   const offer: OfferData = {
     bank,
+    origin,
     receivedOn: made.ok ? made.date : null,
     validUntil: date.ok ? date.date : null,
     amount: amount!,
@@ -288,8 +371,11 @@ export function validateOffer(
     insuranceMonthly,
     otherMonthly,
     mtic,
+    earlyRepaymentFixed,
+    earlyRepaymentVariable,
     upfrontCosts,
     conditions,
+    perks,
     note,
   };
   // Without the installment and without the rate, nothing else can be calculated.
@@ -336,6 +422,12 @@ export function offerFigures(input: OfferValues): OfferFigures | null {
       const n = money(c.amount);
       return !isEmpty(c.name) && n != null ? [{ name: c.name, amount: n }] : [];
     }),
+    perks: input.perks.flatMap((p) => {
+      const n = money(p.atDeed);
+      return !isEmpty(p.text) && n ? [{ text: p.text, atDeed: n }] : [];
+    }),
+    earlyRepaymentFixed: applies.fixed ? num(input.earlyRepaymentFixed, parsePercent) : null,
+    earlyRepaymentVariable: applies.index ? num(input.earlyRepaymentVariable, parsePercent) : null,
   };
 }
 

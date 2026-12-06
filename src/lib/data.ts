@@ -1,7 +1,7 @@
 // Reads shared by the pages.
-import { asc, eq, ne } from "drizzle-orm";
+import { and, asc, count, eq, ne } from "drizzle-orm";
 import { db, schema } from "@/db";
-import type { Expense, MortgageOffer, Payment } from "@/db/schema";
+import type { Expense, MortgageOffer, OfferDocument, Payment } from "@/db/schema";
 import { computeAvailable, markIncluded } from "./accounts";
 import type { BudgetRoom } from "./budget";
 import { isRowId, type Category, type Status } from "./domain";
@@ -99,6 +99,39 @@ export async function listBanks(): Promise<string[]> {
   const o = schema.mortgageOffers;
   const rows = await db.selectDistinct({ bank: o.bank }).from(o).orderBy(asc(o.bank));
   return rows.map((r) => r.bank);
+}
+
+/** Origins of the simulations already used (intermediaries, "Banco"), for the form's suggestions. */
+export async function listOrigins(): Promise<string[]> {
+  const o = schema.mortgageOffers;
+  const rows = await db.selectDistinct({ origin: o.origin }).from(o).where(ne(o.origin, "")).orderBy(asc(o.origin));
+  return rows.map((r) => r.origin);
+}
+
+/** How many files each simulation has attached, by its id (none: not in the map). */
+export async function countOfferDocuments(): Promise<Map<number, number>> {
+  const d = schema.offerDocuments;
+  const rows = await db.select({ offerId: d.offerId, n: count() }).from(d).groupBy(d.offerId);
+  return new Map(rows.map((r) => [r.offerId, r.n]));
+}
+
+/** The files attached to a simulation, without their bytes, in the order they were attached. */
+export async function listOfferDocuments(offerId: number): Promise<Omit<OfferDocument, "data">[]> {
+  if (!isRowId(offerId)) return [];
+  const d = schema.offerDocuments;
+  return db
+    .select({ id: d.id, offerId: d.offerId, name: d.name, type: d.type, size: d.size, createdBy: d.createdBy, createdAt: d.createdAt })
+    .from(d)
+    .where(eq(d.offerId, offerId))
+    .orderBy(asc(d.id));
+}
+
+/** One file of a simulation, with its bytes; null when either id isn't valid or the file is gone. */
+export async function getOfferDocument(offerId: number, id: number): Promise<OfferDocument | null> {
+  if (!isRowId(offerId) || !isRowId(id)) return null;
+  const d = schema.offerDocuments;
+  const [doc] = await db.select().from(d).where(and(eq(d.id, id), eq(d.offerId, offerId))).limit(1);
+  return doc ?? null;
 }
 
 /** Payees already used, by name (for the form's suggestions and to keep one spelling). */

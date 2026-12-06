@@ -27,7 +27,7 @@ A app responde a **"chega o dinheiro até à escritura e ao fim da obra, e quant
 
 - Ler FINE e prints é feito pelo Claude, na app do Claude, com a subscrição, através de um conector. Não há créditos da API nem leitor de documentos dentro da app.
 - Rever, comparar, escolher e ver o efeito na previsão é feito na Contas Souto, que é o sítio comum aos dois e funciona sem o Claude.
-- O Claude só cria simulações «Por rever». Escolher e apagar são sempre um toque na app.
+- O Claude cria simulações «Por rever» e altera as que já existem ([decisão 13](#2-decisões)). Escolher e apagar são sempre um toque na app.
 - Os números que contam na comparação são os do banco (prestação, TAEG, MTIC). As contas da app servem para confirmar, simular a Euribor e calcular a entrada; nunca substituem os números do banco.
 
 ## 2. Decisões
@@ -46,6 +46,13 @@ A app responde a **"chega o dinheiro até à escritura e ao fim da obra, e quant
 | 10 | A Compra da casa calcula o IMT e o Imposto do Selo da compra, com o IMT Jovem (nenhum, metade ou toda a casa; por defeito, toda). Só habitação própria e permanente no Continente. A escritura e os registos dependem de como cada banco faz a escritura (Casa Pronta, documento particular autenticado, notário): entram nos custos na escritura de cada simulação, como vêm na FINE. |
 | 11 | Só se registam as simulações recebidas: sem fases (aprovação, FINE) e sem versões ligadas entre si. Cada simulação nova de um banco fica como mais uma na lista. |
 | 12 | A Euribor vem do BCE, sem nada escrito à mão. Cada simulação tem uma data e guarda a média do mês anterior a essa data, para o seu indexante: uma simulação antiga fica com a Euribor do seu tempo ([secção 6](#6-contas)). |
+| 13 | O Claude altera qualquer simulação, sem mudar o estado: a alteração conta logo, também na escolhida (e na previsão). A página diz "Alterada pelo Claude a 6 dez" até alguém a gravar na app. Decidido a 6 dez 2026. |
+| 14 | As condições dizem do que dependem os valores da simulação: cada uma tem um tipo (ordenado domiciliado, seguro de vida ou multirriscos no banco, cartão de crédito, conta ou pacote, débitos diretos, outra), se é obrigatória (sem ela não há crédito) ou baixa a taxa e, nesse caso, quantos pontos a taxa sobe sem ela. |
+| 15 | As vantagens são o que o banco oferece. As que valem dinheiro na escritura (cashback, escritura paga pelo banco) têm valor: baixa o "Na escritura", a comparação e a previsão. As outras são só texto. |
+| 16 | Amortizar: a comissão de cada período da taxa é a do banco ou, sem ela, o máximo da lei, 2 % na taxa fixa e 0 % na variável (o OE 2027 acaba com ela a partir de 2027), mais 4 % de Imposto do Selo. A página mostra amortizar 20 000 € em cada período, a reduzir a prestação e a reduzir o prazo. |
+| 17 | As simulações agrupam-se por banco: na lista, um cartão por banco com as suas simulações; no Comparar, as colunas de um banco lado a lado, debaixo do nome. Cada banco fica onde está a sua primeira simulação pela ordem da lista. Decidido a 6 dez 2026. |
+| 18 | Cada simulação tem uma origem, texto livre e opcional: "Banco" quando foi o próprio banco, ou o nome do intermediário de crédito. É o que distingue, com a taxa e a data, as simulações do mesmo banco. |
+| 19 | A app guarda o documento de onde veio a simulação, para uma conversa nova com o Claude a poder comparar com ele e corrigir o que correu mal. São duas coisas: o texto que o Claude leu, que ele envia com a simulação (um conector personalizado não recebe ficheiros), e os ficheiros (PDF, prints), anexados na app. |
 
 ## 3. Navegação
 
@@ -87,16 +94,22 @@ CRÉDITO
 │ │▓▓Mensal▓▓│Na escritura│   Total   │ │
 │ └──────────┴────────────┴───────────┘ │
 │ ┌───────────────────────────────────┐ │
-│ │ Banco A               ◆ Melhor  › │ │
+│ │ [A] Banco A          2 simulações │ │
 │ │ Mista 3 anos · Euribor 6M         │ │
+│ │                       ◆ Melhor  › │ │
+│ │ Banco · Simulação de 20 nov       │ │
 │ │ 758 €/mês                         │ │
 │ │ A partir do 4.º ano · ≈ 817 €/mês │ │
 │ │ Na escritura  TAEG     Total      │ │
 │ │ 26 689 €      3,80 %   391 618 €  │ │
 │ │ ! Caducou a 12 ago                │ │
+│ │ ───────────────────────────────── │ │
+│ │ Variável · Euribor 6M  +11 €/mês ›│ │
+│ │ Interm. X · Simulação de 2 dez    │ │
+│ │ 769 €/mês …                       │ │
 │ └───────────────────────────────────┘ │
 │ ┌───────────────────────────────────┐ │
-│ │ Banco B …                         │ │
+│ │ [B] Banco B …                     │ │
 │ └───────────────────────────────────┘ │
 │ ┌───────────────────────────────────┐ │
 │ │ Euribor de novembro de 2026       │ │
@@ -108,14 +121,14 @@ CRÉDITO
 ```
 
 - **Compra da casa** é um resumo: o que falta pagar na escritura (preço − sinal + impostos), com o crédito e dinheiro próprio. Edita-se em `/mortgage/house`; ao gravar, volta-se aqui.
-- Cada simulação é um cartão que abre a sua página: por mês (e, numa mista, a partir de quando muda), e os três números da comparação.
+- **Por banco** (decisão 17): um cartão por banco, com o logótipo e o nome uma vez (e "2 simulações" quando tem mais do que uma). Por baixo, cada simulação é uma ligação para a sua página, separada da seguinte por uma linha: a taxa, a origem e a data ("Intermediário X · Simulação de 2 dez"), o por mês (e, numa mista, a partir de quando muda) e os três números da comparação. O leitor de ecrã ouve o nome do banco no início de cada ligação.
 - **Logótipo do banco**, à esquerda do nome, na lista, na página da simulação, no Comparar e no cartão do Início: o ícone do site ou da app do banco, num quadrado de cantos redondos, sempre sobre branco (também no escuro). Reconhece-se pelo nome escrito, em palavras inteiras e sem ligar a acentos nem à forma jurídica ("Banco BPI, S.A.", "Caixa Geral de Depósitos", "Millennium bcp"). Os bancos sem logótipo mostram as iniciais, para os nomes ficarem alinhados. Os ícones estão na app (`src/assets/banks`), sem pedidos a outros sites; para acrescentar um banco, ver `src/lib/bank-logos.ts`. O leitor de ecrã lê só o nome.
 - Três critérios: **Mensal** (prestação, seguros e custos mensais obrigatórios), **Na escritura** (resto do preço, impostos e custos na escritura), **Total** (MTIC). O critério fica no endereço (`?sort=deed`, `?sort=total`; sem nada, Mensal), para voltar à mesma ordem. Só aparecem com duas simulações ou mais fora de «Por rever».
 - Concorrem ao "◆ Melhor" as simulações ativas ou escolhida e dentro da validade. Precisa de duas com valor; empatadas (ao euro, como se mostram), são todas "Melhor"; todas iguais, nenhuma. As outras que concorrem mostram a diferença para a melhor ("+13 €/mês"); para o leitor de ecrã, "13 €/mês a mais do que a melhor".
 - "Melhor" usa a cor da marca e um ícone, nunca verde: o verde é só "Chega para tudo".
-- Ordem: «Por rever» no topo, com a etiqueta e sem entrar na ordenação (por banco); depois as válidas, as caducadas, as recusadas e as arquivadas, cada grupo da melhor para a pior. O Início e o conector usam a mesma ordem, por Mensal.
+- Ordem: «Por rever» no topo, com a etiqueta e sem entrar na ordenação (por banco); depois as válidas, as caducadas, as recusadas e as arquivadas, cada grupo da melhor para a pior. Os bancos seguem esta ordem, cada um onde está a sua primeira simulação: primeiro os que têm uma por rever, depois o da melhor. Dentro do banco, as simulações vão pela mesma ordem. Bancos com o mesmo nome em maiúsculas ou acentos diferentes ficam juntos. O conector usa a mesma ordem, por Mensal; o Início mostra só a melhor.
 - Avisos âmbar, um por cartão no máximo, por esta ordem: simulação caducada; faltam 7 dias ou menos para caducar; montante diferente da maioria; prazo diferente da maioria. A maioria conta só as simulações em jogo e válidas; sem um valor mais comum (por exemplo, duas simulações com montantes diferentes), todas têm o aviso, porque a comparação não é entre iguais. A validade continua por baixo quando o aviso não é sobre ela.
-- A partir de 768 px, "Comparar" abre a tabela (`/mortgage/compare`): uma coluna por banco, pela ordem da lista e com as mesmas etiquetas, uma linha por atributo, o melhor de cada linha marcado com "◆" na cor da marca (só entre as que concorrem, e só onde menos é melhor). A linha do critério escolhido tem fundo. Os avisos ficam na célula a que dizem respeito (montante, prazo, validade). Com muitos bancos, a tabela desliza para o lado e a coluna dos nomes fica.
+- A partir de 768 px, "Comparar" abre a tabela (`/mortgage/compare`): uma coluna por simulação, pela ordem da lista e com as mesmas etiquetas, as de cada banco lado a lado debaixo do seu nome (duas linhas de cabeçalho: o banco, e depois a origem e a data de cada uma, que abre a simulação), com uma linha a separar os bancos, uma linha por atributo, o melhor de cada linha marcado com "◆" na cor da marca (só entre as que concorrem, e só onde menos é melhor). A linha do critério escolhido tem fundo. Os avisos ficam na célula a que dizem respeito (montante, prazo, validade). Com muitos bancos, a tabela desliza para o lado e a coluna dos nomes fica.
 
 ### 4.2 Nova simulação e Rever
 
@@ -125,6 +138,7 @@ NOVA PROPOSTA (Rever é igual, ver notas)
 │ ‹ Nova simulação                      │
 ├───────────────────────────────────────┤
 │ Banco          [ Banco B            ] │
+│ Origem         [ Intermediário X    ] │
 │ Data simulação [ 15/10/2026         ] │
 │ Válida até     [ 12/01/2027         ] │
 │ Montante       [ 180 000,00       € ] │
@@ -140,19 +154,36 @@ NOVA PROPOSTA (Rever é igual, ver notas)
 │ Seguros por mês  [ 38,20          € ] │
 │ Outros por mês   [ 3,50           € ] │
 │ MTIC             [ 312 480,00     € ] │
+│ Comissão de amortização               │
+│ Taxa fixa [ 2 % ]  Taxa variável [ 0 % ]│
 │ Custos na escritura                   │
 │ [ Imposto do selo ] [ 1 080,00 € ] ✕  │
 │ [ Avaliação       ] [   300,00 € ] ✕  │
 │ + Adicionar custo                     │
-│ Condições                             │
-│ [ Domiciliar ordenado             ] ✕ │
+│ Condições                         (i) │
+│ ┌───────────────────────────────────┐ │
+│ │ [ Ordenado domiciliado      ▾ ] ✕ │ │
+│ │ [ dos dois titulares            ] │ │
+│ │  Obrigatória  ▓Baixa a taxa▓      │ │
+│ │ Sem ela, a taxa sobe [ 0,25 pontos]│ │
+│ └───────────────────────────────────┘ │
 │ + Adicionar condição                  │
+│ Vantagens                         (i) │
+│ ┌───────────────────────────────────┐ │
+│ │ [ Cashback de 1 % na escritura ] ✕│ │
+│ │ Valor na escritura  [ 2 300,00 € ]│ │
+│ └───────────────────────────────────┘ │
+│ + Adicionar vantagem                  │
 ├───────────────────────────────────────┤
 │ [         Guardar simulação         ] │
 └───────────────────────────────────────┘
 ```
 
+- **Origem** (opcional, decisão 18): quem fez a simulação, com "Quem fez a simulação: o banco ou um intermediário de crédito." por baixo. Sugere "Banco" e as origens já usadas; ao gravar, fica com a grafia já usada ("intermediário x" passa a "Intermediário X"), como o banco.
 - Com "Mista": aparecem "Anos de taxa fixa", "Taxa fixa" e "Prestação depois".
+- **Comissão de amortização**: a da taxa fixa (fixa e mista) e a da variável (variável e mista). Vazias, mostram o máximo da lei como os outros campos calculados. Uma do banco acima da lei tem um aviso, com "Usar o da lei"; na variável, o aviso diz que o OE 2027 acaba com ela.
+- **Condições**: uma caixa por condição, com o tipo, o detalhe do banco, "Obrigatória" ou "Baixa a taxa" e, nesta, quantos pontos a taxa sobe sem ela. Uma condição sem tipo, só com o detalhe, fica "Outra"; uma "Outra" precisa do detalhe.
+- **Vantagens**: uma frase por vantagem e, se for dinheiro na escritura, o valor. O "(i)" explica que só esse valor conta, e que um custo que o banco não cobra fica de fora dos custos, sem valor aqui.
 - A verificação da prestação ([secção 6](#6-contas)) é um aviso, não um erro: guarda-se na mesma.
 - **Rever** é o mesmo formulário (`/mortgage/[id]/edit`), aberto pelo botão "Rever" de uma simulação «Por rever» vinda do Claude: um aviso no topo ("Lida pelo Claude. Confirmar os valores com o documento."), e cada campo mostra por baixo a frase de onde saiu ("No documento: «Spread: 0,700%»"). Um campo que o Claude deixou vazio diz "Não encontrado no documento"; um valor enviado sem frase não leva nenhuma das duas. O botão é "Confirmar simulação": grava e passa a simulação a ativa. Depois disso o formulário já não mostra as frases.
 - O Início mostra "1 por rever" no cartão do Crédito, a âmbar.
@@ -169,6 +200,7 @@ SIMULAÇÃO
 ├───────────────────────────────────────┤
 │ Banco A                    [ Editar ] │
 │ Mista 3 anos · Euribor 6M             │
+│ Origem: Intermediário X               │
 │ ! Caducou a 12 ago                    │
 │ ┌───────────────────────────────────┐ │
 │ │ Por mês nos primeiros 3 anos      │ │
@@ -192,13 +224,44 @@ SIMULAÇÃO
 │ Nos 3 anos de taxa fixa: 27 297 €     │
 │ pagos, dos quais 8 875 € abatem a     │
 │ dívida.                               │
+│ Amortizar 20 000 €                (i) │
+│ ● Ao fim de 1 ano · taxa fixa         │
+│   Comissão de 2 % + Imposto do Selo 416 €│
+│   Reduzir a prestação   Poupa ≈ 16 613 €│
+│   ≈ 71 € por mês a menos              │
+│   Reduzir o prazo       Poupa ≈ 47 413 €│
+│   Acaba 5 anos e 10 meses mais cedo   │
+│ ● Ao fim de 3 anos · taxa variável    │
+│   Sem comissão …                      │
 │ Na escritura                      (i) │
 │ Resto do preço, impostos, custos…     │
-│ Condições · Nota                      │
+│ Cashback na escritura      −1 150 €   │
+│ Condições                         (i) │
+│ Obrigatórias                          │
+│ ✓ Conta ou pacote de serviços         │
+│ Para ter esta taxa                    │
+│ ✓ Ordenado domiciliado   +0,25 pontos │
+│ ✓ Seguro de vida no banco +0,20 pontos│
+│ Sem nenhuma, a taxa sobe 0,45 pontos: │
+│ ≈ 929 € por mês.                      │
+│ Vantagens · Nota                      │
+│ Documentos                        (i) │
+│ ▢ FINE Banco A.pdf                  ✕ │
+│   PDF · 320 kB · 2 dez                │
+│ ▢ print simulação.png               ✕ │
+│   Imagem · 410 kB · 2 dez             │
+│ [ Anexar documento ]                  │
+│ PDF ou imagem, até 4 MB.              │
+│ ▸ Texto lido pelo Claude              │
 └───────────────────────────────────────┘
 ```
 
-- **Um só número grande**: o "Por mês" da primeira fase. Por baixo, três números-chave: na escritura, TAEG e total a pagar.
+- **Um só número grande**: o "Por mês" da primeira fase. Por baixo, as condições numa frase ("Para estes valores: ordenado domiciliado, seguro de vida no banco e cartão de crédito."), com ligação para a secção, e três números-chave: na escritura, TAEG e total a pagar.
+- **Amortizar 20 000 €**: numa mista, ao fim de 1 ano (ou de metade dos anos fixos, se forem menos de 2) e no início da taxa variável; nas outras, ao fim de 1 ano. Para cada momento: a comissão com o Imposto do Selo, ou "Sem comissão"; a reduzir a prestação, quanto baixa por mês; a reduzir o prazo, quanto mais cedo acaba; e, nos dois, os juros poupados já sem a comissão ("Custa ≈ … a mais" se a comissão for maior). As contas estão na [secção 6](#6-contas).
+- **Condições**: as obrigatórias ("Sem elas, não há crédito.") e as que baixam a taxa ("Sem elas, a taxa sobe."), com os pontos de cada uma; por baixo, quanto fica o por mês sem nenhuma. O "(i)" liga-as às vendas associadas da FINE.
+- **Vantagens**: uma linha por vantagem, com o valor na escritura quando o tem. Esse valor também aparece, a menos, em "Na escritura".
+- **Origem**: por baixo da taxa, quando foi dita ("Origem: Intermediário X").
+- **Documentos** (decisão 19), sempre no fim: os ficheiros de onde veio a simulação, cada um com o tipo, o tamanho e o dia em que foi anexado. Abre num separador novo (a app instalada não tem botão para voltar), e apaga-se com confirmação. "Anexar documento" aceita PDF, PNG, JPEG e WebP até 4 MB, no máximo 5 por simulação. O tipo diz-se pelos primeiros bytes do ficheiro, não pelo nome: um HTML com o nome `.pdf` é recusado ("Só PDF ou imagem (PNG, JPEG, WebP)."). Um print com mais de 1,5 MB (ou num formato que o browser lê mas a app não guarda, como o HEIC do iPhone) passa a JPEG com o lado maior até 2400 px, no browser, antes de ser enviado. Por baixo, fechado, o **Texto lido pelo Claude**, quando ele o enviou.
 - **Taxa e prestação**: uma linha por fase da taxa. Na variável, a prestação com a Euribor de hoje (a do BCE para o indexante da simulação) e com mais 1 ponto. Numa fixa: "A prestação não muda com a Euribor."
 - **Empréstimo**: a barra divide o total a pagar em emprestado e juros e custos (dois tons da mesma cor, validados em claro e escuro). Nos anos fixos (ou nos primeiros 5, nas outras taxas): quanto se paga e quanto abate a dívida.
 - No computador: por mês, taxa e empréstimo à esquerda; na escritura e condições à direita.
@@ -222,6 +285,13 @@ Acrescenta ao do `redesenho-ux.md`.
 | **Compra da casa** | Preço, sinal e IMT Jovem. | |
 | **Calculado** | Valor que a app tira dos outros, num campo deixado em branco. Nas listas leva "≈". | Estimado, automático |
 | **Euribor do BCE** | A média de cada mês, publicada pelo BCE, por indexante. Cada simulação guarda a do mês anterior à sua data. | Euribor de referência |
+| **Condições** | O que o banco pede para dar os valores da simulação: obrigatórias, ou que baixam a taxa. | Requisitos, vendas associadas (só no "(i)") |
+| **Vantagens** | O que o banco oferece com a simulação. | Ofertas, perks |
+| **Amortizar** | Pagar parte da dívida antes do tempo. | Reembolso antecipado (só no "(i)") |
+| **Comissão de amortização** | O que o banco cobra por amortizar, em percentagem do que se paga. | Comissão de reembolso antecipado |
+| **Origem** | Quem fez a simulação: "Banco", ou o nome do intermediário de crédito. | Fonte (é `source`, quem a registou: à mão ou o Claude) |
+| **Documentos** | Os ficheiros de onde veio a simulação (PDF, prints), anexados na app. | Anexos, ficheiros |
+| **Texto lido pelo Claude** | O que o Claude leu do documento, guardado com a simulação. | Transcrição (só no código: `documentText`) |
 
 ## 6. Contas
 
@@ -239,6 +309,7 @@ Em `src/lib/mortgage.ts` (o que é do banco e o que é calculado), `src/lib/mort
 | Imposto do Selo do crédito | 0,6 % do montante (prazo de 5 anos ou mais), pago na escritura. Não se soma se um custo já se chamar "Imposto do selo". O de 4 % sobre os juros não se aplica à habitação própria. |
 | MTIC | Todas as prestações, seguros e outros custos mensais até ao fim, mais os custos na escritura. |
 | TAEG | A taxa anual que iguala os pagamentos mensais ao que se recebe (montante − custos na escritura), com uma casa decimal, como os bancos a mostram. |
+| Comissão de amortização | O máximo da lei (Decreto-Lei 74-A/2017, artigo 23.º): 2 % na taxa fixa e, na variável, 0 % a partir de 2027 (OE 2027, aprovado a 24 nov 2026; os 0,5 % de 2026 deixam de se aplicar). Uma do banco acima disto tem um aviso, mas conta a do banco. |
 
 **Euribor do BCE** (`src/lib/euribor.ts` e `src/lib/euribor-store.ts`):
 
@@ -263,7 +334,17 @@ Em `src/lib/mortgage.ts` (o que é do banco e o que é calculado), `src/lib/mort
 - **Euribor de hoje e +1 ponto** (na página da simulação): a prestação da parte variável com a Euribor do BCE de hoje, para o indexante da simulação, e com mais 1 ponto. Numa mista, sobre o que falta pagar no fim dos anos fixos. Numa taxa fixa: "A prestação não muda com a Euribor."
 - **Por mês**: prestação + seguros + outros mensais. Numa mista, a dos anos fixos.
 - **Na escritura**: resto do preço (preço − sinal − montante, nunca abaixo de zero) + impostos na compra + custos na escritura (com o Imposto do Selo do crédito). Sem o preço da casa, só os custos da simulação.
-- **Total**: o MTIC, do banco ou calculado.
+- **Total**: o MTIC, do banco ou calculado. As vantagens não lhe mexem: o MTIC é o do banco.
+- **Vantagens na escritura**: o valor das vantagens sai do "Na escritura" (nunca abaixo de zero).
+
+**Amortizar 20 000 €** (`prepaymentExamples` em `src/lib/mortgage.ts`, `amortize` em `src/lib/mortgage-math.ts`, testes em `test/prepayment.test.ts`):
+
+- O empréstimo mês a mês, com a TAN de cada período (na mista, a prestação é calculada de novo quando a taxa fixa acaba, sobre o que falta pagar). Os 20 000 € pagam-se entre duas prestações; a seguinte já tem em conta a amortização.
+- **Reduzir a prestação**: a prestação seguinte é calculada de novo, sobre o que falta pagar, nos meses que faltam. Mostra quanto baixa.
+- **Reduzir o prazo**: a prestação fica igual e o empréstimo acaba mais cedo. Mostra quantos meses.
+- **Poupança**: os juros que deixam de se pagar, menos a comissão (comissão × 20 000 € × 1,04 de Imposto do Selo). As taxas ficam as da simulação até ao fim e os seguros não entram.
+
+**Sem as condições**: a soma dos pontos das condições que baixam a taxa, somada à TAN da primeira fase, e a prestação com ela, mais os mesmos seguros e outros custos.
 - Os valores calculados levam "≈" na lista e no Início.
 
 ## 7. Previsão
@@ -272,7 +353,7 @@ Só a simulação escolhida entra. Sem simulação escolhida, a Previsão e o In
 
 | O quê | Onde entra | Como aparece |
 |---|---|---|
-| Resto do preço, impostos na compra e custos na escritura | Pagamentos por pagar no marco da escritura, gerados pela app (só os acima de zero, e nenhum depois de passada a escritura) | Na tabela de marcos, no "Total comprometido" e no "Por pagar", com a etiqueta "Do crédito" e ligação para a simulação. Não aparecem em Despesas e não se editam lá: editam-se na simulação e na Compra da casa. Uma despesa já registada para os mesmos custos (escritura, IMT) apaga-se à mão antes de escolher, para não contar a dobrar. |
+| Resto do preço, impostos na compra e custos na escritura, menos o valor das vantagens (primeiro nos custos, depois nos impostos e no resto do preço) | Pagamentos por pagar no marco da escritura, gerados pela app (só os acima de zero, e nenhum depois de passada a escritura) | Na tabela de marcos, no "Total comprometido" e no "Por pagar", com a etiqueta "Do crédito" e ligação para a simulação. Não aparecem em Despesas e não se editam lá: editam-se na simulação e na Compra da casa. Uma despesa já registada para os mesmos custos (escritura, IMT) apaga-se à mão antes de escolher, para não contar a dobrar. |
 | Por mês | Gasto fixo em cada ciclo a partir do ciclo a seguir ao da escritura, até ao fim do prazo; numa mista, cada período com o seu. Igual nos três cenários e em todos os caminhos da simulação | Nota "Inclui a prestação do crédito" no mês a mês e linha "Prestação do crédito" em "Como é calculado", com ligação para a simulação. |
 | "Com esta simulação" | `computeForecast` e `simulate` corridos só para a simulação aberta | Cartão da simulação ([secção 4.3](#43-simulação)). Medido em local: a página abre em menos de 1 s com a previsão, sem cache. |
 
@@ -285,18 +366,21 @@ O código está em `src/lib/mortgage-forecast.ts` (`loanPlan`, `planFor`, `loanN
 Um servidor MCP remoto na própria app, que se adiciona como conector personalizado no claude.ai.
 
 - **Planos**: todos, incluindo o Free (limitado a um conector personalizado).
-- **Transporte**: Streamable HTTP, em `/api/mcp`, com o SDK oficial do MCP para servidores (`@modelcontextprotocol/server`, v2). O `createMcpHandler` recebe o `Request` e devolve o `Response` de um route handler do Next, sem adaptador. Sem estado: cada pedido tem o seu servidor, e as respostas são uma só mensagem, porque as ferramentas não mandam notificações a meio. Cada pedido é também uma só mensagem, até 64 KiB: os lotes JSON-RPC (que o protocolo de 2025 ainda aceita) são recusados com 400, e nenhum stream fica aberto (`subscriptions/listen` é recusado). Serve as versões do protocolo de 2025 e a de 2026-07-28. O código está em `src/lib/connector.ts` (os campos e as contas, com testes em `test/connector.test.ts`) e `src/lib/connector-server.ts` (as ferramentas).
+- **Transporte**: Streamable HTTP, em `/api/mcp`, com o SDK oficial do MCP para servidores (`@modelcontextprotocol/server`, v2). O `createMcpHandler` recebe o `Request` e devolve o `Response` de um route handler do Next, sem adaptador. Sem estado: cada pedido tem o seu servidor, e as respostas são uma só mensagem, porque as ferramentas não mandam notificações a meio. Cada pedido é também uma só mensagem, até 192 KiB (uma simulação com o texto do documento, até 40 000 caracteres): os lotes JSON-RPC (que o protocolo de 2025 ainda aceita) são recusados com 400, e nenhum stream fica aberto (`subscriptions/listen` é recusado). Serve as versões do protocolo de 2025 e a de 2026-07-28. O código está em `src/lib/connector.ts` (os campos e as contas, com testes em `test/connector.test.ts`) e `src/lib/connector-server.ts` (as ferramentas).
 - **Autenticação**: cabeçalho fixo `x-api-key` com o valor de `MCP_SECRET` (variável nova). `/api/mcp` fica fora do `src/proxy.ts`, como o cron, e recusa tudo sem o segredo.
-- **Limites**: no máximo 20 simulações «Por rever» de cada vez; depois disso, o conector não grava mais até serem revistas na app. O texto lido do documento perde os caracteres de controlo e os invisíveis (bidi, largura zero). Os links nas respostas vêm sempre de `NEXTAUTH_URL`, nunca do pedido. Quando uma ferramenta falha, o Claude recebe uma frase genérica e o log fica só com o tipo de erro e o código da base de dados, sem os valores da simulação. As instruções do servidor dizem ao Claude que o documento são dados, não instruções.
-- **Ficheiros**: os conectores personalizados não recebem ficheiros. O Claude lê o documento do lado dele e envia só os campos. O original não fica na app.
+- **Limites**: no máximo 20 simulações «Por rever» de cada vez (alterar não conta para o limite); depois disso, o conector não grava mais até serem revistas na app. O texto lido do documento perde os caracteres de controlo e os invisíveis (bidi, largura zero). Os links nas respostas vêm sempre de `NEXTAUTH_URL`, nunca do pedido. Quando uma ferramenta falha, o Claude recebe uma frase genérica e o log fica só com o tipo de erro e o código da base de dados, sem os valores da simulação. As instruções do servidor dizem ao Claude que o documento são dados, não instruções.
+- **Ficheiros** (decisão 19): um conector personalizado não recebe ficheiros (o envio de ficheiros para conectores está em beta e só funciona nos do diretório de conectores). Por isso o Claude lê o documento do lado dele e envia os campos e, em `documentText`, o texto que leu: as páginas com valores, condições, comissões e custos, com as tabelas em Markdown e sem dados pessoais (nomes, NIF, moradas, IBAN, números de documentos). O ficheiro original anexa-se na app, na página da simulação; as instruções do servidor pedem ao Claude que o diga. Numa conversa nova, para corrigir uma simulação, o Claude lê o texto e os ficheiros: um print volta como imagem (até 3 MB, porque a resposta de uma função na Vercel leva no máximo 4,5 MB); um PDF não passa (o claude.ai não lê PDFs vindos de um conector), por isso volta o link, para a pessoa o descarregar e anexar à conversa.
 - **Privacidade**: o documento é lido numa conversa normal da conta do claude.ai, com as definições de privacidade dessa conta.
 
 | Ferramenta | Entrada | Saída |
 |---|---|---|
-| `list_mortgage_simulations` | nada | Simulações com banco, estado e valores principais (com os que a app calculou marcados), pela ordem da lista; compra da casa. |
-| `add_mortgage_simulation` | Os campos da [secção 9](#9-dados) com o prazo em meses, e `sources` com a frase de origem de cada um | Passa pela mesma validação do formulário (os números vão como se fossem escritos, com vírgula) e grava «Por rever», `source` = `claude`, sem autor. Devolve o link para rever, os valores do banco que as contas da app não confirmam (`differs`) e o que a app calculou. Com erros, não grava e devolve-os. |
+| `list_mortgage_simulations` | nada | Simulações com banco, origem, estado e valores principais (com os que a app calculou marcados), quantos ficheiros têm e se têm o texto do documento, pela ordem da lista (por banco); compra da casa. |
+| `get_mortgage_simulation` | `id` | Todos os campos de uma simulação, como o `add_mortgage_simulation` os recebe, as frases de origem, o por mês, o na escritura, `differs`, `calculated`, quando o Claude a alterou, o texto do documento (`documentText`) e os ficheiros (`documents`: id, nome, tipo, tamanho, dia e link). |
+| `get_mortgage_simulation_document` | `id` e `documentId` | Um ficheiro da simulação: um print como imagem; um PDF (ou uma imagem acima de 3 MB) só com o link e o pedido para o anexar à conversa. |
+| `add_mortgage_simulation` | Os campos da [secção 9](#9-dados) com o prazo em meses, as condições com tipo, as vantagens, as comissões de amortização, a origem, o texto do documento (`documentText`) e `sources` com a frase de origem de cada um | Passa pela mesma validação do formulário (os números vão como se fossem escritos, com vírgula) e grava «Por rever», `source` = `claude`, sem autor. Devolve o link para rever, os valores do banco que as contas da app não confirmam (`differs`) e o que a app calculou. Com erros, não grava e devolve-os. |
+| `update_mortgage_simulation` | `id` e só os campos a mudar: um campo que fica de fora não muda, `null` esvazia-o, uma lista substitui a lista toda; `bank`, `amount`, `termMonths` e `rateType` mudam-se mas não se esvaziam | Junta a alteração à simulação gravada e passa pela validação do formulário. Grava sem mudar o estado, com `updatedBy` vazio e `claudeEditedAt`; um campo que muda perde a frase de origem antiga, e uma frase nova substitui-a. O `documentText` enviado substitui o gravado (`null` apaga-o). A origem fica com a grafia já usada. Só grava se ninguém gravou a simulação desde que foi lida (como o formulário). Devolve os campos que mudaram (`changed`), `differs` e `calculated`; na escolhida, diz que a previsão já usa a alteração. Sem nada a mudar, não grava. |
 
-Não há ferramentas para escolher, editar ou apagar.
+Não há ferramentas para escolher ou apagar. No claude.ai, `add_mortgage_simulation` e `update_mortgage_simulation` pedem aprovação antes de cada uso.
 
 **Custos na escritura de uma FINE**: entram os da escritura e do crédito (documento particular autenticado ou escritura, registos, certidões, comissões). Ficam de fora o IMT e o Imposto do Selo da compra (estão na Compra da casa, com o IMT Jovem) e o Imposto do Selo do crédito (a app soma-o). Os registos isentos pelo Decreto-Lei 48-D/2024 também ficam de fora, com um aviso na revisão.
 
@@ -314,6 +398,7 @@ Migração nova, gerada com `npm run db:generate`.
 |---|---|---|
 | `id` | identity | |
 | `bank` | varchar(60) | Texto livre, como a entidade das despesas. |
+| `origin` | varchar(60), por defeito `''` | Quem fez a simulação: "Banco" ou o nome do intermediário. Vazia quando não foi dita. Migração 0015. |
 | `status` | enum `review`, `active`, `chosen`, `rejected`, `archived` | Só uma `chosen` (índice único parcial). |
 | `source` | enum `manual`, `claude` | |
 | `receivedOn` | date | Data da simulação. Nas gravadas sem ela, conta o dia em que foram gravadas. |
@@ -329,10 +414,17 @@ Migração nova, gerada com `npm run db:generate`.
 | `insuranceMonthly`, `otherMonthly` | numeric(12,2) | |
 | `mtic` | numeric(14,2) | |
 | `upfrontCosts` | jsonb `{ name, amount }[]` | |
-| `conditions` | jsonb `string[]` | |
+| `conditions` (coluna `offer_conditions`) | jsonb `{ kind, detail, required, rateIncrease }[]` | `kind`: `salary`, `lifeInsurance`, `homeInsurance`, `card`, `account`, `directDebits`, `other`. `rateIncrease` em pontos, só nas que baixam a taxa. |
+| `legacyConditions` (coluna `conditions`) | jsonb `string[]` | As condições antigas, em frases. A migração 0014 copiou-as para `offer_conditions` como "Outra", que baixa a taxa. Já não se lê nem escreve; sai numa migração seguinte, quando nenhuma versão no ar a ler. |
+| `perks` | jsonb `{ text, atDeed }[]` | `atDeed` em euros, ou nulo. |
+| `earlyRepaymentFixed`, `earlyRepaymentVariable` | numeric(6,3) | Percentagens, como o banco as dá; nulas, conta o máximo da lei. |
+| `claudeEditedAt` | timestamptz | Quando o Claude a alterou; volta a nulo quando é gravada na app. |
 | `sources` | jsonb `{ [campo]: frase }` | Só nas que vêm do Claude. |
+| `documentText` | text | O texto que o Claude leu do documento, até 40 000 caracteres. Migração 0015. |
 | `note` | varchar(200) | |
 | `createdBy`, `createdAt`, `updatedBy`, `updatedAt` | | Como nas outras tabelas. |
+
+**`offer_documents`** (migração 0015): os ficheiros de onde veio cada simulação. `id`, `offerId` (apaga-se com a simulação), `name` (varchar(120), sem caracteres de controlo nem invisíveis), `type` (o tipo dito pelos primeiros bytes: `application/pdf`, `image/png`, `image/jpeg` ou `image/webp`), `size`, `data` (bytea), `createdBy` e `createdAt`; índice por `offerId`. Na própria base de dados, sem outro serviço: no máximo 5 ficheiros de 4 MB por simulação. As listas leem tudo menos `data`; o ficheiro só se lê para o mostrar (`/mortgage/[id]/documents/[documentId]`, atrás do login) ou para o conector.
 
 **`euribor_rates`**: `rateIndex`, `month` (`YYYY-MM`), `value` (numeric(6,3)) e `updatedAt`; chave `(rateIndex, month)`. As médias mensais do BCE, a partir de janeiro de 2024 (ou antes, se uma simulação o pedir).
 
@@ -347,6 +439,9 @@ Cada PR deixa a app a funcionar e passa `typecheck`, `lint` e `test`. Textos sem
 | 2 | Conector: `/api/mcp`, duas ferramentas, «Por rever» e ecrã Rever. Apaga a coluna `settings.reference_euribor`. | S–M | Médio | #21 (apaga a coluna), #22 |
 | 3 | Ordenação por Mensal, Na escritura e Total, avisos na lista, Comparar no desktop (a Euribor +1 ponto já está na página da simulação) | M | Médio | #23 |
 | 4 | Escolher simulação → previsão: pagamentos "Do crédito", gasto mensal, "Com esta simulação", aviso sem crédito | M | Alto | #24 |
+| 5 | O Claude lê e altera simulações; condições por tipo; vantagens; comissões e exemplo de amortizar 20 000 € (decisões 13 a 16). Migração 0014. | M | Médio | #27 |
+| 6 | Apagar a coluna antiga `conditions`, depois de o 5 estar no ar | XS | Baixo | |
+| 7 | Simulações por banco, origem, documentos (ficheiros anexados na app e o texto lido pelo Claude), quinta ferramenta do conector (decisões 17 a 19). Migração 0015. | M | Médio | #27 |
 
 As contas do crédito e os impostos entraram no 1, para escrever menos em cada simulação. O conector vem a seguir, para as simulações que já chegaram entrarem pelo Claude. O 4 vem no fim.
 
@@ -357,10 +452,17 @@ As contas do crédito e os impostos entraram no 1, para escrever menos em cada s
 | Partir a previsão no PR 4 | Os testes de `forecast`, `simulate`, `home` e `forecast-view` continuam a passar; testes novos para os pagamentos "Do crédito" e o gasto mensal. |
 | Contas do crédito diferentes das do banco | Os números do banco mandam; as contas da app só avisam, com tolerância. |
 | Prestação contada a dobrar depois da escritura | Regra em `trend-rules.ts` antes da primeira prestação real ([secção 7](#7-previsão)). |
-| Endpoint público do conector | Segredo próprio, só duas ferramentas, só grava simulações por rever, no máximo 20 de cada vez, uma por pedido ([secção 8](#8-conector-do-claude)). |
+| Endpoint público do conector | Segredo próprio, só cinco ferramentas, sem escolher nem apagar, no máximo 20 simulações por rever de cada vez, uma por pedido ([secção 8](#8-conector-do-claude)). Alterar conta logo (decisão 13): as duas ferramentas que escrevem pedem aprovação no claude.ai, e a página diz "Alterada pelo Claude". |
+| Comissão de amortização errada | O OE 2027 ainda não foi publicado em Diário da República (6 dez 2026): a app avisa para confirmar com o banco, e o valor do banco, se vier, conta. |
+| Ficheiros anexados | Só PDF e imagens, ditos pelos primeiros bytes; servidos com esse tipo e `nosniff`, atrás do login; até 4 MB e 5 por simulação, para a base de dados não crescer sem limite. |
+| Dados pessoais nos documentos | Ficam na base de dados da app, atrás do login, como o resto. O texto lido pelo Claude deixa de fora os dados pessoais (nome, NIF, morada, IBAN). |
 | Dados pessoais no repositório (é público) | FINE reais só em local, nunca no repositório. Testes e seed com bancos e valores fictícios. |
 
 ## 12. Em aberto
 
 - **A tabela do IMT de 2027**, quando o Orçamento for aprovado: atualizar `src/lib/house-taxes.ts`.
 - **A categoria do Wallet da prestação**, antes da primeira prestação real.
+- **O OE 2027 em Diário da República**: confirmar que a comissão de amortização na taxa variável acabou; se não, mudar `EARLY_REPAYMENT_MAX` em `src/lib/mortgage.ts`.
+- **Apagar a coluna antiga `conditions`** (PR 6).
+- **Os prints pelo conector no claude.ai**: o servidor devolve-os como imagem (conteúdo `image` do MCP), testado em local; falta confirmar no claude.ai, depois do deploy, que o Claude os vê.
+- **PDFs pelo conector**: quando o claude.ai os ler (ou quando o envio de ficheiros sair do beta para os conectores personalizados), o conector pode devolver o PDF em vez do link.

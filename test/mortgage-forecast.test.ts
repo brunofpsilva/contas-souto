@@ -26,6 +26,9 @@ const offer = (fields: Partial<OfferFigures> = {}): OfferFigures => ({
   otherMonthly: 3,
   mtic: null,
   upfrontCosts: [{ name: "Avaliação", amount: 300 }],
+  perks: [],
+  earlyRepaymentFixed: null,
+  earlyRepaymentVariable: null,
   ...fields,
 });
 const house: House = { housePrice: 250_000, depositPaid: 25_000, youngBuyerShare: 1 };

@@ -4,6 +4,11 @@ import type { NextConfig } from "next";
 // are always rendered at request time.
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  experimental: {
+    // A simulation's file (a PDF, a print) goes through a server action: up to 4 MB and the form's
+    // own bytes, within the 4.5 MB a request to a Vercel function can carry.
+    serverActions: { bodySizeLimit: "4.5mb" },
+  },
   // Never inside another site's frame; no MIME guessing; the address stays on the app's own pages.
   // (No `form-action`: the Google sign-in leaves the site after a form, and browsers apply it to that redirect.)
   async headers() {
