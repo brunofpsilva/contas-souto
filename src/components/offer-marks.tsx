@@ -3,7 +3,7 @@ import { Diamond, TriangleAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
-/** "◆ Melhor": the best simulation by the chosen criterion, in the brand colour (never green). */
+/** "◆ Melhor": the simulation with the lowest per month, in the brand colour (never green). */
 export function BestBadge({ children }: { children: React.ReactNode }) {
   return (
     <Badge variant="brand">

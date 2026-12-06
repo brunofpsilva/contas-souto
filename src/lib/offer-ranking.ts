@@ -1,30 +1,12 @@
-// The simulations side by side (docs/credito-habitacao.md, section 4.1): their order by each
-// criterion, the best one and how far the others are from it, and the one warning a simulation
-// can have in the list.
+// The simulations side by side (docs/credito-habitacao.md, section 4.1): their order, from the
+// lowest per month, the best one and how far the others are from it, and the one warning a
+// simulation can have in the list.
 import type { Messages } from "@/i18n/config";
 import type { OfferStatus } from "./domain";
 import { formatEuros, shortDate } from "./format";
 import { isExpired } from "./mortgage";
 import { daysBetween } from "./months";
 import { nameKey } from "./validation";
-
-/** What the list is sorted by: what leaves the accounts every month, what is paid at the deed, the MTIC. */
-export const CRITERIA = ["monthly", "deed", "total"] as const;
-export type Criterion = (typeof CRITERIA)[number];
-
-/** The criterion in the address (?sort=deed); per month when missing or unknown. */
-export function criterionOf(param: string | string[] | undefined): Criterion {
-  return CRITERIA.find((c) => c === param) ?? "monthly";
-}
-
-/** An offer's value by a criterion; null when the app can't tell (no installment, no MTIC). */
-export function criterionValue(
-  criterion: Criterion,
-  o: { perMonth: number | null; deed: { total: number }; resolved: { mtic: { value: number | null } } },
-): number | null {
-  if (criterion === "monthly") return o.perMonth;
-  return criterion === "deed" ? o.deed.total : o.resolved.mtic.value;
-}
 
 /** What placing an offer in the list needs. */
 interface Placed {
@@ -76,7 +58,7 @@ export function markBest(values: readonly (number | null)[], eligible: readonly 
 
 export interface Ranked<T> {
   offer: T;
-  /** The best by the criterion (◆ Melhor); ties are all the best. */
+  /** The best (◆ Melhor): the lowest per month; ties are all the best. */
   best: boolean;
   /** How much more than the best, in whole euros as shown; only on the other comparable offers. */
   more: number | null;
@@ -116,6 +98,24 @@ export function groupByBank<T>(items: readonly T[], bankOf: (item: T) => string)
     else groups.set(key, { bank, offers: [item] });
   }
   return [...groups.values()];
+}
+
+/**
+ * The two simulations side by side on a phone (`ids` has at least two): those in the address
+ * (`?a=&b=`) when they are in `ids` and not the same one; for a side without one, the first of
+ * `preferred` (the comparable ones, from the lowest per month), then of `ids`, that the other side
+ * doesn't have.
+ */
+export function pickPair(ids: readonly number[], preferred: readonly number[], a?: string | string[], b?: string | string[]): [number, number] {
+  const known = (p: string | string[] | undefined) => {
+    const id = typeof p === "string" && /^\d+$/.test(p) ? Number(p) : null;
+    return id != null && ids.includes(id) ? id : null;
+  };
+  const order = [...preferred.filter((id) => ids.includes(id)), ...ids];
+  const first = known(a) ?? order.find((id) => id !== known(b))!;
+  const asked = known(b);
+  const second = asked != null && asked !== first ? asked : order.find((id) => id !== first)!;
+  return [first, second];
 }
 
 /** Days before the end of its validity from which an offer gets a warning. */

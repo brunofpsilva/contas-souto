@@ -6,7 +6,6 @@ import { HelpPopover } from "@/components/help-popover";
 import { BankLogo } from "@/components/bank-logo";
 import { BestBadge, WarningText } from "@/components/offer-marks";
 import { Section } from "@/components/section";
-import { SegmentedLinks } from "@/components/segmented";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -19,17 +18,7 @@ import { formatEuros, formatPercent, monthYear, shortDate } from "@/lib/format";
 import { purchaseTaxes } from "@/lib/house-taxes";
 import { dayOf } from "@/lib/months";
 import { isExpired, offerEuribor, offerOrigin, offerSummary, rateLine, youngShareKey } from "@/lib/mortgage";
-import {
-  CRITERIA,
-  criterionOf,
-  criterionValue,
-  groupByBank,
-  inPlay,
-  offerWarnings,
-  rankOffers,
-  warningText,
-  type Criterion,
-} from "@/lib/offer-ranking";
+import { groupByBank, inPlay, offerWarnings, rankOffers, warningText } from "@/lib/offer-ranking";
 import { cn } from "@/lib/utils";
 import { KeyFigure, Line } from "@/components/figures";
 import { requireUser } from "@/lib/auth";
@@ -42,19 +31,15 @@ export async function generateMetadata(): Promise<Metadata> {
 const ROW_LINK =
   "focus-visible:ring-ring/50 hover:bg-surface-muted/40 grid gap-3 p-4 transition-colors outline-none focus-visible:ring-3 focus-visible:ring-inset";
 
-/** The list by a criterion (?sort=deed); per month needs nothing in the address. */
-const listHref = (path: string, c: Criterion) => (c === "monthly" ? path : `${path}?sort=${c}`);
-
 /**
  * The house purchase in a few lines (edited on its own page) and the offers received, by bank: one
- * card per bank, the banks with one to review first, then from the one with the best by the chosen
- * criterion (per month, at the deed, in total); in each, its simulations in that order, each with
- * where it came from, how far it is from the best and at most one warning. Under them, the ECB's
+ * card per bank, the banks with one to review first, then from the one with the lowest per month; in
+ * each, its simulations in that order, each with where it came from, how far it is from the best
+ * and at most one warning. Under them, the ECB's
  * latest Euribor. From md up, "Comparar" opens them side by side (docs/credito-habitacao.md, section 4.1).
  */
-export default async function MortgagePage({ searchParams }: PageProps<"/mortgage">) {
+export default async function MortgagePage() {
   await requireUser();
-  const criterion = criterionOf((await searchParams).sort);
   const [t, settings, offers] = await Promise.all([getT(), getSettings(), listOffers()]);
   const m = t.mortgage;
   const today = dayOf(new Date());
@@ -62,11 +47,10 @@ export default async function MortgagePage({ searchParams }: PageProps<"/mortgag
   const history = await ensureEuribor(offers.filter((o) => o.referenceEuribor == null).map((o) => o.receivedOn ?? dayOf(o.createdAt)));
   const latest = latestEuribor(history);
   const rows = offers.map((o) => ({ ...o, ...offerSummary(o, offerEuribor(o, history), settings) }));
-  const list = rankOffers(rows, (o) => criterionValue(criterion, o), today);
+  const list = rankOffers(rows, (o) => o.perMonth, today);
   const banks = groupByBank(list, (r) => r.offer.bank);
   const warnings = offerWarnings(rows, today);
-  // Sorting needs two offers that enter it; comparing, two still in play.
-  const sortable = rows.filter((o) => o.status !== "review").length > 1;
+  // Comparing needs two still in play.
   const comparable = rows.filter(inPlay).length > 1;
 
   const price = settings.housePrice;
@@ -135,22 +119,14 @@ export default async function MortgagePage({ searchParams }: PageProps<"/mortgag
         title={m.offers}
         className="md:col-span-7"
         action={
-          // A table needs room: on phones, the list already compares.
+          // A table from md up; on phones, two side by side.
           comparable && (
-            <Button asChild variant="outline" className="max-md:hidden">
-              <Link href={listHref("/mortgage/compare", criterion)}>{m.compare}</Link>
+            <Button asChild variant="outline">
+              <Link href="/mortgage/compare">{m.compare}</Link>
             </Button>
           )
         }
       >
-        {sortable && (
-          <SegmentedLinks
-            label={m.sortLabel}
-            scroll={false}
-            className="sm:w-96"
-            options={CRITERIA.map((c) => ({ href: listHref("/mortgage", c), text: m.criteria[c], active: c === criterion }))}
-          />
-        )}
         {banks.length > 0 ? (
           <ul className="grid gap-3">
             {banks.map((g) => (
@@ -167,7 +143,7 @@ export default async function MortgagePage({ searchParams }: PageProps<"/mortgag
                       const { taeg, mtic, installment } = o.resolved;
                       const warning = warnings.get(o.id);
                       const aboutValidity = warning?.kind === "expired" || warning?.kind === "expiresSoon";
-                      const moreText = more != null && `${formatEuros(t, more, { whole: true })}${criterion === "monthly" ? m.perMonth : ""}`;
+                      const moreText = more != null && `${formatEuros(t, more, { whole: true })}${m.perMonth}`;
                       return (
                         <li key={o.id} className={cn(i > 0 && "border-t")}>
                           <Link href={`/mortgage/${o.id}`} className={cn(ROW_LINK, i === 0 && "pt-3")}>
@@ -212,10 +188,7 @@ export default async function MortgagePage({ searchParams }: PageProps<"/mortgag
                               )}
                             </span>
 
-                            <dl className="grid grid-cols-3 gap-3 border-t pt-3">
-                              <KeyFigure label={m.atDeed}>
-                                <Amount v={o.deed.total} whole />
-                              </KeyFigure>
+                            <dl className="grid grid-cols-2 gap-3 border-t pt-3">
                               <KeyFigure label={m.form.taeg}>
                                 {approx(taeg.calculated)}
                                 {formatPercent(t, taeg.value)}
