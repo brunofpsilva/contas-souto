@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Amount } from "@/components/amount";
+import { BankLogo } from "@/components/bank-logo";
 import { BestBadge, BestMark, WarningText } from "@/components/offer-marks";
 import { SegmentedLinks } from "@/components/segmented";
 import { Badge } from "@/components/ui/badge";
@@ -231,12 +232,15 @@ export default async function ComparePage({ searchParams }: PageProps<"/mortgage
                         <Badge variant={o.status === "review" ? "warning" : "neutral"}>{m.statuses[o.status]}</Badge>
                       )}
                     </span>
-                    <Link
-                      href={`/mortgage/${o.id}`}
-                      className="focus-visible:ring-ring/50 rounded-sm text-lg font-semibold wrap-break-word underline-offset-4 outline-none hover:underline focus-visible:ring-3"
-                    >
-                      {o.bank}
-                    </Link>
+                    <span className="flex items-center gap-2">
+                      <BankLogo bank={o.bank} size="sm" />
+                      <Link
+                        href={`/mortgage/${o.id}`}
+                        className="focus-visible:ring-ring/50 min-w-0 rounded-sm text-lg font-semibold wrap-break-word underline-offset-4 outline-none hover:underline focus-visible:ring-3"
+                      >
+                        {o.bank}
+                      </Link>
+                    </span>
                   </span>
                 </th>
               ))}

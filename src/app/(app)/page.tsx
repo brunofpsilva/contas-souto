@@ -2,6 +2,7 @@ import { ChevronRight, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { Amount } from "@/components/amount";
 import { BalanceChart } from "@/components/balance-chart";
+import { BankLogo } from "@/components/bank-logo";
 import { BudgetBar } from "@/components/budget-bar";
 import { ForecastStatus } from "@/components/forecast-status";
 import { RefreshButton } from "@/components/refresh-button";
@@ -240,27 +241,30 @@ export default async function HomePage() {
             href={liveOffers.length ? "/mortgage" : "/mortgage/new"}
             className="focus-visible:ring-ring/50 hover:bg-surface-muted/50 flex min-h-14 items-center justify-between gap-3 rounded-xl px-4 py-2 outline-none focus-visible:ring-3"
           >
-            <span className="grid min-w-0 gap-0.5">
-              {/* Once one is chosen, it is the one that matters: the bank and what the forecast counts per month. */}
-              <span className={chosen || lowest || toReview ? "font-medium" : undefined}>
-                {chosen ? chosen.bank : liveOffers.length ? t.mortgage.offerCount(liveOffers.length) : t.mortgage.noOffers}
+            <span className="flex min-w-0 items-center gap-3">
+              {chosen && <BankLogo bank={chosen.bank} />}
+              <span className="grid min-w-0 gap-0.5">
+                {/* Once one is chosen, it is the one that matters: the bank and what the forecast counts per month. */}
+                <span className={chosen || lowest || toReview ? "font-medium" : undefined}>
+                  {chosen ? chosen.bank : liveOffers.length ? t.mortgage.offerCount(liveOffers.length) : t.mortgage.noOffers}
+                </span>
+                {chosen && chosenInstallment && (
+                  <span className="text-ink-muted text-sm">
+                    {t.mortgage.inForecast} · {chosenInstallment.calculated && t.mortgage.approx}
+                    <Amount v={perMonth(chosenInstallment.value, chosen)} whole />
+                    {t.mortgage.perMonth}
+                  </span>
+                )}
+                {!chosen && lowest && (
+                  <span className="text-ink-muted text-sm">
+                    {t.mortgage.lowest(lowest.bank)} {lowest.calculated && t.mortgage.approx}
+                    <Amount v={lowest.perMonth} whole />
+                    {t.mortgage.perMonth}
+                  </span>
+                )}
+                {toReview > 0 && <span className="text-warning text-sm font-medium">{t.mortgage.toReview(toReview)}</span>}
+                {notice && <span className="text-ink-muted text-sm">{t.mortgage[notice]}</span>}
               </span>
-              {chosen && chosenInstallment && (
-                <span className="text-ink-muted text-sm">
-                  {t.mortgage.inForecast} · {chosenInstallment.calculated && t.mortgage.approx}
-                  <Amount v={perMonth(chosenInstallment.value, chosen)} whole />
-                  {t.mortgage.perMonth}
-                </span>
-              )}
-              {!chosen && lowest && (
-                <span className="text-ink-muted text-sm">
-                  {t.mortgage.lowest(lowest.bank)} {lowest.calculated && t.mortgage.approx}
-                  <Amount v={lowest.perMonth} whole />
-                  {t.mortgage.perMonth}
-                </span>
-              )}
-              {toReview > 0 && <span className="text-warning text-sm font-medium">{t.mortgage.toReview(toReview)}</span>}
-              {notice && <span className="text-ink-muted text-sm">{t.mortgage[notice]}</span>}
             </span>
             <span className="text-brand flex shrink-0 items-center gap-1 font-medium">
               {liveOffers.length ? t.common.view : t.mortgage.addOffer}

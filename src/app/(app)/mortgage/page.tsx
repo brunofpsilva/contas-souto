@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Amount } from "@/components/amount";
 import { HelpPopover } from "@/components/help-popover";
+import { BankLogo } from "@/components/bank-logo";
 import { BestBadge, WarningText } from "@/components/offer-marks";
 import { Section } from "@/components/section";
 import { SegmentedLinks } from "@/components/segmented";
@@ -148,14 +149,17 @@ export default async function MortgagePage({ searchParams }: PageProps<"/mortgag
                   <Card>
                     <Link href={`/mortgage/${o.id}`} className={CARD_LINK}>
                       <span className="flex items-start justify-between gap-3">
-                        <span className="grid min-w-0 gap-0.5">
-                          <span className="flex flex-wrap items-center gap-2">
-                            <span className="text-lg font-semibold wrap-break-word">{o.bank}</span>
-                            {(o.status === "review" || o.status === "chosen") && (
-                              <Badge variant={o.status === "review" ? "warning" : "neutral"}>{m.statuses[o.status]}</Badge>
-                            )}
+                        <span className="flex min-w-0 items-start gap-3">
+                          <BankLogo bank={o.bank} />
+                          <span className="grid min-w-0 gap-0.5">
+                            <span className="flex flex-wrap items-center gap-2">
+                              <span className="text-lg font-semibold wrap-break-word">{o.bank}</span>
+                              {(o.status === "review" || o.status === "chosen") && (
+                                <Badge variant={o.status === "review" ? "warning" : "neutral"}>{m.statuses[o.status]}</Badge>
+                              )}
+                            </span>
+                            <span className="text-ink-muted text-sm">{rateLine(t, o)}</span>
                           </span>
-                          <span className="text-ink-muted text-sm">{rateLine(t, o)}</span>
                         </span>
                         <span className="mt-0.5 flex shrink-0 items-center gap-1">
                           {best && <BestBadge>{m.best}</BestBadge>}
