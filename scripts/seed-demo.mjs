@@ -1,5 +1,5 @@
 // Fills a LOCAL database with made-up demo data (household, rooms, expenses, Wallet accounts and
-// 12 months of transactions), dated relative to today. Used for the README screenshots.
+// 12 months of transactions, mortgage simulations from made-up banks), dated relative to today. Used for the README screenshots.
 // Wipes every table first, so it refuses any database that is not on this machine.
 //   DATABASE_URL=postgres://postgres:postgres@localhost:5432/contas_souto npm run db:seed:demo
 import postgres from "postgres";
@@ -58,13 +58,82 @@ const day = (d) => `${monthOf(d)}-${pad(d.getDate())}`;
 const sql = postgres(url, { max: 1, onnotice: () => {}, ssl: sslFor(url) });
 try {
   await sql.begin(async (tx) => {
-    await tx`truncate users, rooms, expenses, payments, accounts, transactions, settings, spending_overrides, syncs restart identity cascade`;
+    await tx`truncate users, rooms, expenses, payments, accounts, transactions, settings, spending_overrides, syncs, mortgage_offers, offer_documents restart identity cascade`;
 
     await tx`insert into users ${tx([
       { email: ALEX, name: "Alex Morgan" },
       { email: SAM, name: "Sam Rivera" },
     ])}`;
-    await tx`insert into settings ${tx({ id: 1, reserve: 3000, deed_date: day(deed), construction_end_date: day(constructionEnd), updated_by: ALEX })}`;
+    await tx`insert into settings ${tx({
+      id: 1,
+      reserve: 3000,
+      deed_date: day(deed),
+      construction_end_date: day(constructionEnd),
+      house_price: 280000,
+      deposit_paid: 28000,
+      young_buyer_share: 1,
+      updated_by: ALEX,
+    })}`;
+
+    // Mortgage simulations from made-up banks (no logo: they show initials), one still to review.
+    const received = day(shift(0, Math.max(1, today.getDate() - 10)));
+    const validUntil = day(shift(2, 1));
+    const offer = (o) => ({
+      status: "active",
+      source: "manual",
+      origin: "",
+      received_on: received,
+      valid_until: validUntil,
+      amount: 224000,
+      term_months: 480,
+      rate_index: null,
+      spread: null,
+      fixed_rate: null,
+      fixed_years: null,
+      reference_euribor: null,
+      insurance_monthly: 48,
+      upfront_costs: [{ name: "Valuation", amount: 280 }, { name: "Deed and registrations", amount: 900 }],
+      offer_conditions: [],
+      perks: [],
+      note: "",
+      created_by: ALEX,
+      ...o,
+    });
+    await tx`insert into mortgage_offers ${tx(
+      [
+        offer({
+          bank: "Banco A",
+          origin: "Bank",
+          rate_type: "mixed",
+          rate_index: "euribor_12m",
+          spread: 0.75,
+          fixed_rate: 2.75,
+          fixed_years: 3,
+          reference_euribor: 2.3,
+          offer_conditions: [
+            { kind: "account", detail: "", required: true, rateIncrease: null },
+            { kind: "salary", detail: "", required: false, rateIncrease: 0.25 },
+            { kind: "lifeInsurance", detail: "", required: false, rateIncrease: 0.2 },
+          ],
+          perks: [{ text: "1% cashback at the deed", atDeed: 2240 }],
+        }),
+        offer({ bank: "Banco A", origin: "Credit broker", source: "claude", rate_type: "variable", rate_index: "euribor_6m", spread: 0.7, reference_euribor: 2.15 }),
+        offer({
+          bank: "Banco B",
+          rate_type: "mixed",
+          rate_index: "euribor_12m",
+          spread: 0.8,
+          fixed_rate: 2.65,
+          fixed_years: 2,
+          reference_euribor: 2.3,
+          upfront_costs: [{ name: "Valuation", amount: 250 }, { name: "Opening fee", amount: 400 }],
+          offer_conditions: [{ kind: "salary", detail: "", required: true, rateIncrease: null }],
+        }),
+        offer({ bank: "Banco C", status: "review", source: "claude", rate_type: "fixed", fixed_rate: 3.1, created_by: null }),
+      ].map((r) => ({ ...r, upfront_costs: tx.json(r.upfront_costs), offer_conditions: tx.json(r.offer_conditions), perks: tx.json(r.perks) })),
+      "bank", "origin", "status", "source", "received_on", "valid_until", "amount", "term_months", "rate_type", "rate_index", "spread",
+      "fixed_rate", "fixed_years", "reference_euribor", "insurance_monthly", "upfront_costs", "offer_conditions", "perks", "note", "created_by",
+    )}`;
 
     const rooms = await tx`insert into rooms ${tx(
       [
@@ -200,7 +269,7 @@ try {
       account_count: 4,
       transaction_count: rows.length,
     })}`;
-    console.log(`Demo data seeded: 5 rooms, ${expenses.length} expenses, 4 accounts, ${rows.length} transactions.`);
+    console.log(`Demo data seeded: 5 rooms, ${expenses.length} expenses, 4 accounts, ${rows.length} transactions, 4 mortgage simulations.`);
   });
 } catch (e) {
   console.error("Seed error:", e);

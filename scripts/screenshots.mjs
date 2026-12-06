@@ -1,4 +1,4 @@
-// Takes the README screenshots (phone size, plus the home page at desktop size; light and dark) of an app running on demo data.
+// Takes the README screenshots (phone size, plus the home page and the mortgage comparison at desktop size; light and dark) of an app running on demo data.
 // No login code in the app: this script signs a session cookie with the server's NEXTAUTH_SECRET,
 // so it only works against a server you started yourself with a throwaway secret.
 //   1. a local database with `npm run db:seed:demo`
@@ -6,7 +6,7 @@
 //      environment are read from .env, which may hold real ones):
 //      DATABASE_URL=… NEXTAUTH_SECRET=demo NEXTAUTH_URL=http://localhost:3100 ALLOWED_EMAILS=alex@example.com
 //      WALLET_API_TOKEN=demo FIXED_SALARIES=Alex:1720,Sam:1580 npx next dev -p 3100
-//   3. NEXTAUTH_SECRET=demo npm run screenshots   (uses the installed Chrome)
+//   3. NEXTAUTH_SECRET=demo npm run screenshots   (uses the installed Chrome; SCREENSHOT_CHANNEL=msedge for Edge)
 import { mkdir } from "node:fs/promises";
 import { encode } from "next-auth/jwt";
 import { chromium } from "playwright";
@@ -18,10 +18,19 @@ if (!secret) {
   process.exit(1);
 }
 
-const PAGES = { home: "/", forecast: "/forecast", expenses: "/expenses", budget: "/budget" };
+// The demo seed's first simulation is /mortgage/1.
+const PAGES = {
+  home: "/",
+  forecast: "/forecast",
+  expenses: "/expenses",
+  budget: "/budget",
+  mortgage: "/mortgage#offers",
+  "mortgage-offer": "/mortgage/1",
+  "mortgage-compare": "/mortgage/compare",
+};
 const DEVICES = [
   { suffix: "", viewport: { width: 390, height: 844 }, pages: PAGES },
-  { suffix: "-desktop", viewport: { width: 1280, height: 800 }, pages: { home: "/" }, fullPage: true },
+  { suffix: "-desktop", viewport: { width: 1280, height: 800 }, pages: { home: "/", "mortgage-compare": "/mortgage/compare" }, fullPage: true },
 ];
 const OUT = "docs/screenshots";
 
@@ -29,7 +38,7 @@ const session = await encode({ token: { email: "alex@example.com", name: "Alex M
 const { hostname } = new URL(base);
 
 await mkdir(OUT, { recursive: true });
-const browser = await chromium.launch({ channel: "chrome" });
+const browser = await chromium.launch({ channel: process.env.SCREENSHOT_CHANNEL ?? "chrome" });
 try {
   for (const theme of ["light", "dark"]) for (const { suffix, viewport, pages, fullPage } of DEVICES) {
     const context = await browser.newContext({ viewport, deviceScaleFactor: 2, colorScheme: theme });
