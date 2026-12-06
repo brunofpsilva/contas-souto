@@ -48,11 +48,13 @@ A app responde a **"chega o dinheiro até à escritura e ao fim da obra, e quant
 | 12 | A Euribor vem do BCE, sem nada escrito à mão. Cada simulação tem uma data e guarda a média do mês anterior a essa data, para o seu indexante: uma simulação antiga fica com a Euribor do seu tempo ([secção 6](#6-contas)). |
 | 13 | O Claude altera qualquer simulação, sem mudar o estado: a alteração conta logo, também na escolhida (e na previsão). A página diz "Alterada pelo Claude a 6 dez" até alguém a gravar na app. Decidido a 6 dez 2026. |
 | 14 | As condições dizem do que dependem os valores da simulação: cada uma tem um tipo (ordenado domiciliado, seguro de vida ou multirriscos no banco, cartão de crédito, conta ou pacote, débitos diretos, outra), se é obrigatória (sem ela não há crédito) ou baixa a taxa e, nesse caso, quantos pontos a taxa sobe sem ela. |
-| 15 | As vantagens são o que o banco oferece. As que valem dinheiro na escritura (cashback, escritura paga pelo banco) têm valor: baixa o "Na escritura", a comparação e a previsão. As outras são só texto. |
+| 15 | As vantagens são o que o banco oferece. As que valem dinheiro na escritura (cashback, escritura paga pelo banco) têm valor: baixa o que a simulação põe na previsão na escritura. As outras são só texto. |
 | 16 | Amortizar: a comissão de cada período da taxa é a do banco ou, sem ela, o máximo da lei, 2 % na taxa fixa e 0 % na variável (o OE 2027 acaba com ela a partir de 2027), mais 4 % de Imposto do Selo. A página mostra amortizar 20 000 € em cada período, a reduzir a prestação e a reduzir o prazo. |
 | 17 | As simulações agrupam-se por banco: na lista, um cartão por banco com as suas simulações; no Comparar, as colunas de um banco lado a lado, debaixo do nome. Cada banco fica onde está a sua primeira simulação pela ordem da lista. Decidido a 6 dez 2026. |
 | 18 | Cada simulação tem uma origem, texto livre e opcional: "Banco" quando foi o próprio banco, ou o nome do intermediário de crédito. É o que distingue, com a taxa e a data, as simulações do mesmo banco. |
 | 19 | A app guarda o documento de onde veio a simulação, para uma conversa nova com o Claude a poder comparar com ele e corrigir o que correu mal. São duas coisas: o texto que o Claude leu, que ele envia com a simulação (um conector personalizado não recebe ficheiros), e os ficheiros (PDF, prints), anexados na app. |
+| 20 | As simulações servem para as acompanhar e ver as melhores: a lista e o Comparar ordenam sempre pelo menor por mês, sem escolher outro critério, e a melhor ("◆ Melhor") é a de menor por mês. O "Na escritura" sai das simulações (lista, Comparar, página); a previsão continua a contar o que a escolhida paga na escritura. Decidido a 6 dez 2026. |
+| 21 | No telemóvel, o Comparar mostra duas simulações lado a lado, escolhidas no topo (de início, as duas de menor por mês), como a comparação de modelos da Apple: a tabela inteira não cabe num ecrã de 390 px. Decidido a 6 dez 2026. |
 
 ## 3. Navegação
 
@@ -62,7 +64,7 @@ A app responde a **"chega o dinheiro até à escritura e ao fim da obra, e quant
   /mortgage/new              Nova simulação     entrada à mão
   /mortgage/[id]             Simulação          consulta; «Por rever» com o botão "Rever"; "Escolher simulação"
   /mortgage/[id]/edit        Editar simulação   o formulário e "Apagar simulação"; numa «Por rever», a revisão
-  /mortgage/compare          Comparar          tabela lado a lado (desktop)
+  /mortgage/compare          Comparar          tabela (desktop); duas lado a lado (telemóvel)
 /api/mcp                     Conector          fora do login do Google, com segredo próprio
 ```
 
@@ -72,7 +74,7 @@ A app responde a **"chega o dinheiro até à escritura e ao fim da obra, e quant
 
 ## 4. Ecrãs a 375 px
 
-Legenda como no `redesenho-ux.md`. `◆` marca a melhor simulação pelo critério escolhido.
+Legenda como no `redesenho-ux.md`. `◆` marca a melhor simulação: a de menor por mês.
 
 ### 4.1 Crédito
 
@@ -90,9 +92,6 @@ CRÉDITO
 │ │ Falta pagar (i)       225 000 €   │ │
 │ └───────────────────────────────────┘ │
 │ Simulações                            │
-│ ┌──────────┬────────────┬───────────┐ │
-│ │▓▓Mensal▓▓│Na escritura│   Total   │ │
-│ └──────────┴────────────┴───────────┘ │
 │ ┌───────────────────────────────────┐ │
 │ │ [A] Banco A          2 simulações │ │
 │ │ Mista 3 anos · Euribor 6M         │ │
@@ -100,8 +99,8 @@ CRÉDITO
 │ │ Banco · Simulação de 20 nov       │ │
 │ │ 758 €/mês                         │ │
 │ │ A partir do 4.º ano · ≈ 817 €/mês │ │
-│ │ Na escritura  TAEG     Total      │ │
-│ │ 26 689 €      3,80 %   391 618 €  │ │
+│ │ TAEG          Total               │ │
+│ │ 3,80 %        391 618 €           │ │
 │ │ ! Caducou a 12 ago                │ │
 │ │ ───────────────────────────────── │ │
 │ │ Variável · Euribor 6M  +11 €/mês ›│ │
@@ -121,14 +120,15 @@ CRÉDITO
 ```
 
 - **Compra da casa** é um resumo: o que falta pagar na escritura (preço − sinal + impostos), com o crédito e dinheiro próprio. Edita-se em `/mortgage/house`; ao gravar, volta-se aqui.
-- **Por banco** (decisão 17): um cartão por banco, com o logótipo e o nome uma vez (e "2 simulações" quando tem mais do que uma). Por baixo, cada simulação é uma ligação para a sua página, separada da seguinte por uma linha: a taxa, a origem e a data ("Intermediário X · Simulação de 2 dez"), o por mês (e, numa mista, a partir de quando muda) e os três números da comparação. O leitor de ecrã ouve o nome do banco no início de cada ligação.
+- **Por banco** (decisão 17): um cartão por banco, com o logótipo e o nome uma vez (e "2 simulações" quando tem mais do que uma). Por baixo, cada simulação é uma ligação para a sua página, separada da seguinte por uma linha: a taxa, a origem e a data ("Intermediário X · Simulação de 2 dez"), o por mês (e, numa mista, a partir de quando muda), a TAEG e o total. O leitor de ecrã ouve o nome do banco no início de cada ligação.
 - **Logótipo do banco**, à esquerda do nome, na lista, na página da simulação, no Comparar e no cartão do Início: o ícone do site ou da app do banco, num quadrado de cantos redondos, sempre sobre branco (também no escuro). Reconhece-se pelo nome escrito, em palavras inteiras e sem ligar a acentos nem à forma jurídica ("Banco BPI, S.A.", "Caixa Geral de Depósitos", "Millennium bcp"). Os bancos sem logótipo mostram as iniciais, para os nomes ficarem alinhados. Os ícones estão na app (`src/assets/banks`), sem pedidos a outros sites; para acrescentar um banco, ver `src/lib/bank-logos.ts`. O leitor de ecrã lê só o nome.
-- Três critérios: **Mensal** (prestação, seguros e custos mensais obrigatórios), **Na escritura** (resto do preço, impostos e custos na escritura), **Total** (MTIC). O critério fica no endereço (`?sort=deed`, `?sort=total`; sem nada, Mensal), para voltar à mesma ordem. Só aparecem com duas simulações ou mais fora de «Por rever».
-- Concorrem ao "◆ Melhor" as simulações ativas ou escolhida e dentro da validade. Precisa de duas com valor; empatadas (ao euro, como se mostram), são todas "Melhor"; todas iguais, nenhuma. As outras que concorrem mostram a diferença para a melhor ("+13 €/mês"); para o leitor de ecrã, "13 €/mês a mais do que a melhor".
+- Ordena-se sempre pelo **por mês** (prestação, seguros e custos mensais obrigatórios), sem escolher outro critério (decisão 20). A TAEG e o total ficam no cartão para comparar à vista.
+- Concorrem ao "◆ Melhor" (a de menor por mês) as simulações ativas ou escolhida e dentro da validade. Precisa de duas com valor; empatadas (ao euro, como se mostram), são todas "Melhor"; todas iguais, nenhuma. As outras que concorrem mostram a diferença para a melhor ("+13 €/mês"); para o leitor de ecrã, "13 €/mês a mais do que a melhor".
 - "Melhor" usa a cor da marca e um ícone, nunca verde: o verde é só "Chega para tudo".
-- Ordem: «Por rever» no topo, com a etiqueta e sem entrar na ordenação (por banco); depois as válidas, as caducadas, as recusadas e as arquivadas, cada grupo da melhor para a pior. Os bancos seguem esta ordem, cada um onde está a sua primeira simulação: primeiro os que têm uma por rever, depois o da melhor. Dentro do banco, as simulações vão pela mesma ordem. Bancos com o mesmo nome em maiúsculas ou acentos diferentes ficam juntos. O conector usa a mesma ordem, por Mensal; o Início mostra só a melhor.
+- Ordem: «Por rever» no topo, com a etiqueta e sem entrar na ordenação (por banco); depois as válidas, as caducadas, as recusadas e as arquivadas, cada grupo da melhor para a pior. Os bancos seguem esta ordem, cada um onde está a sua primeira simulação: primeiro os que têm uma por rever, depois o da melhor. Dentro do banco, as simulações vão pela mesma ordem. Bancos com o mesmo nome em maiúsculas ou acentos diferentes ficam juntos. O conector usa a mesma ordem; o Início mostra só a melhor.
 - Avisos âmbar, um por cartão no máximo, por esta ordem: simulação caducada; faltam 7 dias ou menos para caducar; montante diferente da maioria; prazo diferente da maioria. A maioria conta só as simulações em jogo e válidas; sem um valor mais comum (por exemplo, duas simulações com montantes diferentes), todas têm o aviso, porque a comparação não é entre iguais. A validade continua por baixo quando o aviso não é sobre ela.
-- A partir de 768 px, "Comparar" abre a tabela (`/mortgage/compare`): uma coluna por simulação, pela ordem da lista e com as mesmas etiquetas, as de cada banco lado a lado debaixo do seu nome (duas linhas de cabeçalho: o banco, e depois a origem e a data de cada uma, que abre a simulação), com uma linha a separar os bancos, uma linha por atributo, o melhor de cada linha marcado com "◆" na cor da marca (só entre as que concorrem, e só onde menos é melhor). A linha do critério escolhido tem fundo. Os avisos ficam na célula a que dizem respeito (montante, prazo, validade). Com muitos bancos, a tabela desliza para o lado e a coluna dos nomes fica.
+- "Comparar" (`/mortgage/compare`), a partir de 768 px, é uma tabela: uma coluna por simulação, pela ordem da lista e com as mesmas etiquetas, as de cada banco lado a lado debaixo do seu nome (duas linhas de cabeçalho: o banco, e depois a origem e a data de cada uma, que abre a simulação), com uma linha a separar os bancos, uma linha por atributo, o melhor de cada linha marcado com "◆" na cor da marca (só entre as que concorrem, e só onde menos é melhor). A linha do por mês, pela qual se ordena, tem fundo. Os custos na escritura são só os do banco (a casa e os impostos são iguais em todas) e ficam junto da TAEG, que os conta; as vantagens mostram o seu valor na escritura. Os avisos ficam na célula a que dizem respeito (montante, prazo, validade). Com muitos bancos, a tabela desliza para o lado e a coluna dos nomes fica.
+- **No telemóvel** (decisão 21), "Comparar" mostra duas simulações lado a lado. No topo, duas escolhas (a lista do sistema, com o logótipo, o banco, a origem e a data à vista) ficam por baixo do cabeçalho ao descer, para se saber sempre de quem é cada coluna. De início, as duas de menor por mês entre as que concorrem (ou as primeiras da lista); escolher numa a que está na outra troca-as. As duas ficam no endereço (`?a=&b=`), para voltar às mesmas. Por baixo, as etiquetas ("◆ Melhor", «Por rever», "Escolhida") e "Abrir simulação". Cada linha tem o nome por cima e os dois valores por baixo, com "◆" na melhor das duas; as linhas e os grupos são os da tabela.
 
 ### 4.2 Nova simulação e Rever
 
@@ -191,7 +191,7 @@ NOVA PROPOSTA (Rever é igual, ver notas)
 
 ### 4.3 Simulação
 
-Uma página só para ler; editar e apagar ficam em `/mortgage/[id]/edit`. A ordem segue o "Loan Estimate" dos EUA, testado com consumidores: primeiro o que pesa no orçamento (por mês, na escritura), as prestações por períodos e só depois os termos do empréstimo.
+Uma página só para ler; editar e apagar ficam em `/mortgage/[id]/edit`. A ordem segue o "Loan Estimate" dos EUA, testado com consumidores: primeiro o que pesa no orçamento (por mês), as prestações por períodos e só depois os termos do empréstimo.
 
 ```text
 SIMULAÇÃO
@@ -206,8 +206,8 @@ SIMULAÇÃO
 │ │ Por mês nos primeiros 3 anos      │ │
 │ │ 758 €                             │ │
 │ │ Prestação 671 € · Seguros 82 €    │ │
-│ │ Na escritura  TAEG    Total a pagar│ │
-│ │ 26 689 €      3,80 %  ≈ 391 618 € │ │
+│ │ TAEG          Total a pagar       │ │
+│ │ 3,80 %        ≈ 391 618 €         │ │
 │ └───────────────────────────────────┘ │
 │ Taxa e prestação                  (i) │
 │ ● Anos 1 a 3              758 €/mês   │
@@ -233,9 +233,10 @@ SIMULAÇÃO
 │   Acaba 5 anos e 10 meses mais cedo   │
 │ ● Ao fim de 3 anos · taxa variável    │
 │   Sem comissão …                      │
-│ Na escritura                      (i) │
-│ Resto do preço, impostos, custos…     │
-│ Cashback na escritura      −1 150 €   │
+│ Custos na escritura                   │
+│ Documento autenticado        1 100 €  │
+│ Imposto do Selo do crédito ≈ 1 200 €  │
+│ Total                        2 300 €  │
 │ Condições                         (i) │
 │ Obrigatórias                          │
 │ ✓ Conta ou pacote de serviços         │
@@ -256,15 +257,16 @@ SIMULAÇÃO
 └───────────────────────────────────────┘
 ```
 
-- **Um só número grande**: o "Por mês" da primeira fase. Por baixo, as condições numa frase ("Para estes valores: ordenado domiciliado, seguro de vida no banco e cartão de crédito."), com ligação para a secção, e três números-chave: na escritura, TAEG e total a pagar.
+- **Um só número grande**: o "Por mês" da primeira fase. Por baixo, as condições numa frase ("Para estes valores: ordenado domiciliado, seguro de vida no banco e cartão de crédito."), com ligação para a secção, e dois números-chave: TAEG e total a pagar.
+- **Custos na escritura**: só os do banco, um por linha, com o Imposto do Selo do crédito (≈, quando a app o soma) e o total. O resto do preço e os impostos na compra são iguais em todas as simulações: estão na Compra da casa e na previsão, não aqui (decisão 20).
 - **Amortizar 20 000 €**: numa mista, ao fim de 1 ano (ou de metade dos anos fixos, se forem menos de 2) e no início da taxa variável; nas outras, ao fim de 1 ano. Para cada momento: a comissão com o Imposto do Selo, ou "Sem comissão"; a reduzir a prestação, quanto baixa por mês; a reduzir o prazo, quanto mais cedo acaba; e, nos dois, os juros poupados já sem a comissão ("Custa ≈ … a mais" se a comissão for maior). As contas estão na [secção 6](#6-contas).
 - **Condições**: as obrigatórias ("Sem elas, não há crédito.") e as que baixam a taxa ("Sem elas, a taxa sobe."), com os pontos de cada uma; por baixo, quanto fica o por mês sem nenhuma. O "(i)" liga-as às vendas associadas da FINE.
-- **Vantagens**: uma linha por vantagem, com o valor na escritura quando o tem. Esse valor também aparece, a menos, em "Na escritura".
+- **Vantagens**: uma linha por vantagem, com o valor na escritura quando o tem. Esse valor baixa o que a simulação põe na previsão na escritura.
 - **Origem**: por baixo da taxa, quando foi dita ("Origem: Intermediário X").
 - **Documentos** (decisão 19), sempre no fim: os ficheiros de onde veio a simulação, cada um com o tipo, o tamanho e o dia em que foi anexado. Abre num separador novo (a app instalada não tem botão para voltar), e apaga-se com confirmação. "Anexar documento" aceita PDF, PNG, JPEG e WebP até 4 MB, no máximo 5 por simulação. O tipo diz-se pelos primeiros bytes do ficheiro, não pelo nome: um HTML com o nome `.pdf` é recusado ("Só PDF ou imagem (PNG, JPEG, WebP)."). Um print com mais de 1,5 MB (ou num formato que o browser lê mas a app não guarda, como o HEIC do iPhone) passa a JPEG com o lado maior até 2400 px, no browser, antes de ser enviado. Por baixo, fechado, o **Texto lido pelo Claude**, quando ele o enviou.
 - **Taxa e prestação**: uma linha por fase da taxa. Na variável, a prestação com a Euribor de hoje (a do BCE para o indexante da simulação) e com mais 1 ponto. Numa fixa: "A prestação não muda com a Euribor."
 - **Empréstimo**: a barra divide o total a pagar em emprestado e juros e custos (dois tons da mesma cor, validados em claro e escuro). Nos anos fixos (ou nos primeiros 5, nas outras taxas): quanto se paga e quanto abate a dívida.
-- No computador: por mês, taxa e empréstimo à esquerda; na escritura e condições à direita.
+- No computador: por mês, taxa e empréstimo à esquerda; custos na escritura e condições à direita.
 - **Com esta simulação** (só nas confirmadas): o mesmo componente de estado do Início, com a previsão corrida como se esta fosse a escolhida, e o que entra nela ("Entram na previsão 26 650 € na escritura e ≈ 758 € por mês a partir de abril de 2027."). Por baixo, "Escolher simulação", que troca a escolhida numa transação (só há uma). Na escolhida, o botão é "Deixar de usar na previsão" e a frase começa por "É esta que conta na previsão." Sem data da escritura, em vez do estado, um aviso com ligação para as Definições.
 
 ## 5. Glossário
@@ -279,8 +281,8 @@ Acrescenta ao do `redesenho-ux.md`.
 | **Prestação** | O valor mensal do crédito, sem seguros. Só se usa no crédito. | (nas despesas é "Pagamento") |
 | **Pagamento** | Cada parte de uma despesa paga em várias vezes. | Prestação, parcela |
 | **Por mês** | Prestação, seguros e outros custos mensais obrigatórios. | Custo mensal real |
-| **Na escritura** | Resto do preço, impostos na compra e custos na escritura. Também o nome do critério da lista. | À cabeça |
-| **Melhor** | A simulação que ganha pelo critério escolhido, entre as válidas e confirmadas. Cor da marca e "◆". | Recomendada, vencedora |
+| **Na escritura** | Resto do preço, impostos na compra e custos na escritura: o que a escolhida põe na previsão no mês da escritura. Já não aparece nas simulações (decisão 20). | À cabeça |
+| **Melhor** | A simulação de menor por mês, entre as válidas e confirmadas. Cor da marca e "◆". | Recomendada, vencedora |
 | **Resto do preço** | Preço − sinal − montante do crédito. Nunca negativo. | Entrada |
 | **Compra da casa** | Preço, sinal e IMT Jovem. | |
 | **Calculado** | Valor que a app tira dos outros, num campo deixado em branco. Nas listas leva "≈". | Estimado, automático |
@@ -333,7 +335,7 @@ Em `src/lib/mortgage.ts` (o que é do banco e o que é calculado), `src/lib/mort
 
 - **Euribor de hoje e +1 ponto** (na página da simulação): a prestação da parte variável com a Euribor do BCE de hoje, para o indexante da simulação, e com mais 1 ponto. Numa mista, sobre o que falta pagar no fim dos anos fixos. Numa taxa fixa: "A prestação não muda com a Euribor."
 - **Por mês**: prestação + seguros + outros mensais. Numa mista, a dos anos fixos.
-- **Na escritura**: resto do preço (preço − sinal − montante, nunca abaixo de zero) + impostos na compra + custos na escritura (com o Imposto do Selo do crédito). Sem o preço da casa, só os custos da simulação.
+- **Na escritura** (só na previsão e no conector, decisão 20): resto do preço (preço − sinal − montante, nunca abaixo de zero) + impostos na compra + custos na escritura (com o Imposto do Selo do crédito). Sem o preço da casa, só os custos da simulação.
 - **Total**: o MTIC, do banco ou calculado. As vantagens não lhe mexem: o MTIC é o do banco.
 - **Vantagens na escritura**: o valor das vantagens sai do "Na escritura" (nunca abaixo de zero).
 
@@ -353,7 +355,7 @@ Só a simulação escolhida entra. Sem simulação escolhida, a Previsão e o In
 
 | O quê | Onde entra | Como aparece |
 |---|---|---|
-| Resto do preço, impostos na compra e custos na escritura, menos o valor das vantagens (primeiro nos custos, depois nos impostos e no resto do preço) | Pagamentos por pagar no marco da escritura, gerados pela app (só os acima de zero, e nenhum depois de passada a escritura) | Na tabela de marcos, no "Total comprometido" e no "Por pagar", com a etiqueta "Do crédito" e ligação para a simulação. Não aparecem em Despesas e não se editam lá: editam-se na simulação e na Compra da casa. Uma despesa já registada para os mesmos custos (escritura, IMT) apaga-se à mão antes de escolher, para não contar a dobrar. |
+| Resto do preço, impostos na compra e custos na escritura, menos o valor das vantagens (primeiro nos custos, depois nos impostos e no resto do preço) | Pagamentos por pagar no marco da escritura, gerados pela app (só os acima de zero, e nenhum depois de passada a escritura) | Na tabela de marcos, no "Total comprometido" e no "Por pagar", com a etiqueta "Do crédito" e ligação para "Com esta simulação", na simulação. Não aparecem em Despesas e não se editam lá: editam-se na simulação e na Compra da casa. Uma despesa já registada para os mesmos custos (escritura, IMT) apaga-se à mão antes de escolher, para não contar a dobrar. |
 | Por mês | Gasto fixo em cada ciclo a partir do ciclo a seguir ao da escritura, até ao fim do prazo; numa mista, cada período com o seu. Igual nos três cenários e em todos os caminhos da simulação | Nota "Inclui a prestação do crédito" no mês a mês e linha "Prestação do crédito" em "Como é calculado", com ligação para a simulação. |
 | "Com esta simulação" | `computeForecast` e `simulate` corridos só para a simulação aberta | Cartão da simulação ([secção 4.3](#43-simulação)). Medido em local: a página abre em menos de 1 s com a previsão, sem cache. |
 
@@ -442,6 +444,7 @@ Cada PR deixa a app a funcionar e passa `typecheck`, `lint` e `test`. Textos sem
 | 5 | O Claude lê e altera simulações; condições por tipo; vantagens; comissões e exemplo de amortizar 20 000 € (decisões 13 a 16). Migração 0014. | M | Médio | #27 |
 | 6 | Apagar a coluna antiga `conditions`, depois de o 5 estar no ar | XS | Baixo | |
 | 7 | Simulações por banco, origem, documentos (ficheiros anexados na app e o texto lido pelo Claude), quinta ferramenta do conector (decisões 17 a 19). Migração 0015. | M | Médio | #27 |
+| 8 | Sem critérios: a lista e o Comparar ordenam pelo menor por mês, e o "Na escritura" sai das simulações (decisão 20); no telemóvel, o Comparar com duas lado a lado (decisão 21) | S | Baixo | |
 
 As contas do crédito e os impostos entraram no 1, para escrever menos em cada simulação. O conector vem a seguir, para as simulações que já chegaram entrarem pelo Claude. O 4 vem no fim.
 

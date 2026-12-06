@@ -80,7 +80,7 @@ export default async function HomePage() {
       description: loanPaymentName(t, p.key),
       installment: 1,
       installments: 1,
-      href: `/mortgage/${chosen!.id}#deed`,
+      href: `/mortgage/${chosen!.id}#forecast`,
       loan: true,
     })),
   ];

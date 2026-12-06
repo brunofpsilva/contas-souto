@@ -21,7 +21,6 @@ import { computeForecast } from "@/lib/forecast";
 import { fieldNumber, formatEuros, formatNumber, formatPercent, longMonth, monthYear, shortDate, statusText } from "@/lib/format";
 import { dayOf } from "@/lib/months";
 import {
-  atDeed,
   firstYears,
   installmentWithEuribor,
   isExpired,
@@ -62,8 +61,8 @@ function conditionName(t: Messages, c: OfferCondition): string {
 
 /**
  * One simulation, to read (editing is a page of its own): what it costs per month in each stretch
- * of the rate, with today's Euribor and one point more; what is paid at the deed; the loan and
- * where its total goes; what the bank asks for. The bank's figures first; "≈" marks the app's.
+ * of the rate, with today's Euribor and one point more; the loan and where its total goes; paying
+ * early; the bank's costs at the deed; what the bank asks for and offers. The bank's figures first; "≈" marks the app's.
  */
 export default async function OfferPage({ params }: PageProps<"/mortgage/[id]">) {
   await requireUser();
@@ -91,7 +90,6 @@ export default async function OfferPage({ params }: PageProps<"/mortgage/[id]">)
   const approx = (calculated: boolean) => (calculated ? m.approx : "");
   const phases = offerPhases(o, r);
   const monthly = perMonth(r.installment.value, o);
-  const deed = atDeed(o, r, settings);
   const first = firstYears(o, r);
   const years = (n: number) => m.years(formatNumber(t, n));
   const expired = isExpired(o, today);
@@ -165,7 +163,7 @@ export default async function OfferPage({ params }: PageProps<"/mortgage/[id]">)
   const prepay = prepaymentExamples(o, r);
 
   return (
-    // Phones: one column. From md up: the monthly figures and the loan on the left, the deed and the conditions on the right.
+    // Phones: one column. From md up: the monthly figures and the loan on the left, the costs and the conditions on the right.
     <div className="grid gap-6 md:grid-cols-12 md:items-start">
       {/* The logo and the action on one line, so the name has the whole width below them, even on a phone. */}
       <header className="grid gap-3 md:col-span-12">
@@ -220,10 +218,7 @@ export default async function OfferPage({ params }: PageProps<"/mortgage/[id]">)
               </a>
             </p>
           )}
-          <dl className="mt-3 grid grid-cols-3 gap-3 border-t pt-3">
-            <KeyFigure label={m.atDeed}>
-              <Amount v={deed.total} whole />
-            </KeyFigure>
+          <dl className="mt-3 grid grid-cols-2 gap-3 border-t pt-3">
             <KeyFigure label={f.taeg}>
               {approx(r.taeg.calculated)}
               {formatPercent(t, r.taeg.value)}
@@ -398,61 +393,31 @@ export default async function OfferPage({ params }: PageProps<"/mortgage/[id]">)
       </div>
 
       <div className="grid content-start gap-6 md:col-span-5">
-        <Section
-          id="deed"
-          title={m.atDeed}
-          action={
-            <HelpPopover label={m.atDeedHelpLabel} className="-mr-3">
-              {m.atDeedHelp}
-            </HelpPopover>
-          }
-        >
-          <Card className="p-4">
-            <dl className="grid gap-2">
-              {deed.rest != null && (
-                <Line label={m.restOfPrice}>
-                  <Amount v={deed.rest} />
-                </Line>
-              )}
-              {deed.taxes != null && (
-                <Line label={m.purchaseTaxes}>
-                  <Amount v={deed.taxes} />
-                </Line>
-              )}
-              {o.upfrontCosts.map((c, i) => (
-                <Line key={i} label={c.name}>
-                  <Amount v={c.amount} />
-                </Line>
-              ))}
-              {r.loanStampDuty != null && (
-                <Line label={f.loanStampDuty}>
-                  {m.approx}
-                  <Amount v={r.loanStampDuty} />
-                </Line>
-              )}
-              {o.perks
-                .filter((p) => p.atDeed)
-                .map((p, i) => (
-                  <Line key={`perk-${i}`} label={p.text}>
-                    <Amount v={-p.atDeed!} />
+        {/* The bank's own costs at the deed: the house's price and taxes are the same whatever the simulation. */}
+        {(o.upfrontCosts.length > 0 || r.loanStampDuty != null) && (
+          <Section id="costs" title={f.upfrontCosts}>
+            <Card className="p-4">
+              <dl className="grid gap-2">
+                {o.upfrontCosts.map((c, i) => (
+                  <Line key={i} label={c.name}>
+                    <Amount v={c.amount} />
                   </Line>
                 ))}
-              <Line label={<span className="font-medium">{m.total}</span>} className="mt-1 border-t pt-3">
-                <span className="font-semibold">
-                  <Amount v={deed.total} whole />
-                </span>
-              </Line>
-            </dl>
-            {deed.rest == null && (
-              <p className="text-ink-muted mt-3 text-sm">
-                {m.noHousePriceDeed}{" "}
-                <Link href="/mortgage/house" className="text-brand font-medium underline-offset-4 hover:underline">
-                  {t.common.set}
-                </Link>
-              </p>
-            )}
-          </Card>
-        </Section>
+                {r.loanStampDuty != null && (
+                  <Line label={f.loanStampDuty}>
+                    {m.approx}
+                    <Amount v={r.loanStampDuty} />
+                  </Line>
+                )}
+                <Line label={<span className="font-medium">{m.total}</span>} className="mt-1 border-t pt-3">
+                  <span className="font-semibold">
+                    <Amount v={r.upfrontTotal} whole />
+                  </span>
+                </Line>
+              </dl>
+            </Card>
+          </Section>
+        )}
 
         {o.conditions.length > 0 && (
           <Section

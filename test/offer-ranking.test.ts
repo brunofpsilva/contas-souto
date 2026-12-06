@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { OfferStatus } from "@/lib/domain";
 import { daysBetween } from "@/lib/months";
-import { criterionOf, criterionValue, markBest, offerWarnings, rankOffers, sortOffers } from "@/lib/offer-ranking";
+import { markBest, offerWarnings, pickPair, rankOffers, sortOffers } from "@/lib/offer-ranking";
 
 const TODAY = "2026-12-06";
 
@@ -17,23 +17,6 @@ const row = (bank: string, perMonth: number | null, status: OfferStatus = "activ
   termMonths: 480,
 });
 const byMonth = (o: { perMonth: number | null }) => o.perMonth;
-
-describe("criterion", () => {
-  test("from the address, per month by default", () => {
-    expect(criterionOf("deed")).toBe("deed");
-    expect(criterionOf("total")).toBe("total");
-    expect(criterionOf(undefined)).toBe("monthly");
-    expect(criterionOf("cheapest")).toBe("monthly");
-    expect(criterionOf(["deed", "total"])).toBe("monthly");
-  });
-
-  test("the value of each criterion", () => {
-    const o = { perMonth: 802, deed: { total: 26_689 }, resolved: { mtic: { value: 391_618 } } };
-    expect(criterionValue("monthly", o)).toBe(802);
-    expect(criterionValue("deed", o)).toBe(26_689);
-    expect(criterionValue("total", o)).toBe(391_618);
-  });
-});
 
 describe("sortOffers", () => {
   test("to review first, then valid, expired, rejected and archived, each from the lowest", () => {
@@ -122,6 +105,34 @@ describe("rankOffers", () => {
       ["B", true, null],
       ["A", false, 50],
     ]);
+  });
+});
+
+describe("pickPair", () => {
+  // The list's order: 3 to review, then 1, 4, 2; the comparable ones from the lowest per month: 4, 1.
+  const ids = [3, 1, 4, 2];
+  const preferred = [4, 1];
+
+  test("without an address, the two comparable ones with the lowest per month", () => {
+    expect(pickPair(ids, preferred)).toEqual([4, 1]);
+  });
+
+  test("fewer than two comparable ones: the list's first ones fill in", () => {
+    expect(pickPair(ids, [1])).toEqual([1, 3]);
+    expect(pickPair([3, 2], [])).toEqual([3, 2]);
+  });
+
+  test("the address picks them; a side without one takes the first the other side doesn't have", () => {
+    expect(pickPair(ids, preferred, "2", "3")).toEqual([2, 3]);
+    expect(pickPair(ids, preferred, "1")).toEqual([1, 4]);
+    expect(pickPair(ids, preferred, undefined, "4")).toEqual([1, 4]);
+  });
+
+  test("an unknown, repeated or malformed id is as if it weren't there", () => {
+    expect(pickPair(ids, preferred, "99", "1")).toEqual([4, 1]);
+    expect(pickPair(ids, preferred, "2", "2")).toEqual([2, 4]);
+    expect(pickPair(ids, preferred, "1e0", ["1", "2"])).toEqual([4, 1]);
+    expect(pickPair(ids, preferred, "-1", "4.0")).toEqual([4, 1]);
   });
 });
 
