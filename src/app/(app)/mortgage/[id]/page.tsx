@@ -7,6 +7,7 @@ import { BudgetBar } from "@/components/budget-bar";
 import { ForecastStatus } from "@/components/forecast-status";
 import { HelpPopover } from "@/components/help-popover";
 import { Section } from "@/components/section";
+import { BankLogo } from "@/components/bank-logo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -141,7 +142,18 @@ export default async function OfferPage({ params }: PageProps<"/mortgage/[id]">)
   return (
     // Phones: one column. From md up: the monthly figures and the loan on the left, the deed and the conditions on the right.
     <div className="grid gap-6 md:grid-cols-12 md:items-start">
-      <header className="flex items-start justify-between gap-3 md:col-span-12">
+      {/* The logo and the action on one line, so the name has the whole width below them, even on a phone. */}
+      <header className="grid gap-3 md:col-span-12">
+        <div className="flex items-center justify-between gap-3">
+          <BankLogo bank={o.bank} size="lg" />
+          {/* Read by Claude and not confirmed yet: reviewing it is the next step. */}
+          <Button asChild variant={o.status === "review" ? "default" : "outline"} className="shrink-0">
+            <Link href={`/mortgage/${o.id}/edit`}>
+              <Pencil aria-hidden />
+              {o.status === "review" ? m.review : t.common.edit}
+            </Link>
+          </Button>
+        </div>
         <div className="grid min-w-0 gap-1">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-2xl font-semibold wrap-break-word">{o.bank}</h2>
@@ -160,13 +172,6 @@ export default async function OfferPage({ params }: PageProps<"/mortgage/[id]">)
               <p className="text-ink-muted text-sm">{m.validUntil(shortDate(t, o.validUntil))}</p>
             ))}
         </div>
-        {/* Read by Claude and not confirmed yet: reviewing it is the next step. */}
-        <Button asChild variant={o.status === "review" ? "default" : "outline"} className="shrink-0">
-          <Link href={`/mortgage/${o.id}/edit`}>
-            <Pencil aria-hidden />
-            {o.status === "review" ? m.review : t.common.edit}
-          </Link>
-        </Button>
       </header>
 
       <div className="grid content-start gap-6 md:col-span-7">
