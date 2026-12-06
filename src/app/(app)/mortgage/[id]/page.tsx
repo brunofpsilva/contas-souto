@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Amount } from "@/components/amount";
 import { BudgetBar } from "@/components/budget-bar";
+import { ForecastStatus } from "@/components/forecast-status";
 import { HelpPopover } from "@/components/help-popover";
 import { Section } from "@/components/section";
 import { Badge } from "@/components/ui/badge";
@@ -11,10 +12,12 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import type { Messages } from "@/i18n/config";
 import { getT } from "@/i18n/server";
-import { getOffer, getSettings, userNames } from "@/lib/data";
+import { cycleOf } from "@/lib/cycle";
+import { getAccounts, getOffer, getSettings, getTrend, listPayments, userNames } from "@/lib/data";
 import { euriborOn } from "@/lib/euribor";
 import { ensureEuribor } from "@/lib/euribor-store";
-import { formatEuros, formatNumber, formatPercent, monthYear, shortDate } from "@/lib/format";
+import { computeForecast } from "@/lib/forecast";
+import { formatEuros, formatNumber, formatPercent, longMonth, monthYear, shortDate, statusText } from "@/lib/format";
 import { dayOf } from "@/lib/months";
 import {
   atDeed,
@@ -28,10 +31,13 @@ import {
   resolveOffer,
   type Phase,
 } from "@/lib/mortgage";
+import { planFor } from "@/lib/mortgage-forecast";
+import { simulate } from "@/lib/simulate";
 import { cn } from "@/lib/utils";
 import { KeyFigure, Line } from "@/components/figures";
 import { Timeline, TimelineItem } from "@/components/timeline";
 import { requireUser } from "@/lib/auth";
+import { ChooseOffer } from "./choose-offer";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getT()).nav.offer };
@@ -50,7 +56,16 @@ function phaseLabel(t: Messages, p: Phase): string {
  */
 export default async function OfferPage({ params }: PageProps<"/mortgage/[id]">) {
   await requireUser();
-  const [t, offer, settings, names] = await Promise.all([getT(), params.then(({ id }) => getOffer(Number(id))), getSettings(), userNames()]);
+  const [t, offer, settings, names, payments, accounts, trend] = await Promise.all([
+    getT(),
+    params.then(({ id }) => getOffer(Number(id))),
+    getSettings(),
+    userNames(),
+    // For "Com esta simulação": the forecast as if this one were the chosen one.
+    listPayments(),
+    getAccounts(),
+    getTrend(),
+  ]);
   if (!offer) notFound();
   const m = t.mortgage;
   const f = m.form;
@@ -80,6 +95,32 @@ export default async function OfferPage({ params }: PageProps<"/mortgage/[id]">)
         base != null ? { label: now ? m.plusOnePoint : m.plusOnePointFromOffer, monthly: perMonth(installmentWithEuribor(o, r, base + 1), o) } : null,
       ].filter((s): s is { label: string; monthly: number } => s != null && s.monthly != null)
     : [];
+
+  // "Com esta simulação" (confirmed ones only): the forecast with this simulation instead of the chosen
+  // one, the same status as Home's, and what it puts in. Without a deed date there is no month for it.
+  const usable = o.status === "active" || o.status === "chosen";
+  const plan = usable ? planFor(o, history, settings, cycleOf(new Date())) : null;
+  const withThis = plan && (() => {
+    const fc = computeForecast({
+      expenses: [...payments, ...plan.atDeed],
+      available: accounts.available,
+      reserve: accounts.reserve,
+      deedDate: settings.deedDate,
+      constructionEndDate: settings.constructionEndDate,
+      flows: trend.flows,
+      loan: plan.monthly,
+    });
+    const atTheDeed = plan.atDeed.reduce((s, p) => s + p.amount, 0);
+    const first = plan.monthly[0];
+    // "≈" when the app worked the installment out, as in the big number above.
+    const monthlyText = first && `${approx(r.installment.calculated)}${formatEuros(t, first.amount, { whole: true })}`;
+    const enters = first
+      ? atTheDeed > 0
+        ? m.whatEnters(formatEuros(t, atTheDeed, { whole: true }), monthlyText!, longMonth(t, first.month))
+        : m.whatEntersMonthly(monthlyText!, longMonth(t, first.month))
+      : null;
+    return { status: statusText(t, fc.summary, fc, simulate(fc, trend)), enters };
+  })();
 
   const firstPhase = phases.length > 1 ? phases[0] : null;
   const heroLabel = firstPhase ? m.perMonthFirst(years((firstPhase.to - firstPhase.from + 1) / 12)) : m.perMonthLabel;
@@ -155,6 +196,31 @@ export default async function OfferPage({ params }: PageProps<"/mortgage/[id]">)
             </KeyFigure>
           </dl>
         </Card>
+
+        {usable && (
+          <Section id="forecast" title={m.withThisOffer}>
+            <Card className="grid gap-3 p-4">
+              {withThis ? (
+                <>
+                  <ForecastStatus tone={withThis.status.tone}>{withThis.status.text}</ForecastStatus>
+                  {(o.status === "chosen" || withThis.enters) && (
+                    <p className="text-ink-muted text-sm">
+                      {[o.status === "chosen" && m.isChosen, withThis.enters].filter(Boolean).join(" ")}
+                    </p>
+                  )}
+                </>
+              ) : (
+                <p className="text-ink-muted text-sm">
+                  {m.noDeedDate}{" "}
+                  <Link href="/settings#dates" className="text-brand font-medium underline-offset-4 hover:underline">
+                    {t.common.set}
+                  </Link>
+                </p>
+              )}
+              <ChooseOffer id={o.id} chosen={o.status === "chosen"} />
+            </Card>
+          </Section>
+        )}
 
         <Section
           id="rate"

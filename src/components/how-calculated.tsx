@@ -1,6 +1,7 @@
 "use client";
 
 import { ChevronRight } from "lucide-react";
+import Link from "next/link";
 import { Amount } from "@/components/amount";
 import { Card } from "@/components/ui/card";
 import { useT } from "@/i18n/client";
@@ -17,11 +18,20 @@ function ruleText(t: Messages, rule: TrendRule): string {
   return rule.kind === "secondLowest" ? t.trend.rules.secondLowest(rule.months) : t.trend.rules.usual(rule.months);
 }
 
+/** The chosen simulation's per month, as the forecast counts it from `from` (a month in words). */
+export interface LoanLine {
+  bank: string;
+  amount: number;
+  from: string;
+  href: string;
+}
+
 /**
  * Where the forecast's income and monthly spending come from: each part with its monthly amount
- * and the rule that works it out. Stays closed until someone wants to see it.
+ * and the rule that works it out, and the chosen simulation's per month, with a link to it.
+ * Stays closed until someone wants to see it.
  */
-export function HowCalculated({ components, annual }: { components: TrendComponent[]; annual: AnnualIncome[] }) {
+export function HowCalculated({ components, annual, loan }: { components: TrendComponent[]; annual: AnnualIncome[]; loan?: LoanLine | null }) {
   const t = useT();
   const income = components.filter((c) => c.direction === "in");
   const outgoings = components.filter((c) => c.direction === "out");
@@ -34,7 +44,7 @@ export function HowCalculated({ components, annual }: { components: TrendCompone
       </summary>
       <Card className="mt-2 divide-y">
         {income.length > 0 && <Group title={t.forecast.incomePerMonth} rows={income} isPrivate />}
-        {outgoings.length > 0 && <Group title={t.common.monthlySpending} rows={outgoings} />}
+        {(outgoings.length > 0 || loan) && <Group title={t.common.monthlySpending} rows={outgoings} loan={loan} />}
         {annual.length > 0 && (
           <div className="grid gap-2 p-4">
             <h3 className="text-ink-muted text-sm font-medium">{t.forecast.onceAYear}</h3>
@@ -57,7 +67,7 @@ export function HowCalculated({ components, annual }: { components: TrendCompone
   );
 }
 
-function Group({ title, rows, isPrivate = false }: { title: string; rows: TrendComponent[]; isPrivate?: boolean }) {
+function Group({ title, rows, isPrivate = false, loan }: { title: string; rows: TrendComponent[]; isPrivate?: boolean; loan?: LoanLine | null }) {
   const t = useT();
   return (
     <div className="grid gap-2 p-4">
@@ -75,6 +85,21 @@ function Group({ title, rows, isPrivate = false }: { title: string; rows: TrendC
             <dd className={isPrivate ? `text-ink-muted text-sm ${PRIVATE}` : "text-ink-muted text-sm"}>{ruleText(t, c.rule)}</dd>
           </div>
         ))}
+        {loan && (
+          <div className="grid gap-0.5">
+            <div className="flex items-baseline justify-between gap-3">
+              <dt>{t.forecast.loanRow}</dt>
+              <dd>
+                <Amount v={loan.amount} whole />
+              </dd>
+            </div>
+            <dd className="text-sm">
+              <Link href={loan.href} className="text-brand font-medium underline-offset-4 hover:underline">
+                {t.forecast.loanFrom(loan.bank, loan.from)}
+              </Link>
+            </dd>
+          </div>
+        )}
       </dl>
     </div>
   );

@@ -15,7 +15,9 @@
 //   forecast continues to the month of the last one, in the same way;
 // - without milestones: at least 6 months, extended to the last expense (36 at most);
 // - day-to-day flows come from outside (the trend from Wallet transactions) and carry an
-//   optimistic/pessimistic range; without them the three balances are the same.
+//   optimistic/pessimistic range; without them the three balances are the same;
+// - the chosen mortgage (mortgage-forecast.ts) takes the same amount every month after the deed
+//   in every scenario: it counts in the month's spending, not in the expenses.
 
 import { cycleOf } from "./cycle";
 import type { Status } from "./domain";
@@ -59,9 +61,11 @@ export interface ForecastMonth {
   overdue: number;
   /** Part of `expenses` paid at this month's milestones. */
   atMilestones: number;
-  /** Day-to-day flow (base scenario). */
+  /** Day-to-day flow (base scenario); the spending includes the mortgage. */
   expectedIncome: number;
   expectedSpending: number;
+  /** Part of expectedSpending that is the chosen mortgage (the same in every scenario). */
+  loan: number;
   balance: number | null;
   balanceOptimistic: number | null;
   balancePessimistic: number | null;
@@ -145,6 +149,7 @@ export function computeForecast({
   deedDate = null,
   constructionEndDate = null,
   flows = [],
+  loan = [],
 }: {
   expenses: readonly ForecastExpense[];
   available: number | null;
@@ -156,6 +161,8 @@ export function computeForecast({
   /** YYYY-MM-DD */
   constructionEndDate?: string | null;
   flows?: readonly MonthFlow[];
+  /** What the chosen mortgage takes in each month (installment, insurance and other monthly costs). */
+  loan?: readonly { month: string; amount: number }[];
 }): Forecast {
   const current = cycleOf(today);
   const unpaid = expenses.filter((e) => e.status !== "paid");
@@ -182,9 +189,11 @@ export function computeForecast({
   }
 
   const flowByMonth = new Map(flows.map((f) => [f.month, f]));
+  const loanByMonth = new Map(loan.map((l) => [l.month, l.amount]));
   const months: ForecastMonth[] = [];
   for (let k = current; k <= last && months.length < MAX_MONTHS; k = addMonths(k, 1)) {
     const f = flowByMonth.get(k);
+    const l = loanByMonth.get(k) ?? 0;
     months.push({
       month: k,
       milestones: active.filter((a) => a.month === k).map((a) => a.kind),
@@ -192,7 +201,8 @@ export function computeForecast({
       overdue: 0,
       atMilestones: 0,
       expectedIncome: f ? round(f.income.base) : 0,
-      expectedSpending: f ? round(f.outgoings.base) : 0,
+      expectedSpending: round((f ? f.outgoings.base : 0) + l),
+      loan: round(l),
       balance: null,
       balanceOptimistic: null,
       balancePessimistic: null,
@@ -236,7 +246,7 @@ export function computeForecast({
     const f = flowByMonth.get(m.month);
     for (const s of SCENARIOS) {
       const net = f ? f.income[s] - f.outgoings[s] : 0;
-      balance[s] = round(balance[s]! + net - m.expenses);
+      balance[s] = round(balance[s]! + net - m.loan - m.expenses);
     }
     // Balance before the month's milestones and after each one, in date order.
     let running = addToRange({ base: balance.base, optimistic: balance.optimistic!, pessimistic: balance.pessimistic! }, m.atMilestones);

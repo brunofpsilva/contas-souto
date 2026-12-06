@@ -109,6 +109,7 @@ export function forecastRows(
     }
     if (spendingByCycle.find((g) => g.month === m.month)?.override != null) notes.push({ text: t.forecast.spendingAdjusted });
     if (m.overdue > 0) notes.push({ text: t.forecast.overdue, amount: m.overdue });
+    if (m.loan > 0) notes.push({ text: t.forecast.includes(t.forecast.loan), amount: m.loan });
 
     const milestones = f.milestones.filter((x) => x.month === m.month);
     const balance = milestones[0]?.before ? milestones[0].before.base : m.balance;
@@ -118,7 +119,8 @@ export function forecastRows(
       until: m.month === f.currentMonth && f.hasFlows && cycle ? t.forecast.until(shortDate(t, cycle.end, year)) : undefined,
       milestone: false,
       income: f.hasFlows ? m.expectedIncome : 0,
-      spending: f.hasFlows ? m.expectedSpending : 0,
+      // Without day-to-day flows, the month's spending is only the mortgage.
+      spending: f.hasFlows ? m.expectedSpending : m.loan,
       expenses: round(m.expenses - m.atMilestones),
       balance,
       alert: alert(balance),

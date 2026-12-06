@@ -9,7 +9,7 @@
 //   salaries of the drawn cycle count too.
 // - Current cycle: only the spending still to come is drawn, from what was spent over the same
 //   last days of a window cycle; the rest is as in the forecast.
-// - Planned expenses and milestones count exactly as in forecast.ts.
+// - Planned expenses, milestones and the chosen mortgage count exactly as in forecast.ts.
 // - A path keeps the reserve up to a milestone if the balance is never below it until right after
 //   that milestone (at the end of each month and right before and after each milestone).
 // - Fixed seed: the same data gives the same numbers on every visit.
@@ -125,7 +125,7 @@ export function simulate(f: Forecast, trend: SimulationTrend, { runs = RUNS, see
     f.months.forEach((m, i) => {
       if (i % block === 0) start = Math.floor(random() * cycles.length);
       const j = cycles[(start + (i % block)) % cycles.length];
-      balance += flows[i].fixed + (flows[i].drawn[j] ?? 0) - m.expenses;
+      balance += flows[i].fixed + (flows[i].drawn[j] ?? 0) - m.loan - m.expenses;
       // Before the month's milestones, then after each one, in date order.
       let running = balance + m.atMilestones;
       if (running < f.reserve) kept = false;

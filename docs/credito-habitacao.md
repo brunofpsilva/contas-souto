@@ -53,13 +53,13 @@ A app responde a **"chega o dinheiro até à escritura e ao fim da obra, e quant
 /mortgage                    Crédito           comparar simulações, compra da casa (resumo)
   /mortgage/house            Compra da casa     preço, sinal e IMT Jovem
   /mortgage/new              Nova simulação     entrada à mão
-  /mortgage/[id]             Simulação          consulta; «Por rever» com o botão "Rever"; mais tarde escolher
+  /mortgage/[id]             Simulação          consulta; «Por rever» com o botão "Rever"; "Escolher simulação"
   /mortgage/[id]/edit        Editar simulação   o formulário e "Apagar simulação"; numa «Por rever», a revisão
   /mortgage/compare          Comparar          tabela lado a lado (desktop)
 /api/mcp                     Conector          fora do login do Google, com segredo próprio
 ```
 
-- **Início**: um cartão por baixo dos marcos. Antes de escolher: "Crédito · 3 simulações · Comparar ›", ou "Adicionar simulação" se não houver nenhuma. Depois de escolher: "Banco A · 842 €/mês ›". Com simulações por rever: "2 por rever".
+- **Início**: um cartão por baixo dos marcos. Antes de escolher: "Crédito · 3 simulações · Comparar ›", ou "Adicionar simulação" se não houver nenhuma. Depois de escolher: "Banco A · Na previsão · 842 €/mês ›". Com simulações por rever: "2 por rever". Sem simulação escolhida, ou sem data da escritura, o aviso da [secção 7](#7-previsão) por baixo, em texto discreto.
 - **Previsão › Como é calculado**: a linha "Prestação do crédito", com ligação para a simulação escolhida.
 - **Depois da escritura**: as simulações não escolhidas ficam arquivadas; o cartão do Início passa a mostrar só a escolhida.
 
@@ -201,7 +201,7 @@ SIMULAÇÃO
 - **Taxa e prestação**: uma linha por fase da taxa. Na variável, a prestação com a Euribor de hoje (a do BCE para o indexante da simulação) e com mais 1 ponto. Numa fixa: "A prestação não muda com a Euribor."
 - **Empréstimo**: a barra divide o total a pagar em emprestado e juros e custos (dois tons da mesma cor, validados em claro e escuro). Nos anos fixos (ou nos primeiros 5, nas outras taxas): quanto se paga e quanto abate a dívida.
 - No computador: por mês, taxa e empréstimo à esquerda; na escritura e condições à direita.
-- Fica para o PR 4: o cartão "Com esta simulação" (o mesmo componente de estado do Início) e "Escolher simulação", que troca a escolhida (só há uma). Na escolhida, o botão é "Deixar de usar na previsão".
+- **Com esta simulação** (só nas confirmadas): o mesmo componente de estado do Início, com a previsão corrida como se esta fosse a escolhida, e o que entra nela ("Entram na previsão 26 650 € na escritura e ≈ 758 € por mês a partir de abril de 2027."). Por baixo, "Escolher simulação", que troca a escolhida numa transação (só há uma). Na escolhida, o botão é "Deixar de usar na previsão" e a frase começa por "É esta que conta na previsão." Sem data da escritura, em vez do estado, um aviso com ligação para as Definições.
 
 ## 5. Glossário
 
@@ -271,9 +271,11 @@ Só a simulação escolhida entra. Sem simulação escolhida, a Previsão e o In
 
 | O quê | Onde entra | Como aparece |
 |---|---|---|
-| Resto do preço, impostos na compra e custos na escritura | Pagamentos por pagar no marco da escritura, gerados pela app | Na tabela de marcos e no "Por pagar", com a etiqueta "Do crédito". Não aparecem em Despesas e não se editam lá: editam-se na simulação e na Compra da casa. Uma despesa já registada para os mesmos custos (escritura, IMT) sai nessa altura, para não contar a dobrar. |
-| Por mês | Gasto fixo em cada mês a partir do mês a seguir à escritura, igual em todos os caminhos da simulação | Linha "Crédito" no mês a mês e em "Como é calculado". |
-| "Com esta simulação" | `computeForecast` e `simulate` corridos para cada simulação | Cartão da simulação. Medir o tempo com 5 simulações antes de decidir se é preciso guardar em cache. |
+| Resto do preço, impostos na compra e custos na escritura | Pagamentos por pagar no marco da escritura, gerados pela app (só os acima de zero, e nenhum depois de passada a escritura) | Na tabela de marcos, no "Total comprometido" e no "Por pagar", com a etiqueta "Do crédito" e ligação para a simulação. Não aparecem em Despesas e não se editam lá: editam-se na simulação e na Compra da casa. Uma despesa já registada para os mesmos custos (escritura, IMT) apaga-se à mão antes de escolher, para não contar a dobrar. |
+| Por mês | Gasto fixo em cada ciclo a partir do ciclo a seguir ao da escritura, até ao fim do prazo; numa mista, cada período com o seu. Igual nos três cenários e em todos os caminhos da simulação | Nota "Inclui a prestação do crédito" no mês a mês e linha "Prestação do crédito" em "Como é calculado", com ligação para a simulação. |
+| "Com esta simulação" | `computeForecast` e `simulate` corridos só para a simulação aberta | Cartão da simulação ([secção 4.3](#43-simulação)). Medido em local: a página abre em menos de 1 s com a previsão, sem cache. |
+
+O código está em `src/lib/mortgage-forecast.ts` (`loanPlan`, `planFor`, `loanNotice`), com testes em `test/mortgage-forecast.test.ts`. A previsão recebe o por mês numa entrada própria (`loan`), à parte das despesas da casa e dos gastos do dia a dia. Com uma simulação escolhida mas sem data da escritura, a previsão não conta com ela e mostra: "Sem data da escritura, a previsão ainda não conta com o crédito escolhido."
 
 **Contagem a dobrar.** Quando a primeira prestação sair das contas, entra nos movimentos do Wallet e a estimativa dos gastos mensais passa a apanhá-la. Antes da primeira prestação real, acrescentar a `trend-rules.ts` uma regra que exclui da estimativa a categoria do Wallet onde ela cair, a partir do mês da escritura. Não há nada a fazer até lá.
 
@@ -343,7 +345,7 @@ Cada PR deixa a app a funcionar e passa `typecheck`, `lint` e `test`. Textos sem
 | 1 | Compra da casa com IMT e Imposto do Selo, tabela das simulações, Nova simulação com os campos calculados, lista em `/mortgage`, cartão no Início | M | Baixo | #17, #18 (Euribor do BCE), #19 (página da simulação) |
 | 2 | Conector: `/api/mcp`, duas ferramentas, «Por rever» e ecrã Rever. Apaga a coluna `settings.reference_euribor`. | S–M | Médio | #21 (apaga a coluna), #22 |
 | 3 | Ordenação por Mensal, Na escritura e Total, avisos na lista, Comparar no desktop (a Euribor +1 ponto já está na página da simulação) | M | Médio | #23 |
-| 4 | Escolher simulação → previsão: pagamentos "Do crédito", gasto mensal, "Com esta simulação", aviso sem crédito | M | Alto | |
+| 4 | Escolher simulação → previsão: pagamentos "Do crédito", gasto mensal, "Com esta simulação", aviso sem crédito | M | Alto | #24 |
 
 As contas do crédito e os impostos entraram no 1, para escrever menos em cada simulação. O conector vem a seguir, para as simulações que já chegaram entrarem pelo Claude. O 4 vem no fim.
 
