@@ -1,4 +1,4 @@
-import { Check, Gift, Pencil, TriangleAlert } from "lucide-react";
+import { Check, ChevronDown, Gift, Pencil, TriangleAlert } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -21,7 +21,6 @@ import { computeForecast } from "@/lib/forecast";
 import { fieldNumber, formatEuros, formatNumber, formatPercent, longMonth, monthYear, shortDate, statusText } from "@/lib/format";
 import { dayOf } from "@/lib/months";
 import {
-  firstYears,
   installmentWithEuribor,
   isExpired,
   offerEuribor,
@@ -90,7 +89,6 @@ export default async function OfferPage({ params }: PageProps<"/mortgage/[id]">)
   const approx = (calculated: boolean) => (calculated ? m.approx : "");
   const phases = offerPhases(o, r);
   const monthly = perMonth(r.installment.value, o);
-  const first = firstYears(o, r);
   const years = (n: number) => m.years(formatNumber(t, n));
   const expired = isExpired(o, today);
 
@@ -155,15 +153,13 @@ export default async function OfferPage({ params }: PageProps<"/mortgage/[id]">)
   const forRate = o.conditions.filter((c) => !c.required);
   const without = withoutConditions(o, r);
   const points = (n: number) => fieldNumber(t, n, 3);
-  // "ordenado domiciliado, seguro de vida no banco e cartão de crédito": the kinds in lower case, mid-sentence.
-  const lower = (text: string) => text.charAt(0).toLocaleLowerCase(t.intl) + text.slice(1);
-  const conditionList = new Intl.ListFormat(t.intl, { type: "conjunction" }).format(
-    o.conditions.map((c) => (c.kind === "other" ? c.detail : lower(m.conditionKinds[c.kind]))),
-  );
   const prepay = prepaymentExamples(o, r);
 
   return (
-    // Phones: one column. From md up: the monthly figures and the loan on the left, the costs and the conditions on the right.
+    // From md up: the figures, the forecast, the rate, the loan and paying early on the left; what the bank
+    // asks for, the costs, the perks and the documents on the right. On phones, one column (the two
+    // columns' boxes don't count, `contents`) in the order of a decision: the figures, what the bank asks
+    // for, what it costs at the deed, the forecast, then the details.
     <div className="grid gap-6 md:grid-cols-12 md:items-start">
       {/* The logo and the action on one line, so the name has the whole width below them, even on a phone. */}
       <header className="grid gap-3 md:col-span-12">
@@ -185,22 +181,24 @@ export default async function OfferPage({ params }: PageProps<"/mortgage/[id]">)
             )}
           </div>
           <p className="text-ink-muted">{rateLine(t, o)}</p>
-          {o.origin && <p className="text-ink-muted text-sm">{m.originLine(o.origin)}</p>}
-          {o.validUntil &&
-            (expired ? (
-              <p className="text-warning flex items-center gap-1.5 text-sm font-medium">
-                <TriangleAlert className="size-4 shrink-0" aria-hidden />
-                {m.expired(shortDate(t, o.validUntil))}
-              </p>
-            ) : (
-              <p className="text-ink-muted text-sm">{m.validUntil(shortDate(t, o.validUntil))}</p>
-            ))}
+          {/* Where it came from and until when, on one line; an expired one, as a warning. */}
+          {(o.origin || (o.validUntil && !expired)) && (
+            <p className="text-ink-muted text-sm">
+              {[o.origin, o.validUntil && !expired && m.validUntil(shortDate(t, o.validUntil))].filter(Boolean).join(" · ")}
+            </p>
+          )}
+          {o.validUntil && expired && (
+            <p className="text-warning flex items-center gap-1.5 text-sm font-medium">
+              <TriangleAlert className="size-4 shrink-0" aria-hidden />
+              {m.expired(shortDate(t, o.validUntil))}
+            </p>
+          )}
         </div>
       </header>
 
-      <div className="grid content-start gap-6 md:col-span-7">
+      <div className="grid content-start gap-6 max-md:contents md:col-span-7">
         {/* The one big number: what leaves the accounts every month, at first. */}
-        <Card className="grid gap-1 p-4">
+        <Card className="grid gap-1 p-4 max-md:order-1">
           <h3 className="text-ink-muted text-sm">{heroLabel}</h3>
           <p className="text-figure font-semibold">
             {approx(r.installment.calculated)}
@@ -209,13 +207,6 @@ export default async function OfferPage({ params }: PageProps<"/mortgage/[id]">)
           {parts.length > 1 && (
             <p className="text-ink-muted text-sm">
               {parts.map((p) => `${p.label} ${formatEuros(t, p.v, { whole: true })}`).join(" · ")}
-            </p>
-          )}
-          {o.conditions.length > 0 && (
-            <p className="text-sm">
-              <a href="#conditions" className="underline-offset-4 hover:underline">
-                {m.forTheseFigures(conditionList)}
-              </a>
             </p>
           )}
           <dl className="mt-3 grid grid-cols-2 gap-3 border-t pt-3">
@@ -231,16 +222,12 @@ export default async function OfferPage({ params }: PageProps<"/mortgage/[id]">)
         </Card>
 
         {usable && (
-          <Section id="forecast" title={m.withThisOffer}>
+          <Section id="forecast" title={m.withThisOffer} className="max-md:order-4">
             <Card className="grid gap-3 p-4">
               {withThis ? (
                 <>
                   <ForecastStatus tone={withThis.status.tone}>{withThis.status.text}</ForecastStatus>
-                  {(o.status === "chosen" || withThis.enters) && (
-                    <p className="text-ink-muted text-sm">
-                      {[o.status === "chosen" && m.isChosen, withThis.enters].filter(Boolean).join(" ")}
-                    </p>
-                  )}
+                  {withThis.enters && <p className="text-ink-muted text-sm">{withThis.enters}</p>}
                 </>
               ) : (
                 <p className="text-ink-muted text-sm">
@@ -258,6 +245,7 @@ export default async function OfferPage({ params }: PageProps<"/mortgage/[id]">)
         <Section
           id="rate"
           title={m.rateAndInstallment}
+          className="max-md:order-5"
           action={
             variable &&
             o.rateIndex && (
@@ -295,7 +283,6 @@ export default async function OfferPage({ params }: PageProps<"/mortgage/[id]">)
                             {m.approx}
                             <Amount v={s.monthly} whole />
                           </span>
-                          <span className="text-ink-muted">{m.perMonth}</span>
                         </Line>
                       ))}
                     </dl>
@@ -307,49 +294,32 @@ export default async function OfferPage({ params }: PageProps<"/mortgage/[id]">)
           </Card>
         </Section>
 
-        <Section id="loan" title={m.loan}>
-          <Card className="grid gap-4 p-4">
-            <dl className="grid gap-2">
-              <Line label={f.amount} sub={share != null ? m.ofPrice(t.percent(String(share))) : undefined}>
-                <Amount v={o.amount} whole />
-              </Line>
+        <Section id="loan" title={m.loan} className="max-md:order-6">
+          {/* The TAEG and the total are in the hero: here, the term and where the total goes. */}
+          <Card className="grid gap-3 p-4">
+            <dl>
               <Line label={f.term}>{f.inYears(o.termMonths)}</Line>
-              <Line label={f.taeg}>
-                {approx(r.taeg.calculated)}
-                {formatPercent(t, r.taeg.value)}
-              </Line>
             </dl>
-            {mtic != null && (
-              <div className="grid gap-2 border-t pt-4">
-                <dl>
-                  <Line label={<span className="font-medium">{m.totalToPay}</span>}>
-                    <span className="font-semibold">
-                      {approx(r.mtic.calculated)}
-                      <Amount v={mtic} whole />
-                    </span>
+            {costOfCredit != null ? (
+              <>
+                {/* What is borrowed and what it costs: two shades of the same colour, with the figures beside them. */}
+                <BudgetBar paid={o.amount} unpaid={costOfCredit} />
+                <dl className="grid gap-1">
+                  <Line label={<Swatch className="bg-chart-paid">{m.borrowed}</Swatch>} sub={share != null ? m.ofPrice(t.percent(String(share))) : undefined}>
+                    <Amount v={o.amount} whole />
+                  </Line>
+                  <Line label={<Swatch className="bg-chart-unpaid">{m.interestAndCosts}</Swatch>}>
+                    {approx(r.mtic.calculated)}
+                    <Amount v={costOfCredit} whole />
                   </Line>
                 </dl>
-                {costOfCredit != null && (
-                  <>
-                    {/* What is borrowed and what it costs: two shades of the same colour, with the figures beside them. */}
-                    <BudgetBar paid={o.amount} unpaid={costOfCredit} />
-                    <dl className="grid gap-1 text-sm">
-                      <Line label={<Swatch className="bg-chart-paid">{m.borrowed}</Swatch>}>
-                        <Amount v={o.amount} whole />
-                      </Line>
-                      <Line label={<Swatch className="bg-chart-unpaid">{m.interestAndCosts}</Swatch>}>
-                        <Amount v={costOfCredit} whole />
-                      </Line>
-                    </dl>
-                  </>
-                )}
-              </div>
-            )}
-            {first && (
-              <p className="text-ink-muted border-t pt-4 text-sm">
-                {m.firstYears(years(first.years), first.fixed)}:{" "}
-                {m.paidOfWhich(formatEuros(t, first.paid, { whole: true }), formatEuros(t, first.principal, { whole: true }))}
-              </p>
+              </>
+            ) : (
+              <dl>
+                <Line label={f.amount} sub={share != null ? m.ofPrice(t.percent(String(share))) : undefined}>
+                  <Amount v={o.amount} whole />
+                </Line>
+              </dl>
             )}
           </Card>
         </Section>
@@ -358,6 +328,7 @@ export default async function OfferPage({ params }: PageProps<"/mortgage/[id]">)
           <Section
             id="prepay"
             title={m.prepayTitle(formatEuros(t, PREPAYMENT_EXAMPLE, { whole: true }))}
+            className="max-md:order-7"
             action={
               <HelpPopover label={m.prepayHelpLabel} className="-mr-3">
                 {m.prepayHelp}
@@ -367,35 +338,47 @@ export default async function OfferPage({ params }: PageProps<"/mortgage/[id]">)
             <Card className="p-4">
               <Timeline>
                 {/* One moment per stretch of the rate: dark for the fixed one, lighter for the variable one, as above. */}
-                {prepay.map((x) => (
-                  <TimelineItem key={x.after} dot={x.kind === "fixed" ? "dark" : "light"}>
-                    <span className="font-medium">{m.prepayAt(m.duration(x.after), x.kind)}</span>
-                    <dl className="mt-1 grid gap-2 text-sm">
-                      <Line label={x.fee > 0 ? m.prepayFee(`${approx(x.rate.calculated)}${formatPercent(t, x.rate.value)}`) : m.noFee}>
-                        {x.fee > 0 && <Amount v={x.fee} />}
-                      </Line>
-                      <Line label={m.lowerInstallment} sub={m.lowerInstallmentBy(`${m.approx}${formatEuros(t, x.lowerInstallment.less, { whole: true })}`)}>
-                        <Saving t={t} v={x.lowerInstallment.saved} />
-                      </Line>
-                      <Line label={m.shorterTerm} sub={m.endsSooner(m.duration(x.shorterTerm.months))}>
-                        <Saving t={t} v={x.shorterTerm.saved} />
-                      </Line>
-                    </dl>
-                    {x.rate.expected != null && (
-                      <p className="text-warning mt-1 text-sm">{x.kind === "variable" ? f.noVariableFee : f.aboveLaw(formatPercent(t, x.rate.expected))}</p>
-                    )}
-                  </TimelineItem>
-                ))}
+                {/* Closed, each moment says the most it saves and the commission; open, the two ways. */}
+                {prepay.map((x) => {
+                  const best = Math.max(x.lowerInstallment.saved, x.shorterTerm.saved);
+                  return (
+                    <TimelineItem key={x.after} dot={x.kind === "fixed" ? "dark" : "light"}>
+                      <details className="group">
+                        <summary className="focus-visible:ring-ring/50 -mx-2 grid min-h-11 cursor-pointer list-none rounded-md px-2 outline-none focus-visible:ring-3 [&::-webkit-details-marker]:hidden">
+                          <span className="flex items-center justify-between gap-3">
+                            <span className="font-medium">{m.prepayAt(m.duration(x.after), x.kind)}</span>
+                            <ChevronDown className="text-ink-muted size-4 shrink-0 transition-transform group-open:rotate-180" aria-hidden />
+                          </span>
+                          <span className="text-sm">
+                            {best >= 0 ? <span className="font-medium">{m.savesUpTo(formatEuros(t, best, { whole: true }))}</span> : <Saving t={t} v={best} />}
+                            <span className="text-ink-muted"> · {x.fee > 0 ? m.prepayFee(formatEuros(t, x.fee, { whole: true })) : m.noFee}</span>
+                          </span>
+                        </summary>
+                        <dl className="mt-2 grid gap-2 text-sm">
+                          <Line label={m.lowerInstallment} sub={m.lowerInstallmentBy(`${m.approx}${formatEuros(t, x.lowerInstallment.less, { whole: true })}`)}>
+                            <Saving t={t} v={x.lowerInstallment.saved} />
+                          </Line>
+                          <Line label={m.shorterTerm} sub={m.endsSooner(m.duration(x.shorterTerm.months))}>
+                            <Saving t={t} v={x.shorterTerm.saved} />
+                          </Line>
+                        </dl>
+                      </details>
+                      {x.rate.expected != null && (
+                        <p className="text-warning mt-1 text-sm">{x.kind === "variable" ? f.noVariableFee : f.aboveLaw(formatPercent(t, x.rate.expected))}</p>
+                      )}
+                    </TimelineItem>
+                  );
+                })}
               </Timeline>
             </Card>
           </Section>
         )}
       </div>
 
-      <div className="grid content-start gap-6 md:col-span-5">
+      <div className="grid content-start gap-6 max-md:contents md:col-span-5">
         {/* The bank's own costs at the deed: the house's price and taxes are the same whatever the simulation. */}
         {(o.upfrontCosts.length > 0 || r.loanStampDuty != null) && (
-          <Section id="costs" title={f.upfrontCosts}>
+          <Section id="costs" title={f.upfrontCosts} className="max-md:order-3">
             <Card className="p-4">
               <dl className="grid gap-2">
                 {o.upfrontCosts.map((c, i) => (
@@ -423,6 +406,7 @@ export default async function OfferPage({ params }: PageProps<"/mortgage/[id]">)
           <Section
             id="conditions"
             title={f.conditions}
+            className="max-md:order-2 md:order-first"
             action={
               <HelpPopover label={m.conditionsHelpLabel} className="-mr-3">
                 {m.conditionsHelp}
@@ -431,16 +415,13 @@ export default async function OfferPage({ params }: PageProps<"/mortgage/[id]">)
           >
             <Card className="grid gap-4 p-4">
               {[
-                { key: "required", title: m.conditionsRequired, sub: m.conditionsRequiredSub, rows: required },
-                { key: "rate", title: m.conditionsForRate, sub: m.conditionsForRateSub, rows: forRate },
+                { key: "required", title: m.conditionsRequired, rows: required },
+                { key: "rate", title: m.conditionsForRate, rows: forRate },
               ]
                 .filter((g) => g.rows.length > 0)
                 .map((g, n) => (
                   <div key={g.key} className={cn("grid gap-2", n > 0 && "border-t pt-4")}>
-                    <div>
-                      <h3 className="font-medium">{g.title}</h3>
-                      <p className="text-ink-muted text-sm">{g.sub}</p>
-                    </div>
+                    <h3 className="font-medium">{g.title}</h3>
                     <ul className="grid gap-2">
                       {g.rows.map((c, i) => (
                         <li key={i} className="flex gap-2">
@@ -470,6 +451,7 @@ export default async function OfferPage({ params }: PageProps<"/mortgage/[id]">)
           <Section
             id="perks"
             title={m.perks}
+            className="max-md:order-8"
             action={
               <HelpPopover label={m.perksHelpLabel} className="-mr-3">
                 {m.perksHelp}
@@ -493,7 +475,7 @@ export default async function OfferPage({ params }: PageProps<"/mortgage/[id]">)
         )}
 
         {o.note && (
-          <Section id="note" title={m.note}>
+          <Section id="note" title={m.note} className="max-md:order-9">
             <Card className="p-4">
               <p className="wrap-break-word">{o.note}</p>
             </Card>
@@ -504,6 +486,7 @@ export default async function OfferPage({ params }: PageProps<"/mortgage/[id]">)
         <Section
           id="documents"
           title={m.documents}
+          className="max-md:order-10"
           action={
             <HelpPopover label={m.documentsHelpLabel} className="-mr-3">
               {m.documentsHelp}
@@ -527,7 +510,7 @@ export default async function OfferPage({ params }: PageProps<"/mortgage/[id]">)
           </Card>
         </Section>
 
-        {meta.length > 0 && <p className="text-ink-muted text-xs">{meta.join(" · ")}</p>}
+        {meta.length > 0 && <p className="text-ink-muted text-xs max-md:order-11">{meta.join(" · ")}</p>}
       </div>
     </div>
   );

@@ -55,6 +55,7 @@ A app responde a **"chega o dinheiro até à escritura e ao fim da obra, e quant
 | 19 | A app guarda o documento de onde veio a simulação, para uma conversa nova com o Claude a poder comparar com ele e corrigir o que correu mal. São duas coisas: o texto que o Claude leu, que ele envia com a simulação (um conector personalizado não recebe ficheiros), e os ficheiros (PDF, prints), anexados na app. |
 | 20 | As simulações servem para as acompanhar e ver as melhores: a lista e o Comparar ordenam sempre pelo menor por mês, sem escolher outro critério, e a melhor ("◆ Melhor") é a de menor por mês. O "Na escritura" sai das simulações (lista, Comparar, página); a previsão continua a contar o que a escolhida paga na escritura. Decidido a 6 dez 2026. |
 | 21 | No telemóvel, o Comparar mostra duas simulações lado a lado, escolhidas no topo (de início, as duas de menor por mês), como a comparação de modelos da Apple: a tabela inteira não cabe num ecrã de 390 px. Decidido a 6 dez 2026. |
+| 22 | A página da simulação diz cada número uma vez só e fecha o detalhe que pesa menos na escolha (amortizar). No telemóvel, as condições e os custos na escritura vêm logo a seguir ao número grande. Decidido a 6 dez 2026. |
 
 ## 3. Navegação
 
@@ -191,7 +192,7 @@ NOVA PROPOSTA (Rever é igual, ver notas)
 
 ### 4.3 Simulação
 
-Uma página só para ler; editar e apagar ficam em `/mortgage/[id]/edit`. A ordem segue o "Loan Estimate" dos EUA, testado com consumidores: primeiro o que pesa no orçamento (por mês), as prestações por períodos e só depois os termos do empréstimo.
+Uma página só para ler; editar e apagar ficam em `/mortgage/[id]/edit`. Cada número aparece uma vez só, e o detalhe que pesa menos na escolha fica fechado (decisão 22). No telemóvel, a ordem é a de quem decide: o que se paga por mês, o que o banco pede, o que custa na escritura, a previsão, e só depois a taxa, o empréstimo e amortizar.
 
 ```text
 SIMULAÇÃO
@@ -200,8 +201,7 @@ SIMULAÇÃO
 ├───────────────────────────────────────┤
 │ Banco A                    [ Editar ] │
 │ Mista 3 anos · Euribor 6M             │
-│ Origem: Intermediário X               │
-│ ! Caducou a 12 ago                    │
+│ Intermediário X · Válida até 20 fev   │
 │ ┌───────────────────────────────────┐ │
 │ │ Por mês nos primeiros 3 anos      │ │
 │ │ 758 €                             │ │
@@ -209,65 +209,49 @@ SIMULAÇÃO
 │ │ TAEG          Total a pagar       │ │
 │ │ 3,80 %        ≈ 391 618 €         │ │
 │ └───────────────────────────────────┘ │
-│ Taxa e prestação                  (i) │
-│ ● Anos 1 a 3              758 €/mês   │
-│   Taxa fixa de 2,60 %                 │
-│ ● Anos 4 a 40           ≈ 817 €/mês   │
-│   Euribor 2,647 % + spread 0,50 %     │
-│   Com a Euribor de hoje ≈ 860 €/mês   │
-│   Se subir mais 1 ponto ≈ 976 €/mês   │
-│ Empréstimo                            │
-│ Montante 200 000 € · 80 % do preço    │
-│ Total a pagar           ≈ 391 618 €   │
-│ ▓▓▓▓▓▓▓▓▓▓▓▓▓▓░░░░░░░░░░░░░░          │
-│ ■ Emprestado · ■ Juros e custos       │
-│ Nos 3 anos de taxa fixa: 27 297 €     │
-│ pagos, dos quais 8 875 € abatem a     │
-│ dívida.                               │
-│ Amortizar 20 000 €                (i) │
-│ ● Ao fim de 1 ano · taxa fixa         │
-│   Comissão de 2 % + Imposto do Selo 416 €│
-│   Reduzir a prestação   Poupa ≈ 16 613 €│
-│   ≈ 71 € por mês a menos              │
-│   Reduzir o prazo       Poupa ≈ 47 413 €│
-│   Acaba 5 anos e 10 meses mais cedo   │
-│ ● Ao fim de 3 anos · taxa variável    │
-│   Sem comissão …                      │
+│ Condições                         (i) │
+│ Obrigatórias                          │
+│ ✓ Conta ou pacote de serviços         │
+│ Baixam a taxa                         │
+│ ✓ Ordenado domiciliado   +0,25 pontos │
+│ Sem nenhuma, a taxa sobe 0,25 pontos… │
 │ Custos na escritura                   │
 │ Documento autenticado        1 100 €  │
 │ Imposto do Selo do crédito ≈ 1 200 €  │
 │ Total                        2 300 €  │
-│ Condições                         (i) │
-│ Obrigatórias                          │
-│ ✓ Conta ou pacote de serviços         │
-│ Para ter esta taxa                    │
-│ ✓ Ordenado domiciliado   +0,25 pontos │
-│ ✓ Seguro de vida no banco +0,20 pontos│
-│ Sem nenhuma, a taxa sobe 0,45 pontos: │
-│ ≈ 929 € por mês.                      │
-│ Vantagens · Nota                      │
-│ Documentos                        (i) │
-│ ▢ FINE Banco A.pdf                  ✕ │
-│   PDF · 320 kB · 2 dez                │
-│ ▢ print simulação.png               ✕ │
-│   Imagem · 410 kB · 2 dez             │
-│ [ Anexar documento ]                  │
-│ PDF ou imagem, até 4 MB.              │
-│ ▸ Texto lido pelo Claude              │
+│ Com esta simulação                    │
+│ ✓ Chega para tudo                     │
+│ Na previsão: 26 650 € na escritura …  │
+│ [        Escolher simulação         ] │
+│ Taxa e prestação                  (i) │
+│ ● Anos 1 a 3              758 €/mês   │
+│ ● Anos 4 a 40           ≈ 817 €/mês   │
+│   Euribor de hoje (2,65 %)   ≈ 860 €  │
+│   Com mais 1 ponto           ≈ 976 €  │
+│ Empréstimo                            │
+│ Prazo                        40 anos  │
+│ ▓▓▓▓▓▓▓▓▓▓▓▓▓▓░░░░░░░░░░░░░░          │
+│ ■ Emprestado              200 000 €   │
+│ ■ Juros e custos        ≈ 191 618 €   │
+│ Amortizar 20 000 €                (i) │
+│ ● Ao fim de 1 ano · taxa fixa      ˅  │
+│   Poupa até ≈ 47 413 € · comissão …   │
+│ ● Ao fim de 3 anos · taxa variável ˅  │
+│ Vantagens · Nota · Documentos         │
 └───────────────────────────────────────┘
 ```
 
-- **Um só número grande**: o "Por mês" da primeira fase. Por baixo, as condições numa frase ("Para estes valores: ordenado domiciliado, seguro de vida no banco e cartão de crédito."), com ligação para a secção, e dois números-chave: TAEG e total a pagar.
+- **Cabeçalho**: o banco, a taxa e, numa linha, a origem e a validade ("Intermediário X · Válida até 20 fev 2027"). Caducada, a validade passa a aviso.
+- **Um só número grande**: o "Por mês" da primeira fase, as partes dele e dois números-chave: TAEG e total a pagar. As condições vêm logo a seguir, por isso não se repetem aqui.
+- **Condições**: "Obrigatórias" e "Baixam a taxa", com os pontos de cada uma; por baixo, quanto fica o por mês sem nenhuma. O que cada grupo quer dizer está no "(i)", que as liga às vendas associadas da FINE.
 - **Custos na escritura**: só os do banco, um por linha, com o Imposto do Selo do crédito (≈, quando a app o soma) e o total. O resto do preço e os impostos na compra são iguais em todas as simulações: estão na Compra da casa e na previsão, não aqui (decisão 20).
-- **Amortizar 20 000 €**: numa mista, ao fim de 1 ano (ou de metade dos anos fixos, se forem menos de 2) e no início da taxa variável; nas outras, ao fim de 1 ano. Para cada momento: a comissão com o Imposto do Selo, ou "Sem comissão"; a reduzir a prestação, quanto baixa por mês; a reduzir o prazo, quanto mais cedo acaba; e, nos dois, os juros poupados já sem a comissão ("Custa ≈ … a mais" se a comissão for maior). As contas estão na [secção 6](#6-contas).
-- **Condições**: as obrigatórias ("Sem elas, não há crédito.") e as que baixam a taxa ("Sem elas, a taxa sobe."), com os pontos de cada uma; por baixo, quanto fica o por mês sem nenhuma. O "(i)" liga-as às vendas associadas da FINE.
-- **Vantagens**: uma linha por vantagem, com o valor na escritura quando o tem. Esse valor baixa o que a simulação põe na previsão na escritura.
-- **Origem**: por baixo da taxa, quando foi dita ("Origem: Intermediário X").
-- **Documentos** (decisão 19), sempre no fim: os ficheiros de onde veio a simulação, cada um com o tipo, o tamanho e o dia em que foi anexado. Abre num separador novo (a app instalada não tem botão para voltar), e apaga-se com confirmação. "Anexar documento" aceita PDF, PNG, JPEG e WebP até 4 MB, no máximo 5 por simulação. O tipo diz-se pelos primeiros bytes do ficheiro, não pelo nome: um HTML com o nome `.pdf` é recusado ("Só PDF ou imagem (PNG, JPEG, WebP)."). Um print com mais de 1,5 MB (ou num formato que o browser lê mas a app não guarda, como o HEIC do iPhone) passa a JPEG com o lado maior até 2400 px, no browser, antes de ser enviado. Por baixo, fechado, o **Texto lido pelo Claude**, quando ele o enviou.
+- **Com esta simulação** (só nas confirmadas): o mesmo componente de estado do Início, com a previsão corrida como se esta fosse a escolhida, e o que entra nela ("Na previsão: 26 650 € na escritura e ≈ 758 €/mês a partir de abril de 2027."). Por baixo, "Escolher simulação", que troca a escolhida numa transação (só há uma); na escolhida, "Deixar de usar na previsão". Sem data da escritura, em vez do estado, um aviso com ligação para as Definições.
 - **Taxa e prestação**: uma linha por fase da taxa. Na variável, a prestação com a Euribor de hoje (a do BCE para o indexante da simulação) e com mais 1 ponto. Numa fixa: "A prestação não muda com a Euribor."
-- **Empréstimo**: a barra divide o total a pagar em emprestado e juros e custos (dois tons da mesma cor, validados em claro e escuro). Nos anos fixos (ou nos primeiros 5, nas outras taxas): quanto se paga e quanto abate a dívida.
-- No computador: por mês, taxa e empréstimo à esquerda; custos na escritura e condições à direita.
-- **Com esta simulação** (só nas confirmadas): o mesmo componente de estado do Início, com a previsão corrida como se esta fosse a escolhida, e o que entra nela ("Entram na previsão 26 650 € na escritura e ≈ 758 € por mês a partir de abril de 2027."). Por baixo, "Escolher simulação", que troca a escolhida numa transação (só há uma). Na escolhida, o botão é "Deixar de usar na previsão" e a frase começa por "É esta que conta na previsão." Sem data da escritura, em vez do estado, um aviso com ligação para as Definições.
+- **Empréstimo**: o prazo e a barra que divide o total a pagar em emprestado (com a parte do preço) e juros e custos, dois tons da mesma cor, validados em claro e escuro. A TAEG e o total estão no número grande.
+- **Amortizar 20 000 €**: numa mista, ao fim de 1 ano (ou de metade dos anos fixos, se forem menos de 2) e no início da taxa variável; nas outras, ao fim de 1 ano. Fechado, cada momento diz o mais que poupa (os juros já sem a comissão) e a comissão com o Imposto do Selo, ou "sem comissão". Aberto: a reduzir a prestação, quanto baixa por mês; a reduzir o prazo, quanto mais cedo acaba; e o que poupa cada uma ("Custa ≈ … a mais" se a comissão for maior). As contas estão na [secção 6](#6-contas).
+- **Vantagens**: uma linha por vantagem, com o valor na escritura quando o tem. Esse valor baixa o que a simulação põe na previsão na escritura.
+- **Documentos** (decisão 19), sempre no fim: os ficheiros de onde veio a simulação, cada um com o tipo, o tamanho e o dia em que foi anexado. Abre num separador novo (a app instalada não tem botão para voltar), e apaga-se com confirmação. "Anexar documento" aceita PDF, PNG, JPEG e WebP até 4 MB, no máximo 5 por simulação. O tipo diz-se pelos primeiros bytes do ficheiro, não pelo nome: um HTML com o nome `.pdf` é recusado ("Só PDF ou imagem (PNG, JPEG, WebP)."). Um print com mais de 1,5 MB (ou num formato que o browser lê mas a app não guarda, como o HEIC do iPhone) passa a JPEG com o lado maior até 2400 px, no browser, antes de ser enviado. Por baixo, fechado, o **Texto lido pelo Claude**, quando ele o enviou.
+- No computador: o número grande, a previsão, a taxa, o empréstimo e amortizar à esquerda; condições, custos na escritura, vantagens e documentos à direita. No telemóvel, uma coluna pela ordem acima (`order` do CSS; as duas colunas passam a `display: contents`).
 
 ## 5. Glossário
 
@@ -444,7 +428,8 @@ Cada PR deixa a app a funcionar e passa `typecheck`, `lint` e `test`. Textos sem
 | 5 | O Claude lê e altera simulações; condições por tipo; vantagens; comissões e exemplo de amortizar 20 000 € (decisões 13 a 16). Migração 0014. | M | Médio | #27 |
 | 6 | Apagar a coluna antiga `conditions`, depois de o 5 estar no ar | XS | Baixo | |
 | 7 | Simulações por banco, origem, documentos (ficheiros anexados na app e o texto lido pelo Claude), quinta ferramenta do conector (decisões 17 a 19). Migração 0015. | M | Médio | #27 |
-| 8 | Sem critérios: a lista e o Comparar ordenam pelo menor por mês, e o "Na escritura" sai das simulações (decisão 20); no telemóvel, o Comparar com duas lado a lado (decisão 21) | S | Baixo | |
+| 8 | Sem critérios: a lista e o Comparar ordenam pelo menor por mês, e o "Na escritura" sai das simulações (decisão 20); no telemóvel, o Comparar com duas lado a lado (decisão 21) | S | Baixo | #28 |
+| 9 | Página da simulação com menos texto: cada número uma vez, amortizar fechado, condições e custos primeiro no telemóvel (decisão 22) | S | Baixo | |
 
 As contas do crédito e os impostos entraram no 1, para escrever menos em cada simulação. O conector vem a seguir, para as simulações que já chegaram entrarem pelo Claude. O 4 vem no fim.
 
