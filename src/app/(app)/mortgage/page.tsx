@@ -1,9 +1,11 @@
-import { ChevronRight, Plus, TriangleAlert } from "lucide-react";
+import { ChevronRight, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Amount } from "@/components/amount";
 import { HelpPopover } from "@/components/help-popover";
+import { BestBadge, WarningText } from "@/components/offer-marks";
 import { Section } from "@/components/section";
+import { SegmentedLinks } from "@/components/segmented";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -12,10 +14,11 @@ import { RATE_INDEXES } from "@/lib/domain";
 import { getSettings, listOffers } from "@/lib/data";
 import { latestEuribor } from "@/lib/euribor";
 import { ensureEuribor } from "@/lib/euribor-store";
-import { formatPercent, monthYear, shortDate } from "@/lib/format";
+import { formatEuros, formatPercent, monthYear, shortDate } from "@/lib/format";
 import { purchaseTaxes } from "@/lib/house-taxes";
 import { dayOf } from "@/lib/months";
-import { atDeed, isExpired, offerEuribor, offerPhases, perMonth, rateLine, resolveOffer, sortOffers, youngShareKey } from "@/lib/mortgage";
+import { isExpired, offerEuribor, offerSummary, rateLine, youngShareKey } from "@/lib/mortgage";
+import { CRITERIA, criterionOf, criterionValue, inPlay, offerWarnings, rankOffers, warningText, type Criterion } from "@/lib/offer-ranking";
 import { KeyFigure, Line } from "@/components/figures";
 import { requireUser } from "@/lib/auth";
 
@@ -26,32 +29,30 @@ export async function generateMetadata(): Promise<Metadata> {
 const CARD_LINK =
   "focus-visible:ring-ring/50 hover:bg-surface-muted/40 grid gap-3 rounded-xl p-4 transition-colors outline-none focus-visible:ring-3 focus-visible:ring-inset";
 
+/** The list by a criterion (?sort=deed); per month needs nothing in the address. */
+const listHref = (path: string, c: Criterion) => (c === "monthly" ? path : `${path}?sort=${c}`);
+
 /**
- * The house purchase in a few lines (edited on its own page) and the offers received, cheapest
- * per month first, each with what it costs per month, at the deed and in total; under them, the
- * ECB's latest Euribor. Comparing and choosing come later (docs/credito-habitacao.md).
+ * The house purchase in a few lines (edited on its own page) and the offers received: those to
+ * review first, then the valid ones from the best by the chosen criterion (per month, at the deed,
+ * in total), each with how far it is from the best and at most one warning; under them, the ECB's
+ * latest Euribor. From md up, "Comparar" opens them side by side (docs/credito-habitacao.md, section 4.1).
  */
-export default async function MortgagePage() {
+export default async function MortgagePage({ searchParams }: PageProps<"/mortgage">) {
   await requireUser();
+  const criterion = criterionOf((await searchParams).sort);
   const [t, settings, offers] = await Promise.all([getT(), getSettings(), listOffers()]);
   const m = t.mortgage;
   const today = dayOf(new Date());
   // Simulations saved without the ECB's Euribor (before the app kept it, or with the ECB down) take it from here.
   const history = await ensureEuribor(offers.filter((o) => o.referenceEuribor == null).map((o) => o.receivedOn ?? dayOf(o.createdAt)));
   const latest = latestEuribor(history);
-  const list = sortOffers(
-    offers.map((o) => {
-      const resolved = resolveOffer(o, offerEuribor(o, history));
-      const after = offerPhases(o, resolved)[1] ?? null;
-      return {
-        ...o,
-        resolved,
-        perMonth: perMonth(resolved.installment.value, o),
-        after: after && { year: (after.from - 1) / 12 + 1, perMonth: perMonth(after.installment.value, o), calculated: after.installment.calculated },
-        deed: atDeed(o, resolved, settings),
-      };
-    }),
-  );
+  const rows = offers.map((o) => ({ ...o, ...offerSummary(o, offerEuribor(o, history), settings) }));
+  const list = rankOffers(rows, (o) => criterionValue(criterion, o), today);
+  const warnings = offerWarnings(rows, today);
+  // Sorting needs two offers that enter it; comparing, two still in play.
+  const sortable = rows.filter((o) => o.status !== "review").length > 1;
+  const comparable = rows.filter(inPlay).length > 1;
 
   const price = settings.housePrice;
   const taxes = price != null && price > 0 ? purchaseTaxes(price, settings.youngBuyerShare) : null;
@@ -114,12 +115,34 @@ export default async function MortgagePage() {
         </Card>
       </Section>
 
-      <Section id="offers" title={m.offers} className="md:col-span-7">
+      <Section
+        id="offers"
+        title={m.offers}
+        className="md:col-span-7"
+        action={
+          // A table needs room: on phones, the list already compares.
+          comparable && (
+            <Button asChild variant="outline" className="max-md:hidden">
+              <Link href={listHref("/mortgage/compare", criterion)}>{m.compare}</Link>
+            </Button>
+          )
+        }
+      >
+        {sortable && (
+          <SegmentedLinks
+            label={m.sortLabel}
+            scroll={false}
+            className="sm:w-96"
+            options={CRITERIA.map((c) => ({ href: listHref("/mortgage", c), text: m.criteria[c], active: c === criterion }))}
+          />
+        )}
         {list.length > 0 ? (
           <ul className="grid gap-3">
-            {list.map((o) => {
-              const expired = isExpired(o, today);
+            {list.map(({ offer: o, best, more }) => {
               const { taeg, mtic, installment } = o.resolved;
+              const warning = warnings.get(o.id);
+              const aboutValidity = warning?.kind === "expired" || warning?.kind === "expiresSoon";
+              const moreText = more != null && `${formatEuros(t, more, { whole: true })}${criterion === "monthly" ? m.perMonth : ""}`;
               return (
                 <li key={o.id}>
                   <Card>
@@ -134,7 +157,16 @@ export default async function MortgagePage() {
                           </span>
                           <span className="text-ink-muted text-sm">{rateLine(t, o)}</span>
                         </span>
-                        <ChevronRight className="text-ink-muted mt-1 size-5 shrink-0" aria-hidden />
+                        <span className="mt-0.5 flex shrink-0 items-center gap-1">
+                          {best && <BestBadge>{m.best}</BestBadge>}
+                          {moreText && (
+                            <span className="text-ink-muted text-sm whitespace-nowrap">
+                              <span aria-hidden>+{moreText}</span>
+                              <span className="sr-only">{m.moreThanBest(moreText)}</span>
+                            </span>
+                          )}
+                          <ChevronRight className="text-ink-muted size-5" aria-hidden />
+                        </span>
                       </span>
 
                       <span className="grid gap-0.5">
@@ -168,15 +200,13 @@ export default async function MortgagePage() {
                         </KeyFigure>
                       </dl>
 
-                      {o.validUntil &&
-                        (expired ? (
-                          <span className="text-warning flex items-center gap-1.5 text-sm font-medium">
-                            <TriangleAlert className="size-4 shrink-0" aria-hidden />
-                            {m.expired(shortDate(t, o.validUntil))}
-                          </span>
-                        ) : (
-                          <span className="text-ink-muted text-sm">{m.validUntil(shortDate(t, o.validUntil))}</span>
-                        ))}
+                      {/* The validity, unless the warning is about it; then the one warning, if any. */}
+                      {o.validUntil && !aboutValidity && (
+                        <span className="text-ink-muted text-sm">
+                          {(isExpired(o, today) ? m.expired : m.validUntil)(shortDate(t, o.validUntil))}
+                        </span>
+                      )}
+                      {warning && <WarningText>{warningText(t, warning)}</WarningText>}
                     </Link>
                   </Card>
                 </li>

@@ -9,6 +9,8 @@ const badgeVariants = cva(
     variants: {
       variant: {
         neutral: "bg-secondary text-foreground",
+        // The best simulation: the brand colour, never green (green is only "Chega para tudo").
+        brand: "bg-brand-muted text-brand",
         positive: "bg-positive-muted text-positive",
         warning: "bg-warning-muted text-warning",
         negative: "bg-negative-muted text-negative",

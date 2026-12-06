@@ -11,7 +11,8 @@ import { getT } from "@/i18n/server";
 import { computeBudget, totalsByPayee } from "@/lib/budget";
 import { getAccounts, getMilestoneDates, getTrend, listOffers, listPayments, listRooms } from "@/lib/data";
 import { getEuriborHistory } from "@/lib/euribor-store";
-import { offerEuribor, perMonth, resolveOffer, sortOffers } from "@/lib/mortgage";
+import { offerEuribor, perMonth, resolveOffer } from "@/lib/mortgage";
+import { inPlay, isComparable, sortOffers } from "@/lib/offer-ranking";
 import { computeForecast } from "@/lib/forecast";
 import { simulate } from "@/lib/simulate";
 import { balancePoints } from "@/lib/forecast-view";
@@ -47,17 +48,20 @@ export default async function HomePage() {
     // Only what is saved: the ECB is asked on the Crédito page, not here.
     getEuriborHistory(),
   ]);
-  // Offers still in play; the cheapest per month among the reviewed ones.
-  const liveOffers = offers.filter((o) => o.status === "review" || o.status === "active" || o.status === "chosen");
+  const today = dayOf(new Date());
+  // Offers still in play; the cheapest per month among the reviewed ones still valid.
+  const liveOffers = offers.filter(inPlay);
   // Read by Claude and still to confirm in the app.
   const toReview = offers.filter((o) => o.status === "review").length;
   const lowest = sortOffers(
     liveOffers
-      .filter((o) => o.status !== "review")
+      .filter((o) => isComparable(o, today))
       .map((o) => {
         const { installment } = resolveOffer(o, offerEuribor(o, euribor));
         return { ...o, calculated: installment.calculated, perMonth: perMonth(installment.value, o) };
       }),
+    (o) => o.perMonth,
+    today,
   )[0];
   const f = computeForecast({
     expenses,
@@ -72,7 +76,7 @@ export default async function HomePage() {
   const committed = s.paid + s.unpaid;
   // Right after the last milestone, the point the status talks about; without milestones, the end of the forecast.
   const finalBalance = f.end?.after?.base ?? s.finalBalance ?? 0;
-  const cards = milestoneCards(f, expenses, dayOf(new Date()));
+  const cards = milestoneCards(f, expenses, today);
   const after = afterMilestones(f, expenses);
   const noDates = !dates.deedDate && !dates.constructionEndDate;
   // One row per milestone, plus the expenses after the last one: together, all that is unpaid.

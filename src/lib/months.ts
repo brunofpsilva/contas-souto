@@ -33,6 +33,12 @@ export function addMonths(month: string, n: number): Month {
   return `${year}-${String(mm).padStart(2, "0")}` as Month;
 }
 
+/** Days from one "YYYY-MM-DD" to another: 1 from today to tomorrow, negative when `to` is before `from`. */
+export function daysBetween(from: string, to: string): number {
+  const utc = (day: string) => Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)));
+  return Math.round((utc(to) - utc(from)) / 86_400_000);
+}
+
 /** Current year, in Lisbon time. */
 export function currentYear(): number {
   return Number(dayOf(new Date()).slice(0, 4));
