@@ -13,11 +13,14 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import type { Messages } from "@/i18n/config";
 import { getT } from "@/i18n/server";
-import { getAccounts, getMilestoneDates, getTrend, listPayments } from "@/lib/data";
+import { cycleOf } from "@/lib/cycle";
+import { getAccounts, getMilestoneDates, getSettings, getTrend, listOffers, listPayments } from "@/lib/data";
+import { getEuriborHistory } from "@/lib/euribor-store";
 import { computeForecast } from "@/lib/forecast";
 import { simulate } from "@/lib/simulate";
 import { balancePoints, forecastRows, forecastSums, possibleSpending } from "@/lib/forecast-view";
 import { capitalize, formatEuros, longMonth } from "@/lib/format";
+import { loanNotice, planFor } from "@/lib/mortgage-forecast";
 import type { TrendWarning } from "@/lib/trend";
 import { requireUser } from "@/lib/auth";
 
@@ -40,14 +43,34 @@ function warningText(t: Messages, w: TrendWarning): string {
 
 export default async function ForecastPage() {
   await requireUser();
-  const [t, expenses, accounts, dates, trend] = await Promise.all([getT(), listPayments(), getAccounts(), getMilestoneDates(), getTrend()]);
+  const [t, expenses, accounts, dates, trend, offers, euribor, settings] = await Promise.all([
+    getT(),
+    listPayments(),
+    getAccounts(),
+    getMilestoneDates(),
+    getTrend(),
+    listOffers(),
+    getEuriborHistory(),
+    getSettings(),
+  ]);
+  // The chosen simulation: its payments at the deed and its per month after it (docs/credito-habitacao.md, section 7).
+  const cycle = cycleOf(new Date());
+  const chosen = offers.find((o) => o.status === "chosen") ?? null;
+  const plan = chosen && planFor(chosen, euribor, settings, cycle);
+  const notice = loanNotice(chosen != null, dates.deedDate, cycle);
   const f = computeForecast({
-    expenses,
+    expenses: [...expenses, ...(plan?.atDeed ?? [])],
     available: accounts.available,
     reserve: accounts.reserve,
     ...dates,
     flows: trend.flows,
+    loan: plan?.monthly,
   });
+  const firstInstallment = plan?.monthly[0];
+  const loan =
+    chosen && firstInstallment
+      ? { bank: chosen.bank, amount: firstInstallment.amount, from: longMonth(t, firstInstallment.month), href: `/mortgage/${chosen.id}` }
+      : null;
   const sums = forecastSums(f, t);
 
   if (!sums) {
@@ -75,7 +98,7 @@ export default async function ForecastPage() {
 
   return (
     <div className="grid gap-6 md:grid-cols-12 md:items-start">
-      {trend.warnings.length > 0 && (
+      {(trend.warnings.length > 0 || notice) && (
         <div className="grid gap-2 md:col-span-12">
           {trend.warnings.map((w) => (
             <Alert key={w.code} variant="warning">
@@ -83,6 +106,18 @@ export default async function ForecastPage() {
               <span>{warningText(t, w)}</span>
             </Alert>
           ))}
+          {/* What the forecast doesn't count yet, and where to fix it. */}
+          {notice && (
+            <Alert variant="warning">
+              <TriangleAlert aria-hidden />
+              <span>
+                {t.mortgage[notice]}{" "}
+                <Link href={notice === "noLoan" ? "/mortgage" : "/settings#dates"} className="font-medium underline underline-offset-4">
+                  {notice === "noLoan" ? t.mortgage.chooseShort : t.common.set}
+                </Link>
+              </span>
+            </Alert>
+          )}
         </div>
       )}
 
@@ -130,9 +165,9 @@ export default async function ForecastPage() {
         </Section>
       )}
 
-      {trend.components.length > 0 && (
+      {(trend.components.length > 0 || loan) && (
         <div className="md:col-span-6">
-          <HowCalculated components={trend.components} annual={annual} />
+          <HowCalculated components={trend.components} annual={annual} loan={loan} />
         </div>
       )}
     </div>

@@ -20,7 +20,8 @@ export interface MilestoneRow {
   /** P10 of the simulation: 1 path in 10 ends lower (only milestones; null otherwise). */
   worst: number | null;
   tone: MilestoneCard["tone"];
-  items: { id: number; expenseId: number; description: string; amount: number; installment: number; installments: number }[];
+  /** Expenses link to their page; the payments the chosen simulation makes at the deed ("Do crédito", `loan`), to the simulation. */
+  items: { id: number; href: string; description: string; amount: number; installment: number; installments: number; loan: boolean }[];
 }
 
 /** Colour of a balance: red below zero, amber below the reserve. */
@@ -127,12 +128,13 @@ export function MilestoneTable({ rows, reserve }: { rows: MilestoneRow[]; reserv
                         {x.items.map((e) => (
                           <li key={e.id}>
                             <Link
-                              href={`/expenses/${e.expenseId}`}
+                              href={e.href}
                               className="focus-visible:ring-ring/50 hover:bg-surface-muted flex min-h-11 items-center justify-between gap-3 pr-4 pl-10 outline-none focus-visible:ring-3 focus-visible:ring-inset"
                             >
                               <span className="min-w-0 wrap-break-word">
                                 {e.description}
                                 {e.installments > 1 && <span className="text-ink-muted"> {t.expenses.installment(e.installment, e.installments)}</span>}
+                                {e.loan && <span className="text-ink-muted"> · {t.mortgage.fromLoan}</span>}
                               </span>
                               <Amount v={e.amount} whole />
                             </Link>

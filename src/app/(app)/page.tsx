@@ -9,9 +9,11 @@ import { Section } from "@/components/section";
 import { Card } from "@/components/ui/card";
 import { getT } from "@/i18n/server";
 import { computeBudget, totalsByPayee } from "@/lib/budget";
-import { getAccounts, getMilestoneDates, getTrend, listOffers, listPayments, listRooms } from "@/lib/data";
+import { cycleOf } from "@/lib/cycle";
+import { getAccounts, getMilestoneDates, getSettings, getTrend, listOffers, listPayments, listRooms } from "@/lib/data";
 import { getEuriborHistory } from "@/lib/euribor-store";
 import { offerEuribor, perMonth, resolveOffer } from "@/lib/mortgage";
+import { loanNotice, loanPaymentName, planFor } from "@/lib/mortgage-forecast";
 import { inPlay, isComparable, sortOffers } from "@/lib/offer-ranking";
 import { computeForecast } from "@/lib/forecast";
 import { simulate } from "@/lib/simulate";
@@ -36,7 +38,7 @@ const TOP_ROOMS = 4;
  */
 export default async function HomePage() {
   await requireUser();
-  const [t, expenses, accounts, status, dates, trend, rooms, offers, euribor] = await Promise.all([
+  const [t, expenses, accounts, status, dates, trend, rooms, offers, euribor, settings] = await Promise.all([
     getT(),
     listPayments(),
     getAccounts(),
@@ -47,6 +49,7 @@ export default async function HomePage() {
     listOffers(),
     // Only what is saved: the ECB is asked on the Crédito page, not here.
     getEuriborHistory(),
+    getSettings(),
   ]);
   const today = dayOf(new Date());
   // Offers still in play; the cheapest per month among the reviewed ones still valid.
@@ -63,12 +66,30 @@ export default async function HomePage() {
     (o) => o.perMonth,
     today,
   )[0];
+  // The chosen simulation in the forecast: its payments at the deed ("Do crédito") and its per month after it.
+  const cycle = cycleOf(new Date());
+  const chosen = offers.find((o) => o.status === "chosen") ?? null;
+  const chosenInstallment = chosen && resolveOffer(chosen, offerEuribor(chosen, euribor)).installment;
+  const plan = chosen && planFor(chosen, euribor, settings, cycle);
+  const notice = loanNotice(chosen != null, dates.deedDate, cycle);
+  const payments = [
+    ...expenses.map((e) => ({ ...e, href: `/expenses/${e.expenseId}`, loan: false })),
+    ...(plan?.atDeed ?? []).map((p) => ({
+      ...p,
+      description: loanPaymentName(t, p.key),
+      installment: 1,
+      installments: 1,
+      href: `/mortgage/${chosen!.id}#deed`,
+      loan: true,
+    })),
+  ];
   const f = computeForecast({
-    expenses,
+    expenses: payments,
     available: accounts.available,
     reserve: accounts.reserve,
     ...dates,
     flows: trend.flows,
+    loan: plan?.monthly,
   });
   const sim = simulate(f, trend);
   const s = f.summary;
@@ -76,13 +97,13 @@ export default async function HomePage() {
   const committed = s.paid + s.unpaid;
   // Right after the last milestone, the point the status talks about; without milestones, the end of the forecast.
   const finalBalance = f.end?.after?.base ?? s.finalBalance ?? 0;
-  const cards = milestoneCards(f, expenses, today);
-  const after = afterMilestones(f, expenses);
+  const cards = milestoneCards(f, payments, today);
+  const after = afterMilestones(f, payments);
   const noDates = !dates.deedDate && !dates.constructionEndDate;
   // One row per milestone, plus the expenses after the last one: together, all that is unpaid.
   // Only what the list under each row shows goes to the browser.
-  const items = (list: typeof expenses) =>
-    list.map(({ id, expenseId, description, amount, installment, installments }) => ({ id, expenseId, description, amount, installment, installments }));
+  const items = (list: typeof payments) =>
+    list.map(({ id, href, description, amount, installment, installments, loan }) => ({ id, href, description, amount, installment, installments, loan }));
   const steps: MilestoneRow[] = [
     ...cards.map((c) => ({
       key: c.kind,
@@ -220,10 +241,18 @@ export default async function HomePage() {
             className="focus-visible:ring-ring/50 hover:bg-surface-muted/50 flex min-h-14 items-center justify-between gap-3 rounded-xl px-4 py-2 outline-none focus-visible:ring-3"
           >
             <span className="grid min-w-0 gap-0.5">
-              <span className={lowest || toReview ? "font-medium" : undefined}>
-                {liveOffers.length ? t.mortgage.offerCount(liveOffers.length) : t.mortgage.noOffers}
+              {/* Once one is chosen, it is the one that matters: the bank and what the forecast counts per month. */}
+              <span className={chosen || lowest || toReview ? "font-medium" : undefined}>
+                {chosen ? chosen.bank : liveOffers.length ? t.mortgage.offerCount(liveOffers.length) : t.mortgage.noOffers}
               </span>
-              {lowest && (
+              {chosen && chosenInstallment && (
+                <span className="text-ink-muted text-sm">
+                  {t.mortgage.inForecast} · {chosenInstallment.calculated && t.mortgage.approx}
+                  <Amount v={perMonth(chosenInstallment.value, chosen)} whole />
+                  {t.mortgage.perMonth}
+                </span>
+              )}
+              {!chosen && lowest && (
                 <span className="text-ink-muted text-sm">
                   {t.mortgage.lowest(lowest.bank)} {lowest.calculated && t.mortgage.approx}
                   <Amount v={lowest.perMonth} whole />
@@ -231,6 +260,7 @@ export default async function HomePage() {
                 </span>
               )}
               {toReview > 0 && <span className="text-warning text-sm font-medium">{t.mortgage.toReview(toReview)}</span>}
+              {notice && <span className="text-ink-muted text-sm">{t.mortgage[notice]}</span>}
             </span>
             <span className="text-brand flex shrink-0 items-center gap-1 font-medium">
               {liveOffers.length ? t.common.view : t.mortgage.addOffer}

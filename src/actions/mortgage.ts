@@ -1,6 +1,6 @@
 "use server";
 
-import { eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db, schema } from "@/db";
@@ -79,6 +79,49 @@ export async function deleteOffer(id: number): Promise<{ ok: false; message: str
   revalidatePath("/", "layout");
   if (!rows.length) return { ok: false, message: t.mortgage.gone };
   redirect("/mortgage");
+}
+
+export type ChoiceResult = { ok: true } | { ok: false; message: string };
+
+/**
+ * Makes the offer the one the forecast uses (docs/credito-habitacao.md, section 7). Only a
+ * confirmed offer (active or already chosen) can be chosen; the one chosen before goes back to
+ * active. Neither updatedAt nor updatedBy change: the form doesn't have the status, so a form left
+ * open still saves without a conflict.
+ */
+export async function chooseOffer(id: number): Promise<ChoiceResult> {
+  await requireUser();
+  const t = await getT();
+  if (!isRowId(id)) return { ok: false, message: t.common.somethingWrong };
+  let outcome: "chosen" | "gone" | "notConfirmed";
+  try {
+    outcome = await db.transaction(async (tx) => {
+      const [now] = await tx.select({ status: o.status }).from(o).where(eq(o.id, id)).for("update");
+      if (!now) return "gone";
+      if (now.status !== "active" && now.status !== "chosen") return "notConfirmed";
+      // Only one can be chosen (a unique index): first the one there was, then this one.
+      await tx.update(o).set({ status: "active" }).where(and(eq(o.status, "chosen"), ne(o.id, id)));
+      await tx.update(o).set({ status: "chosen" }).where(eq(o.id, id));
+      return "chosen";
+    });
+  } catch {
+    // Someone chose another one at the same moment: the unique index refused this one.
+    return { ok: false, message: t.common.somethingWrong };
+  }
+  revalidatePath("/", "layout");
+  if (outcome === "gone") return { ok: false, message: t.mortgage.gone };
+  if (outcome === "notConfirmed") return { ok: false, message: t.mortgage.confirmFirst };
+  return { ok: true };
+}
+
+/** The forecast stops using the offer: it goes back to active. */
+export async function stopUsingOffer(id: number): Promise<ChoiceResult> {
+  await requireUser();
+  const t = await getT();
+  if (!isRowId(id)) return { ok: false, message: t.common.somethingWrong };
+  await db.update(o).set({ status: "active" }).where(and(eq(o.id, id), eq(o.status, "chosen")));
+  revalidatePath("/", "layout");
+  return { ok: true };
 }
 
 /** Saves the house price, the deposit paid and the IMT Jovem share, and goes back to the mortgage page. */
