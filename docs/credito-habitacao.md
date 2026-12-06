@@ -439,9 +439,9 @@ Cada PR deixa a app a funcionar e passa `typecheck`, `lint` e `test`. Textos sem
 | 2 | Conector: `/api/mcp`, duas ferramentas, «Por rever» e ecrã Rever. Apaga a coluna `settings.reference_euribor`. | S–M | Médio | #21 (apaga a coluna), #22 |
 | 3 | Ordenação por Mensal, Na escritura e Total, avisos na lista, Comparar no desktop (a Euribor +1 ponto já está na página da simulação) | M | Médio | #23 |
 | 4 | Escolher simulação → previsão: pagamentos "Do crédito", gasto mensal, "Com esta simulação", aviso sem crédito | M | Alto | #24 |
-| 5 | O Claude lê e altera simulações; condições por tipo; vantagens; comissões e exemplo de amortizar 20 000 € (decisões 13 a 16). Migração 0014. | M | Médio | |
+| 5 | O Claude lê e altera simulações; condições por tipo; vantagens; comissões e exemplo de amortizar 20 000 € (decisões 13 a 16). Migração 0014. | M | Médio | #27 |
 | 6 | Apagar a coluna antiga `conditions`, depois de o 5 estar no ar | XS | Baixo | |
-| 7 | Simulações por banco, origem, documentos (ficheiros anexados na app e o texto lido pelo Claude), quinta ferramenta do conector (decisões 17 a 19). Migração 0015. | M | Médio | |
+| 7 | Simulações por banco, origem, documentos (ficheiros anexados na app e o texto lido pelo Claude), quinta ferramenta do conector (decisões 17 a 19). Migração 0015. | M | Médio | #27 |
 
 As contas do crédito e os impostos entraram no 1, para escrever menos em cada simulação. O conector vem a seguir, para as simulações que já chegaram entrarem pelo Claude. O 4 vem no fim.
 
