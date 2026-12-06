@@ -150,7 +150,9 @@ export default async function MortgagePage({ searchParams }: PageProps<"/mortgag
                     <Link href={`/mortgage/${o.id}`} className={CARD_LINK}>
                       <span className="flex items-start justify-between gap-3">
                         <span className="flex min-w-0 items-start gap-3">
-                          <BankLogo bank={o.bank} />
+                          {/* Centred on the name and the rate line (28 + 2 + 20 px, so 5 px down); with a long
+                              name that wraps, it stays by the first lines instead of drifting to the middle. */}
+                          <BankLogo bank={o.bank} className="mt-[5px]" />
                           <span className="grid min-w-0 gap-0.5">
                             <span className="flex flex-wrap items-center gap-2">
                               <span className="text-lg font-semibold wrap-break-word">{o.bank}</span>
