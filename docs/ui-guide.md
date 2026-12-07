@@ -145,6 +145,7 @@ The shadcn components in `components/ui` use their own names (`primary`, `muted`
 - Cards have an outline and no shadow. Two shadows: `shadow-segment` (the selected segment) and `shadow-floating` (dialogs, popovers).
 - Touch targets of 44 px at least: buttons `h-11`, icon buttons `size-11`, fields `h-11`, section headers `min-h-11`.
 - Icons from `lucide-react`, mostly `size-4` or `size-5`.
+- Screens change with a short view transition (`PageTransition` in the app layout; CSS in `globals.css`): the new screen rises in; nothing animates within a screen. The header and the bottom bar stay still. Keep it under 250 ms: taps are lost while it runs.
 - Motion stops for "reduce motion" (set globally in `globals.css`).
 
 ## 6. Layout
