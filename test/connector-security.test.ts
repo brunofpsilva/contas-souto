@@ -24,6 +24,14 @@ describe("security: what a document read by Claude can't do", () => {
     expect(offerInputSchema.safeParse({ ...FIXED, sources: { ["k".repeat(41)]: "x" } }).success).toBe(false);
   });
 
+  it("sent as JSON text, a list or the sources keep the same limits", () => {
+    const many = Object.fromEntries(Array.from({ length: 41 }, (_, i) => [`k${i}`, "x"]));
+    expect(offerInputSchema.safeParse({ ...FIXED, sources: JSON.stringify(many) }).success).toBe(false);
+    const rows = JSON.stringify(Array.from({ length: 21 }, () => ({ name: "Avaliação", amount: 300 })));
+    expect(offerInputSchema.safeParse({ ...FIXED, upfrontCosts: rows }).success).toBe(false);
+    expect(offerInputSchema.safeParse({ ...FIXED, perks: JSON.stringify([{ text: "x".repeat(121) }]) }).success).toBe(false);
+  });
+
   it("loses control and invisible characters (NUL, bidi overrides, zero-width), not line breaks", () => {
     expect(plainText("Banco\u0000 A‮​")).toBe("Banco A");
     expect(plainText("linha 1\nlinha 2")).toBe("linha 1\nlinha 2");

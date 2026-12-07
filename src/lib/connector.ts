@@ -44,6 +44,21 @@ const percent = (what: string, max = 30) => z.number().min(-5).max(max).nullish(
 const month = (what: string) => z.number().int().min(1).max(TERM_MAX).describe(`${what} Months count from 1, the first installment.`);
 const label = (what: string) => z.string().trim().max(PERIOD_LABEL_MAX).describe(what);
 
+/**
+ * A list or an object that some clients send as JSON text (a chat that kept an older copy of the
+ * tool, without the field's shape): read the text, then check it as if it had come as JSON.
+ * The schema the tool publishes is still the list's or the object's.
+ */
+const jsonText = <T extends z.ZodType>(schema: T) =>
+  z.preprocess((v) => {
+    if (typeof v !== "string") return v;
+    try {
+      return JSON.parse(v);
+    } catch {
+      return v;
+    }
+  }, schema);
+
 /** What `add_mortgage_simulation` receives. Null and missing are the same: not in the document. */
 export const offerInputSchema = z.object({
   bank: z.string().trim().min(1).max(BANK_MAX).describe("The bank's name, as the document writes it."),
@@ -74,64 +89,68 @@ export const offerInputSchema = z.object({
       "Send installmentPeriods instead; sent without them, it becomes the first period.",
   ),
   installmentAfter: euros("The old way, still taken: on a mixed rate, the installment after the fixed years. Send installmentPeriods instead."),
-  installmentPeriods: z
-    .array(
-      z.object({
-        fromMonth: month("First month of the period."),
-        toMonth: month("Last month of the period, included."),
-        rate: percent("The TAN of the period, if the document gives it (on a mixed rate: the fixed rate, then Euribor + spread). Left out, the app works it out."),
-        amount: euros("The contractual installment of the period, without insurance and before any campaign, as the document gives it. Left out, the app works it out."),
-        label: label("What the document calls the period (\"Período de taxa fixa\"), if anything.").nullish(),
-      }),
-    )
-    .max(OFFER_ROWS_MAX)
-    .nullish()
-    .describe(
-      "The installment as the bank's schedule gives it, period by period, in order, from month 1 to termMonths without gaps or overlaps. " +
-        "A fixed or variable rate has one period; a mixed rate at least two (the fixed years, then the variable rate). " +
-        "A new period only when the installment itself changes because the rate changes. A campaign that lowers what is paid for a while is NOT a period: " +
-        "\"spread zero for 2 years\" is installmentDiscounts with rateDiscount = the spread, not a period at a lower rate.",
-    ),
-  installmentDiscounts: z
-    .array(
-      z.object({
-        fromMonth: month("First month of the campaign."),
-        toMonth: month("Last month of the campaign, included."),
-        amount: euros("What the campaign takes off each installment, if the document gives it."),
-        rateDiscount: z
-          .number()
-          .positive()
-          .max(RATE_DISCOUNT_MAX)
-          .nullish()
-          .describe("Points off the rate the bank takes on (0.65 for \"spread zero\" with a 0,65 % spread). Left without amount, the app takes loan amount × points / 100 / 12 a month."),
-        label: label("The campaign's name, as the document says it.").min(1),
-      }),
-    )
-    .max(OFFER_ROWS_MAX)
-    .nullish()
-    .describe(
-      "Campaigns that lower what is paid each month without changing what is still owed (the bank takes the interest on): spread zero, a lower installment for some months. " +
-        "Each needs amount or rateDiscount.",
-    ),
-  monthlyCredits: z
-    .array(
-      z.object({
-        fromMonth: month("First month."),
-        toMonth: month("Last month, included."),
-        amount: z.number().positive().max(1e9).describe("What the bank pays back each month, in euros."),
-        label: label("What it is, as the document says it (\"Seguro de vida pago pelo banco\").").min(1),
-      }),
-    )
-    .max(OFFER_ROWS_MAX)
-    .nullish()
-    .describe("Money the bank pays back into the account every month, such as the life insurance's premium for the first years. Keep insuranceMonthly as the premium paid."),
-  clawback: z
-    .object({
-      untilMonth: month("Last month in which paying off or moving the loan makes the bank take the campaigns back."),
-      description: label("The clause, in one sentence.").min(1),
-    })
-    .nullish()
-    .describe("When the bank takes the campaigns back if the loan is paid off in full or moved to another bank before a date."),
+  installmentPeriods: jsonText(
+    z
+      .array(
+        z.object({
+          fromMonth: month("First month of the period."),
+          toMonth: month("Last month of the period, included."),
+          rate: percent("The TAN of the period, if the document gives it (on a mixed rate: the fixed rate, then Euribor + spread). Left out, the app works it out."),
+          amount: euros("The contractual installment of the period, without insurance and before any campaign, as the document gives it. Left out, the app works it out."),
+          label: label("What the document calls the period (\"Período de taxa fixa\"), if anything.").nullish(),
+        }),
+      )
+      .max(OFFER_ROWS_MAX)
+      .nullish(),
+  ).describe(
+    "The installment as the bank's schedule gives it, period by period, in order, from month 1 to termMonths without gaps or overlaps. " +
+      "A fixed or variable rate has one period; a mixed rate at least two (the fixed years, then the variable rate). " +
+      "A new period only when the installment itself changes because the rate changes. A campaign that lowers what is paid for a while is NOT a period: " +
+      "\"spread zero for 2 years\" is installmentDiscounts with rateDiscount = the spread, not a period at a lower rate.",
+  ),
+  installmentDiscounts: jsonText(
+    z
+      .array(
+        z.object({
+          fromMonth: month("First month of the campaign."),
+          toMonth: month("Last month of the campaign, included."),
+          amount: euros("What the campaign takes off each installment, if the document gives it."),
+          rateDiscount: z
+            .number()
+            .positive()
+            .max(RATE_DISCOUNT_MAX)
+            .nullish()
+            .describe("Points off the rate the bank takes on (0.65 for \"spread zero\" with a 0,65 % spread). Left without amount, the app takes loan amount × points / 100 / 12 a month."),
+          label: label("The campaign's name, as the document says it.").min(1),
+        }),
+      )
+      .max(OFFER_ROWS_MAX)
+      .nullish(),
+  ).describe(
+    "Campaigns that lower what is paid each month without changing what is still owed (the bank takes the interest on): spread zero, a lower installment for some months. " +
+      "Each needs amount or rateDiscount.",
+  ),
+  monthlyCredits: jsonText(
+    z
+      .array(
+        z.object({
+          fromMonth: month("First month."),
+          toMonth: month("Last month, included."),
+          amount: z.number().positive().max(1e9).describe("What the bank pays back each month, in euros."),
+          label: label("What it is, as the document says it (\"Seguro de vida pago pelo banco\").").min(1),
+        }),
+      )
+      .max(OFFER_ROWS_MAX)
+      .nullish(),
+  ).describe("Money the bank pays back into the account every month, such as the life insurance's premium for the first years. Keep insuranceMonthly as the premium paid."),
+  clawback: jsonText(
+    z
+      .object({
+        untilMonth: month("Last month in which paying off or moving the loan makes the bank take the campaigns back."),
+        description: label("The clause, in one sentence.").min(1),
+      })
+      .nullish(),
+  ).describe("When the bank takes the campaigns back if the loan is paid off in full or moved to another bank before a date."),
   insuranceMonthly: euros("Required insurance per month (life and home), as the document gives it."),
   otherMonthly: euros("Other required monthly costs (account fee, bundled products)."),
   mtic: euros("MTIC: everything the borrower pays over the loan."),
@@ -144,56 +163,59 @@ export const offerInputSchema = z.object({
     "Variable and mixed: the same commission while the rate is variable. Left out, the app uses 0 % (the 2027 State Budget ends it).",
     10,
   ),
-  upfrontCosts: z
-    .array(z.object({ name: z.string().trim().min(1).max(COST_NAME_MAX), amount: z.number().nonnegative().max(1e10) }))
-    .max(OFFER_ROWS_MAX)
-    .nullish()
-    .describe(
-      "Costs paid at the deed, one row per cost as the document lists them: deed or DPA fees, registrations, certificates, valuation, commissions. " +
-        "Leave out the IMT and the stamp duty on the purchase (the app works them out from the house price, with IMT Jovem) and the stamp duty on the loan (the app adds it). " +
-        "Leave out the registrations that buyers with IMT Jovem don't pay (Decreto-Lei 48-D/2024) and say so in the note.",
-    ),
-  conditions: z
-    .array(
-      z.object({
-        kind: z
-          .enum(CONDITION_KINDS)
-          .describe(
-            "\"salary\" (salary paid into the bank), \"lifeInsurance\" / \"homeInsurance\" (taken with the bank), \"card\" (credit card), " +
-              "\"account\" (current account or service bundle), \"directDebits\", or \"other\" (say what in `detail`).",
-          ),
-        detail: z.string().trim().max(CONDITION_MAX).nullish().describe("The bank's details: whose salary, which card or bundle, how many debits… Required for \"other\"."),
-        required: z
-          .boolean()
-          .describe("True: no loan without it (\"vendas associadas obrigatórias\"). False: it only lowers the rate (\"vendas associadas facultativas\", a spread discount)."),
-        rateIncrease: z
-          .number()
-          .positive()
-          .max(RATE_INCREASE_MAX)
-          .nullish()
-          .describe("When `required` is false: how many points the rate goes up without it, if the document says (0.25 means 0,25 points)."),
-      }),
-    )
-    .max(OFFER_ROWS_MAX)
-    .nullish()
-    .describe("What the bank asks for to give these figures, one row per condition: required ones and those that lower the rate."),
-  perks: z
-    .array(
-      z.object({
-        text: z.string().trim().min(1).max(PERK_MAX).describe("What the bank offers, in one sentence (cashback, the deed paid, free insurance the first year…)."),
-        atDeed: z
-          .number()
-          .positive()
-          .max(1e9)
-          .nullish()
-          .describe(
-            "Only for money received at the deed or a cost there the bank pays, which isn't already left out of `upfrontCosts`: its amount, in euros. It lowers what is paid at the deed.",
-          ),
-      }),
-    )
-    .max(OFFER_ROWS_MAX)
-    .nullish()
-    .describe("What the bank offers with this simulation, one row per perk."),
+  upfrontCosts: jsonText(
+    z
+      .array(z.object({ name: z.string().trim().min(1).max(COST_NAME_MAX), amount: z.number().nonnegative().max(1e10) }))
+      .max(OFFER_ROWS_MAX)
+      .nullish(),
+  ).describe(
+    "Costs paid at the deed, one row per cost as the document lists them: deed or DPA fees, registrations, certificates, valuation, commissions. " +
+      "Leave out the IMT and the stamp duty on the purchase (the app works them out from the house price, with IMT Jovem) and the stamp duty on the loan (the app adds it). " +
+      "Leave out the registrations that buyers with IMT Jovem don't pay (Decreto-Lei 48-D/2024) and say so in the note.",
+  ),
+  conditions: jsonText(
+    z
+      .array(
+        z.object({
+          kind: z
+            .enum(CONDITION_KINDS)
+            .describe(
+              "\"salary\" (salary paid into the bank), \"lifeInsurance\" / \"homeInsurance\" (taken with the bank), \"card\" (credit card), " +
+                "\"account\" (current account or service bundle), \"directDebits\", or \"other\" (say what in `detail`).",
+            ),
+          detail: z.string().trim().max(CONDITION_MAX).nullish().describe("The bank's details: whose salary, which card or bundle, how many debits… Required for \"other\"."),
+          required: z
+            .boolean()
+            .describe("True: no loan without it (\"vendas associadas obrigatórias\"). False: it only lowers the rate (\"vendas associadas facultativas\", a spread discount)."),
+          rateIncrease: z
+            .number()
+            .positive()
+            .max(RATE_INCREASE_MAX)
+            .nullish()
+            .describe("When `required` is false: how many points the rate goes up without it, if the document says (0.25 means 0,25 points)."),
+        }),
+      )
+      .max(OFFER_ROWS_MAX)
+      .nullish(),
+  ).describe("What the bank asks for to give these figures, one row per condition: required ones and those that lower the rate."),
+  perks: jsonText(
+    z
+      .array(
+        z.object({
+          text: z.string().trim().min(1).max(PERK_MAX).describe("What the bank offers, in one sentence (cashback, the deed paid, free insurance the first year…)."),
+          atDeed: z
+            .number()
+            .positive()
+            .max(1e9)
+            .nullish()
+            .describe(
+              "Only for money received at the deed or a cost there the bank pays, which isn't already left out of `upfrontCosts`: its amount, in euros. It lowers what is paid at the deed.",
+            ),
+        }),
+      )
+      .max(OFFER_ROWS_MAX)
+      .nullish(),
+  ).describe("What the bank offers with this simulation, one row per perk."),
   note: z.string().trim().max(NOTE_MAX).nullish().describe(`Anything else worth keeping, at most ${NOTE_MAX} characters.`),
   documentText: z
     .string()
@@ -204,14 +226,15 @@ export const offerInputSchema = z.object({
         "(tables as Markdown tables). It is kept with the simulation so a later chat can check the simulation against it without the file. " +
         `Leave out personal data (names, NIF, addresses, IBAN, document numbers). At most ${DOCUMENT_TEXT_MAX} characters.`,
     ),
-  sources: z
-    .record(z.string().max(40), z.string().max(2000))
-    .refine((s) => Object.keys(s).length <= SOURCE_KEYS_MAX, `At most ${SOURCE_KEYS_MAX} sources.`)
-    .nullish()
-    .describe(
-      "For each field filled in, the sentence or table line of the document it came from, word for word, by the field's name " +
-        '(for example {"spread": "Spread: 0,50%"}). The app shows it under the field when the simulation is reviewed.',
-    ),
+  sources: jsonText(
+    z
+      .record(z.string().max(40), z.string().max(2000))
+      .refine((s) => Object.keys(s).length <= SOURCE_KEYS_MAX, `At most ${SOURCE_KEYS_MAX} sources.`)
+      .nullish(),
+  ).describe(
+    "For each field filled in, the sentence or table line of the document it came from, word for word, by the field's name " +
+      '(for example {"spread": "Spread: 0,50%"}). The app shows it under the field when the simulation is reviewed.',
+  ),
 });
 
 export type OfferInput = z.infer<typeof offerInputSchema>;

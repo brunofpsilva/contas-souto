@@ -165,6 +165,15 @@ describe("the connector: periods and campaigns", () => {
     expect(offerChecks(resolved).calculated).toContainEqual({ field: "installmentDiscounts.0.amount", value: 129.57 });
   });
 
+  it("takes the lists and objects as JSON text too, from a chat with an older copy of the tool", () => {
+    const fields = ["installmentPeriods", "installmentDiscounts", "monthlyCredits", "clawback", "sources"] as const;
+    const asText = { ...CAMPAIGN, ...Object.fromEntries(fields.map((f) => [f, JSON.stringify(CAMPAIGN[f])])) };
+    expect(offerInputSchema.parse(asText)).toEqual(offerInputSchema.parse(CAMPAIGN));
+    // Text that isn't the field's JSON is still refused.
+    expect(offerInputSchema.safeParse({ ...CAMPAIGN, installmentDiscounts: "spread zero" }).success).toBe(false);
+    expect(offerInputSchema.safeParse({ ...CAMPAIGN, clawback: "[]" }).success).toBe(false);
+  });
+
   it("an installment that doesn't match is kept, with the app's beside it", () => {
     const input = offerInputSchema.parse({ ...CAMPAIGN, installmentPeriods: [CAMPAIGN.installmentPeriods![0], { fromMonth: 37, toMonth: 480, rate: 3.437, amount: 920 }] });
     const r = validateOffer(toOfferValues(input), t);
