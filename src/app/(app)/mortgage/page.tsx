@@ -18,6 +18,7 @@ import { formatEuros, formatPercent, monthYear, shortDate } from "@/lib/format";
 import { purchaseTaxes } from "@/lib/house-taxes";
 import { dayOf } from "@/lib/months";
 import { FIRST_YEARS, isExpired, offerEuribor, offerOrigin, offerSummary, rateLine, youngShareKey } from "@/lib/mortgage";
+import { breakEvenText, euriborBreakEven } from "@/lib/euribor-break-even";
 import { groupByBank, inPlay, offerWarnings, rankOffers, warningText } from "@/lib/offer-ranking";
 import { cn } from "@/lib/utils";
 import { KeyFigure, Line } from "@/components/figures";
@@ -48,6 +49,7 @@ export default async function MortgagePage() {
   const latest = latestEuribor(history);
   const rows = offers.map((o) => ({ ...o, ...offerSummary(o, offerEuribor(o, history), settings) }));
   const list = rankOffers(rows, (o) => o.average, today);
+  const breakEven = euriborBreakEven(rows, today);
   const banks = groupByBank(list, (r) => r.offer.bank);
   const warnings = offerWarnings(rows, today);
   // Comparing needs two still in play.
@@ -199,6 +201,7 @@ export default async function MortgagePage() {
                                   {moreEl}
                                 </span>
                               )}
+                              {best && breakEven && <span className="text-ink-muted text-sm">{breakEvenText(t, breakEven, rows)}</span>}
                             </span>
 
                             <dl className="grid grid-cols-2 gap-3 border-t pt-3">

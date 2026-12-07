@@ -352,6 +352,7 @@ export const en: Messages = {
     best: "Best",
     bestOfRow: "the best",
     moreThanBest: (value) => `${value} more than the best`,
+    bestUntil: (points, text, bank) => `No longer the best if the Euribor rises more than ${text} ${points === 1 ? "point" : "points"}: ${bank} moves ahead`,
     compare: "Compare",
     compareCaption: "The simulations side by side: one column per bank, the best of each row marked.",
     compareFewer: "Comparing takes at least two simulations.",

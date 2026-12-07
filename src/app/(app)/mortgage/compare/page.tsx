@@ -10,6 +10,7 @@ import { requireUser } from "@/lib/auth";
 import { getSettings, listOffers } from "@/lib/data";
 import { ensureEuribor } from "@/lib/euribor-store";
 import { fieldNumber, formatEuros, formatPercent, shortDate } from "@/lib/format";
+import { breakEvenText, euriborBreakEven } from "@/lib/euribor-break-even";
 import { FIRST_YEARS, offerEuribor, offerOrigin, offerSummary, rateLine, type Figure } from "@/lib/mortgage";
 import { dayOf } from "@/lib/months";
 import {
@@ -48,6 +49,7 @@ export default async function ComparePage({ searchParams }: PageProps<"/mortgage
   const rows = live.map((o) => ({ ...o, ...offerSummary(o, offerEuribor(o, history), settings) }));
   // The list's order, by bank: a bank's simulations next to each other.
   const byPerMonth = rankOffers(rows, (o) => o.average, today);
+  const breakEven = euriborBreakEven(rows, today);
   const banks = groupByBank(byPerMonth, (r) => r.offer.bank);
   const ranked = banks.flatMap((g) => g.offers);
   const cols = ranked.map((r) => r.offer);
@@ -255,9 +257,12 @@ export default async function ComparePage({ searchParams }: PageProps<"/mortgage
 
   const badges = (o: (typeof cols)[number], best: boolean) =>
     (best || o.status === "review" || o.status === "chosen") && (
-      <span className="flex flex-wrap gap-1">
-        {best && <BestBadge>{m.best}</BestBadge>}
-        {(o.status === "review" || o.status === "chosen") && <Badge variant={o.status === "review" ? "warning" : "neutral"}>{m.statuses[o.status]}</Badge>}
+      <span className="grid gap-1">
+        <span className="flex flex-wrap gap-1">
+          {best && <BestBadge>{m.best}</BestBadge>}
+          {(o.status === "review" || o.status === "chosen") && <Badge variant={o.status === "review" ? "warning" : "neutral"}>{m.statuses[o.status]}</Badge>}
+        </span>
+        {best && breakEven && <span className="text-ink-muted text-sm">{breakEvenText(t, breakEven, rows)}</span>}
       </span>
     );
 
