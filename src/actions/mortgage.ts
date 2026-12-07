@@ -10,6 +10,7 @@ import { listBanks, listOrigins } from "@/lib/data";
 import { isRowId, OFFER_DOCUMENTS_MAX } from "@/lib/domain";
 import { simulationEuribor } from "@/lib/euribor-store";
 import { checkDocument, documentName } from "@/lib/offer-documents";
+import { undoRevision } from "@/lib/offer-revisions";
 import {
   originSuggestions,
   readOfferForm,
@@ -32,6 +33,7 @@ export type OfferFormState = {
 export type HousePurchaseState = { errors: Partial<Record<keyof HousePurchase, string>> } | null;
 
 const o = schema.mortgageOffers;
+const rv = schema.offerRevisions;
 
 /** A new offer typed by hand. */
 export async function createOffer(_previous: OfferFormState, form: FormData): Promise<OfferFormState> {
@@ -124,6 +126,38 @@ export async function chooseOffer(id: number): Promise<ChoiceResult> {
   if (outcome === "gone") return { ok: false, message: t.mortgage.gone };
   if (outcome === "notConfirmed") return { ok: false, message: t.mortgage.confirmFirst };
   return { ok: true };
+}
+
+/**
+ * Undoes a change Claude made (the connector): the simulation gets back the values it had before.
+ * Only while nothing changed it since; the forecast follows, on the chosen one.
+ */
+export async function undoClaudeEdit(revisionId: number): Promise<ChoiceResult> {
+  const me = await requireUser();
+  const t = await getT();
+  if (!isRowId(revisionId)) return { ok: false, message: t.common.somethingWrong };
+  const outcome = await db.transaction(async (tx) => {
+    const [ref] = await tx.select({ offerId: rv.offerId }).from(rv).where(eq(rv.id, revisionId));
+    if (!ref) return "gone";
+    // The simulation locked first, as every change to it does; the change read again under the lock,
+    // so undone twice at once, the second one finds it undone.
+    const [now] = await tx.select({ updatedAt: o.updatedAt }).from(o).where(eq(o.id, ref.offerId)).for("update");
+    const [revision] = await tx.select().from(rv).where(eq(rv.id, revisionId));
+    if (!now || !revision) return "gone";
+    const undo = undoRevision(revision, now.updatedAt);
+    if (!undo.ok) return undo.reason;
+    const at = new Date();
+    await tx.update(o).set({ ...undo.values, updatedBy: me.email, updatedAt: at }).where(eq(o.id, revision.offerId));
+    await tx.update(rv).set({ undoneAt: at, undoneBy: me.email }).where(eq(rv.id, revisionId));
+    return "undone";
+  });
+  if (outcome === "gone") return { ok: false, message: t.mortgage.gone };
+  // Only once undone: a refusal stays on the page, with its message, until it is reloaded.
+  if (outcome === "undone") {
+    revalidatePath("/", "layout");
+    return { ok: true };
+  }
+  return { ok: false, message: outcome === "changed" ? t.mortgage.undoChanged : t.mortgage.alreadyUndone };
 }
 
 /** The forecast stops using the offer: it goes back to active. */

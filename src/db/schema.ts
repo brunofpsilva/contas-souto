@@ -39,6 +39,7 @@ import {
   STATUSES,
   SYNC_SOURCES,
 } from "../lib/domain";
+import type { OfferBefore } from "../lib/offer-revisions";
 
 export const categoryEnum = pgEnum("expense_category", CATEGORIES);
 export const statusEnum = pgEnum("expense_status", STATUSES);
@@ -320,6 +321,28 @@ export const offerDocuments = pgTable(
   (t) => [index("offer_documents_offer_idx").on(t.offerId)],
 );
 
+/**
+ * A change Claude made to a simulation (the connector), with the simulation as it was before, so it
+ * can be undone in the app. Only the latest can be: `createdAt` is the simulation's `updatedAt` it left.
+ */
+export const offerRevisions = pgTable(
+  "offer_revisions",
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    offerId: integer()
+      .notNull()
+      .references(() => mortgageOffers.id, { onDelete: "cascade" }),
+    before: jsonb().$type<OfferBefore>().notNull(),
+    /** The fields that changed, by their names in the code. */
+    changed: text().array().notNull(),
+    source: offerSourceEnum().notNull().default("claude"),
+    createdAt: now(),
+    undoneAt: timestamp({ withTimezone: true }),
+    undoneBy: text().references(() => users.email),
+  },
+  (t) => [index("offer_revisions_offer_idx").on(t.offerId, t.createdAt)],
+);
+
 /** Euribor from the ECB: the average of the daily rates of each month (%), by index. */
 export const euriborRates = pgTable(
   "euribor_rates",
@@ -378,3 +401,4 @@ export type Sync = typeof syncs.$inferSelect;
 export type User = typeof users.$inferSelect;
 export type MortgageOffer = typeof mortgageOffers.$inferSelect;
 export type OfferDocument = typeof offerDocuments.$inferSelect;
+export type OfferRevision = typeof offerRevisions.$inferSelect;

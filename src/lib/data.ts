@@ -1,7 +1,7 @@
 // Reads shared by the pages.
-import { and, asc, count, eq, ne } from "drizzle-orm";
+import { and, asc, count, desc, eq, isNull, ne } from "drizzle-orm";
 import { db, schema } from "@/db";
-import type { Expense, MortgageOffer, OfferDocument, Payment } from "@/db/schema";
+import type { Expense, MortgageOffer, OfferDocument, OfferRevision, Payment } from "@/db/schema";
 import { computeAvailable, markIncluded } from "./accounts";
 import type { BudgetRoom } from "./budget";
 import { isRowId, type Category, type Status } from "./domain";
@@ -92,6 +92,19 @@ export async function getOffer(id: number): Promise<MortgageOffer | null> {
   const o = schema.mortgageOffers;
   const [offer] = await db.select().from(o).where(eq(o.id, id)).limit(1);
   return offer ?? null;
+}
+
+/** Claude's latest change to a simulation not undone yet, or null. */
+export async function latestOfferRevision(offerId: number): Promise<OfferRevision | null> {
+  if (!isRowId(offerId)) return null;
+  const rv = schema.offerRevisions;
+  const [revision] = await db
+    .select()
+    .from(rv)
+    .where(and(eq(rv.offerId, offerId), isNull(rv.undoneAt)))
+    .orderBy(desc(rv.createdAt))
+    .limit(1);
+  return revision ?? null;
 }
 
 /** Banks already used, for the form's suggestions. */
