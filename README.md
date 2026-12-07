@@ -156,7 +156,7 @@ src/
   i18n/         texts in Portuguese and English, and the language cookie
   lib/          forecast, key dates, salary cycles, Wallet client, mortgage maths, ECB Euribor, Claude connector, validation, formats and labels
   proxy.ts      redirects to /login without an authorised session
-docs/           UX/UI redesign notes (glossary, writing guide, design tokens), the mortgage design and README screenshots
+docs/           UI guide (writing, glossary, colours, layout, components), the mortgage design and README screenshots
 drizzle/        SQL migrations
 scripts/        build, migrate, cron, demo seed and screenshot helpers
 test/           Vitest tests
@@ -168,4 +168,4 @@ Migrations `0000`–`0007` were written when the code used Portuguese names; `00
 
 ## Design
 
-Colours are semantic tokens defined once in `src/app/globals.css`, with a light and a dark value each (`canvas`, `surface`, `ink`, `brand`, `positive`, `warning`, `negative`…). `test/theme.test.ts` checks that every text/background pair meets WCAG AA in both themes. The glossary (one term per concept), the writing guide and the tokens are documented in `docs/redesenho-ux.md` (in Portuguese, written before the code moved to English names).
+Colours are semantic tokens defined once in `src/app/globals.css`, with a light and a dark value each (`canvas`, `surface`, `ink`, `brand`, `positive`, `warning`, `negative`…). `test/theme.test.ts` checks that every text/background pair meets WCAG AA in both themes. The writing guide, the glossary (one term per concept, in Portuguese and English), the tokens, the layout and the components to reuse are in `docs/ui-guide.md`.

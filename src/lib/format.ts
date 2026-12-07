@@ -1,4 +1,4 @@
-// Formats in the current language (docs/redesenho-ux.md, section 6): one currency format, one
+// Formats in the current language (docs/ui-guide.md, section 3): one currency format, one
 // minus sign and two dates (short "12 Dec", long "December 2026"). Every function takes the
 // dictionary `t` of the language.
 import type { Messages } from "@/i18n/config";
