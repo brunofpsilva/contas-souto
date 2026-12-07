@@ -81,8 +81,13 @@ One term per concept, the same on every screen. "Not" lists the words not used a
 | Simulação | Simulation | What a bank sent with the loan's terms, saved in the app (`offer` in the code). | Proposta, oferta |
 | Por rever / Escolhida | To review / Chosen | States of a simulation, with Ativa, Recusada, Arquivada (Active, Rejected, Archived). "Por rever" only comes from Claude. | Rascunho, selecionada |
 | Prestação | Monthly payment (short: Payment) | The loan's monthly amount, without insurance. Mortgage only. | (in expenses it is Pagamento) |
-| Por mês | Per month | Monthly payment, insurance and other required monthly costs. | Custo mensal real |
-| Melhor | Best | The simulation with the lowest per month, among valid, confirmed ones. Brand colour and "◆". | Recomendada |
+| Por mês | Per month | What the first month costs: monthly payment less payment discounts, plus insurance and other required monthly costs, less what the bank pays back. | Custo mensal real |
+| Média dos primeiros 5 anos | Average of the first 5 years | What is paid per month, on average, in the first 60 months. What the list is sorted by. | |
+| Melhor | Best | The simulation with the lowest average of the first 5 years, among valid, confirmed ones. Brand colour and "◆". | Recomendada |
+| Período | Period | Months with the same monthly payment and rate. | Fase, tranche |
+| Desconto na prestação | Payment discount | A campaign that lowers what is paid without changing what is owed (spread zero). | Período, bonificação |
+| Devolvido pelo banco / Devolução | Paid back by the bank / Payback | Money the bank pays back into the account every month. | Crédito, reembolso |
+| Se sair até ao mês {n} | Campaigns lost until month {n} | The clawback: the bank takes the campaigns back if the loan is paid off or moved before then. | Cláusula de saída (only in the docs) |
 | Compra da casa | House purchase | Price, deposit paid and IMT Jovem. | |
 | Resto do preço | Rest of the price | Price − deposit − loan amount. Never negative. | Entrada |
 | Custos na escritura | Costs at the deed | What the bank's sheet lists for the deed day. | À cabeça |

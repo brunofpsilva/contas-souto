@@ -53,9 +53,10 @@ A app responde a **"chega o dinheiro até à escritura e ao fim da obra, e quant
 | 17 | As simulações agrupam-se por banco: na lista, um cartão por banco com as suas simulações; no Comparar, as colunas de um banco lado a lado, debaixo do nome. Cada banco fica onde está a sua primeira simulação pela ordem da lista. Decidido a 6 dez 2026. |
 | 18 | Cada simulação tem uma origem, texto livre e opcional: "Banco" quando foi o próprio banco, ou o nome do intermediário de crédito. É o que distingue, com a taxa e a data, as simulações do mesmo banco. |
 | 19 | A app guarda o documento de onde veio a simulação, para uma conversa nova com o Claude a poder comparar com ele e corrigir o que correu mal. São duas coisas: o texto que o Claude leu, que ele envia com a simulação (um conector personalizado não recebe ficheiros), e os ficheiros (PDF, prints), anexados na app. |
-| 20 | As simulações servem para as acompanhar e ver as melhores: a lista e o Comparar ordenam sempre pelo menor por mês, sem escolher outro critério, e a melhor ("◆ Melhor") é a de menor por mês. O "Na escritura" sai das simulações (lista, Comparar, página); a previsão continua a contar o que a escolhida paga na escritura. Decidido a 6 dez 2026. |
+| 20 | As simulações servem para as acompanhar e ver as melhores: a lista e o Comparar ordenam sempre pela média por mês dos primeiros 5 anos, sem escolher outro critério, e a melhor ("◆ Melhor") é a de menor média. O "Na escritura" sai das simulações (lista, Comparar, página); a previsão continua a contar o que a escolhida paga na escritura. Decidido a 6 dez 2026; a média em vez do 1.º mês a 7 dez 2026 (decisão 23), para uma campanha curta não passar à frente. |
 | 21 | No telemóvel, o Comparar mostra duas simulações lado a lado, escolhidas no topo (de início, as duas de menor por mês), como a comparação de modelos da Apple: a tabela inteira não cabe num ecrã de 390 px. Decidido a 6 dez 2026. |
 | 22 | A página da simulação diz cada número uma vez só e fecha o detalhe que pesa menos na escolha (amortizar). No telemóvel, as condições e os custos na escritura vêm logo a seguir ao número grande. Decidido a 6 dez 2026. |
+| 23 | A prestação de cada simulação é uma sequência de **períodos** (do mês 1 ao fim do prazo, sem buracos: um na fixa e na variável, pelo menos dois na mista), cada um com a sua TAN e a sua prestação, do banco ou calculadas. À parte ficam os **descontos na prestação** (campanhas como o spread zero, que baixam o que se paga sem mudar o que falta pagar, porque o banco fica com os juros), o que o banco **devolve** na conta todos os meses (o seguro de vida pago pelo banco) e a **cláusula de saída** (até que mês o banco recupera as campanhas se o crédito for amortizado ou transferido). O "Por mês" é o do 1.º mês; o MTIC, a TAEG e a previsão contam cada mês. Decidido a 7 dez 2026. |
 
 ## 3. Navegação
 
@@ -257,7 +258,7 @@ Passou para o glossário da app, com os termos em inglês: [`docs/ui-guide.md`](
 
 ## 6. Contas
 
-Em `src/lib/mortgage.ts` (o que é do banco e o que é calculado), `src/lib/mortgage-math.ts` (as fórmulas) e `src/lib/house-taxes.ts` (IMT e Imposto do Selo), com testes em `test/mortgage.test.ts`. O formulário faz as mesmas contas enquanto se escreve.
+Em `src/lib/mortgage.ts` (o que é do banco e o que é calculado), `src/lib/mortgage-plan.ts` (o empréstimo mês a mês), `src/lib/mortgage-math.ts` (as fórmulas) e `src/lib/house-taxes.ts` (IMT e Imposto do Selo), com testes em `test/mortgage.test.ts`, `test/mortgage-plan.test.ts` e `test/installment-periods.test.ts`. O formulário faz as mesmas contas enquanto se escreve.
 
 **O que a app calcula, quando o campo fica em branco**
 
@@ -266,11 +267,14 @@ Em `src/lib/mortgage.ts` (o que é do banco e o que é calculado), `src/lib/mort
 | Euribor usada | TAN − spread, se o banco deu os dois; se não, a do BCE guardada com a simulação. |
 | Spread / TAN (variável) | Um tira-se do outro: TAN = Euribor + spread. |
 | Taxa fixa / TAN (fixa e mista) | São o mesmo valor nos anos fixos. |
-| Prestação | Renda constante: `C · i / (1 − (1 + i)^−n)`, com `i` = TAN / 12 e `n` = prazo em meses. |
-| Prestação depois (mista) | A mesma fórmula sobre o capital em dívida no fim dos anos fixos, com Euribor + spread e os meses que faltam. |
+| TAN de um período | A TAN da simulação nos anos fixos (ou em todo o prazo); depois deles, Euribor + spread. |
+| Prestação de um período | Renda constante sobre o capital em dívida no início do período, à TAN do período, nos meses que faltam até ao fim: `C · i / (1 − (1 + i)^−n)`, com `i` = TAN / 12. No 1.º período, `C` é o montante e `n` o prazo. |
+| Desconto na prestação | O do banco; sem ele, montante × pontos / 100 / 12, ao cêntimo. |
 | Imposto do Selo do crédito | 0,6 % do montante (prazo de 5 anos ou mais), pago na escritura. Não se soma se um custo já se chamar "Imposto do selo". O de 4 % sobre os juros não se aplica à habitação própria. |
-| MTIC | Todas as prestações, seguros e outros custos mensais até ao fim, mais os custos na escritura. |
-| TAEG | A taxa anual que iguala os pagamentos mensais ao que se recebe (montante − custos na escritura), com uma casa decimal, como os bancos a mostram. |
+| MTIC | Tudo o que se paga em cada mês até ao fim (prestação − descontos + seguros + outros − o que o banco devolve), mais os custos na escritura. |
+| TAEG | A taxa anual que iguala esses pagamentos mensais ao que se recebe (montante − custos na escritura), com uma casa decimal, como os bancos a mostram. |
+
+**O empréstimo mês a mês** (`monthlyPlan`): para cada mês, a prestação do período, o desconto, o que o banco devolve, os seguros e outros custos, os juros, o capital e o que falta pagar. O que falta pagar segue sempre a prestação calculada de cada período, nunca a já descontada: os descontos não mudam a amortização. A prestação que se paga é a do banco, ou a da app se ele não a deu (ou, sem taxa para a calcular, a do período anterior). É a fonte única do por mês, dos degraus, do MTIC, da TAEG e da previsão. Uma simulação gravada antes dos períodos (ou enviada por um cliente antigo do conector) tem-nos a partir da prestação e da prestação depois (`legacyPeriods`).
 | Comissão de amortização | O máximo da lei (Decreto-Lei 74-A/2017, artigo 23.º): 2 % na taxa fixa e, na variável, 0 % a partir de 2027 (OE 2027, aprovado a 24 nov 2026; os 0,5 % de 2026 deixam de se aplicar). Uma do banco acima disto tem um aviso, mas conta a do banco. |
 
 **Euribor do BCE** (`src/lib/euribor.ts` e `src/lib/euribor-store.ts`):
@@ -280,7 +284,7 @@ Em `src/lib/mortgage.ts` (o que é do banco e o que é calculado), `src/lib/mort
 - Se o BCE não responder, a app segue com o que já tem. Uma simulação gravada sem Euribor vai buscá-la ao histórico quando ele a tiver.
 - Por baixo das simulações, a última média dos três indexantes.
 
-**Avisos**: quando o banco dá um valor que a app também consegue calcular, compara os dois. Tolerâncias: TAN 0,01 pontos; prestação 1 € ou 0,5 %; TAEG 0,2 pontos; MTIC 2 %. O aviso diz o valor da app, com "Usar o valor da app" para esvaziar o campo. Guarda-se na mesma: os números do banco mandam. Com uma FINE real de taxa mista (dez 2026), a app dá as mesmas prestações nas duas fases, o MTIC a 0,01 % e a TAEG 0,1 pontos acima, por isso as tolerâncias ficam. A do MTIC tem margem porque há bancos em que o seguro de vida desce com o capital, e a app conta-o como fixo.
+**Avisos**: quando o banco dá um valor que a app também consegue calcular, compara os dois. Tolerâncias: TAN 0,01 pontos; prestação de cada período e desconto na prestação 0,01 €; TAEG 0,2 pontos; MTIC 2 %. O aviso diz o valor da app, com "Usar o valor da app" para esvaziar o campo. Guarda-se na mesma: os números do banco mandam. Com uma FINE real de taxa mista (dez 2026), a app dá as mesmas prestações nas duas fases, o MTIC a 0,01 % e a TAEG 0,1 pontos acima, por isso as tolerâncias ficam. A do MTIC tem margem porque há bancos em que o seguro de vida desce com o capital, e a app conta-o como fixo.
 
 **Impostos na compra**, na Compra da casa, para habitação própria e permanente no Continente (tabelas de 2026):
 
@@ -294,7 +298,9 @@ Em `src/lib/mortgage.ts` (o que é do banco e o que é calculado), `src/lib/mort
 **Na lista e nas outras contas**
 
 - **Euribor de hoje e +1 ponto** (na página da simulação): a prestação da parte variável com a Euribor do BCE de hoje, para o indexante da simulação, e com mais 1 ponto. Numa mista, sobre o que falta pagar no fim dos anos fixos. Numa taxa fixa: "A prestação não muda com a Euribor."
-- **Por mês**: prestação + seguros + outros mensais. Numa mista, a dos anos fixos.
+- **Por mês**: o do 1.º mês: prestação − descontos + seguros + outros mensais − o que o banco devolve.
+- **Média dos primeiros 5 anos**: a média do que se paga por mês nos primeiros 60 meses (ou em todo o prazo, se for mais curto). É por ela que a lista e o Comparar ordenam e escolhem a melhor (decisão 20).
+- **Degraus**: cada sequência de meses em que o que se paga não muda. A página da simulação mostra-os um a um, com o que entra em cada um; o Comparar mostra a cláusula de saída.
 - **Na escritura** (só na previsão e no conector, decisão 20): resto do preço (preço − sinal − montante, nunca abaixo de zero) + impostos na compra + custos na escritura (com o Imposto do Selo do crédito). Sem o preço da casa, só os custos da simulação.
 - **Total**: o MTIC, do banco ou calculado. As vantagens não lhe mexem: o MTIC é o do banco.
 - **Vantagens na escritura**: o valor das vantagens sai do "Na escritura" (nunca abaixo de zero).
@@ -306,7 +312,7 @@ Em `src/lib/mortgage.ts` (o que é do banco e o que é calculado), `src/lib/mort
 - **Reduzir o prazo**: a prestação fica igual e o empréstimo acaba mais cedo. Mostra quantos meses.
 - **Poupança**: os juros que deixam de se pagar, menos a comissão (comissão × 20 000 € × 1,04 de Imposto do Selo). As taxas ficam as da simulação até ao fim e os seguros não entram.
 
-**Sem as condições**: a soma dos pontos das condições que baixam a taxa, somada à TAN da primeira fase, e a prestação com ela, mais os mesmos seguros e outros custos.
+**Sem as condições**: a soma dos pontos das condições que baixam a taxa, somada à TAN do primeiro período, e a prestação com ela, mais os mesmos seguros e outros custos, com os descontos e o que o banco devolve no 1.º mês.
 - Os valores calculados levam "≈" na lista e no Início.
 
 ## 7. Previsão
@@ -316,7 +322,7 @@ Só a simulação escolhida entra. Sem simulação escolhida, a Previsão e o In
 | O quê | Onde entra | Como aparece |
 |---|---|---|
 | Resto do preço, impostos na compra e custos na escritura, menos o valor das vantagens (primeiro nos custos, depois nos impostos e no resto do preço) | Pagamentos por pagar no marco da escritura, gerados pela app (só os acima de zero, e nenhum depois de passada a escritura) | Na tabela de marcos, no "Total comprometido" e no "Por pagar", com a etiqueta "Do crédito" e ligação para "Com esta simulação", na simulação. Não aparecem em Despesas e não se editam lá: editam-se na simulação e na Compra da casa. Uma despesa já registada para os mesmos custos (escritura, IMT) apaga-se à mão antes de escolher, para não contar a dobrar. |
-| Por mês | Gasto fixo em cada ciclo a partir do ciclo a seguir ao da escritura, até ao fim do prazo; numa mista, cada período com o seu. Igual nos três cenários e em todos os caminhos da simulação | Nota "Inclui a prestação do crédito" no mês a mês e linha "Prestação do crédito" em "Como é calculado", com ligação para a simulação. |
+| Por mês | Gasto fixo em cada ciclo a partir do ciclo a seguir ao da escritura, até ao fim do prazo; cada mês com o seu, do empréstimo mês a mês (períodos, descontos e o que o banco devolve). Igual nos três cenários e em todos os caminhos da simulação | Nota "Inclui a prestação do crédito" no mês a mês e linha "Prestação do crédito" em "Como é calculado", com ligação para a simulação. |
 | "Com esta simulação" | `computeForecast` e `simulate` corridos só para a simulação aberta | Cartão da simulação ([secção 4.3](#43-simulação)). Medido em local: a página abre em menos de 1 s com a previsão, sem cache. |
 
 O código está em `src/lib/mortgage-forecast.ts` (`loanPlan`, `planFor`, `loanNotice`), com testes em `test/mortgage-forecast.test.ts`. A previsão recebe o por mês numa entrada própria (`loan`), à parte das despesas da casa e dos gastos do dia a dia. Com uma simulação escolhida mas sem data da escritura, a previsão não conta com ela e mostra: "Sem data da escritura, a previsão ainda não conta com o crédito escolhido."
@@ -336,11 +342,13 @@ Um servidor MCP remoto na própria app, que se adiciona como conector personaliz
 
 | Ferramenta | Entrada | Saída |
 |---|---|---|
-| `list_mortgage_simulations` | nada | Simulações com banco, origem, estado e valores principais (com os que a app calculou marcados), quantos ficheiros têm e se têm o texto do documento, pela ordem da lista (por banco); compra da casa. |
-| `get_mortgage_simulation` | `id` | Todos os campos de uma simulação, como o `add_mortgage_simulation` os recebe, as frases de origem, o por mês, o na escritura, `differs`, `calculated`, quando o Claude a alterou, o texto do documento (`documentText`) e os ficheiros (`documents`: id, nome, tipo, tamanho, dia e link). |
+| `list_mortgage_simulations` | nada | Simulações com banco, origem, estado e valores principais (com os que a app calculou marcados), o por mês do 1.º mês, a média dos primeiros 5 anos, se há degraus (`hasSteps`) ou campanhas (`hasCampaigns`) e a cláusula de saída, quantos ficheiros têm e se têm o texto do documento, pela ordem da lista (por banco); compra da casa. |
+| `get_mortgage_simulation` | `id` | Todos os campos de uma simulação, como o `add_mortgage_simulation` os recebe, as frases de origem, o por mês, a média dos primeiros 5 anos, os degraus (`steps`), o na escritura, `differs` (com a prestação de cada período, `installmentPeriods.N.amount`), `calculated`, quando o Claude a alterou, o texto do documento (`documentText`) e os ficheiros (`documents`: id, nome, tipo, tamanho, dia e link). |
 | `get_mortgage_simulation_document` | `id` e `documentId` | Um ficheiro da simulação: um print como imagem; um PDF (ou uma imagem acima de 3 MB) só com o link e o pedido para o anexar à conversa. |
 | `add_mortgage_simulation` | Os campos da [secção 9](#9-dados) com o prazo em meses, as condições com tipo, as vantagens, as comissões de amortização, a origem, o texto do documento (`documentText`) e `sources` com a frase de origem de cada um | Passa pela mesma validação do formulário (os números vão como se fossem escritos, com vírgula) e grava «Por rever», `source` = `claude`, sem autor. Devolve o link para rever, os valores do banco que as contas da app não confirmam (`differs`) e o que a app calculou. Com erros, não grava e devolve-os. |
-| `update_mortgage_simulation` | `id` e só os campos a mudar: um campo que fica de fora não muda, `null` esvazia-o, uma lista substitui a lista toda; `bank`, `amount`, `termMonths` e `rateType` mudam-se mas não se esvaziam | Junta a alteração à simulação gravada e passa pela validação do formulário. Grava sem mudar o estado, com `updatedBy` vazio e `claudeEditedAt`; um campo que muda perde a frase de origem antiga, e uma frase nova substitui-a. O `documentText` enviado substitui o gravado (`null` apaga-o). A origem fica com a grafia já usada. Só grava se ninguém gravou a simulação desde que foi lida (como o formulário). Devolve os campos que mudaram (`changed`), `differs` e `calculated`; na escolhida, diz que a previsão já usa a alteração. Sem nada a mudar, não grava. |
+| `update_mortgage_simulation` | `id` e só os campos a mudar: um campo que fica de fora não muda, `null` esvazia-o, uma lista substitui a lista toda; `bank`, `amount`, `termMonths` e `rateType` mudam-se mas não se esvaziam | Junta a alteração à simulação gravada e passa pela validação do formulário. Grava sem mudar o estado, com `updatedBy` vazio e `claudeEditedAt`; um campo que muda perde a frase de origem antiga, e uma frase nova substitui-a. O `documentText` enviado substitui o gravado (`null` apaga-o). A origem fica com a grafia já usada. Só grava se ninguém gravou a simulação desde que foi lida (como o formulário). Devolve os campos que mudaram (`changed`), `differs` e `calculated`; na escolhida, diz que a previsão já usa a alteração. Sem nada a mudar, não grava. Mudar `installment`, `installmentAfter`, `fixedYears`, `termMonths` ou `rateType` sem `installmentPeriods` refaz os períodos a partir dos campos antigos, como a migração 0016, se os gravados forem só esses; numa simulação com períodos próprios, recusa, para nenhum se perder. |
+
+**Períodos e campanhas no conector**: `installmentPeriods`, `installmentDiscounts`, `monthlyCredits` e `clawback`, com frases de origem por campo e por linha (`installmentPeriods.1`). As descrições das ferramentas dizem que o "spread zero 2 anos" é um desconto na prestação com `rateDiscount`, nunca um período com uma taxa mais baixa. Um cliente que mande só `installment` (e `installmentAfter` e `fixedYears`) continua a funcionar: os campos passam a períodos.
 
 Não há ferramentas para escolher ou apagar. No claude.ai, `add_mortgage_simulation` e `update_mortgage_simulation` pedem aprovação antes de cada uso.
 
@@ -372,7 +380,11 @@ Migração nova, gerada com `npm run db:generate`.
 | `indexValue`, `spread`, `fixedRate`, `tan`, `taeg` | numeric(6,3) | Percentagens. `indexValue` é a Euribor que o banco diz ter usado. |
 | `referenceEuribor` | numeric(6,3) | A do BCE para o indexante, no mês anterior a `receivedOn`. Nula na fixa ou se o BCE não respondeu. |
 | `fixedYears` | integer | Só na mista. |
-| `installment`, `installmentAfter` | numeric(12,2) | Opcionais: sem valor, são calculadas. `installmentAfter` só na mista. |
+| `installment`, `installmentAfter` | numeric(12,2) | Já não se leem: a app escreve-as a partir dos períodos (a prestação do 1.º e, na mista, a do 1.º variável), para a versão de antes dos períodos, que ainda as lia durante o deploy. Saem numa migração seguinte. |
+| `installmentPeriods` | jsonb `{ fromMonth, toMonth, rate, amount, label? }[]` | A prestação por períodos, do mês 1 ao fim do prazo. `rate` e `amount` nulos: calculados. Vazia: a partir de `installment`, `installmentAfter` e `fixedYears` (uma linha gravada pela versão anterior). A migração 0016 converteu as que havia, com `rate` nulo, para a app continuar a calculá-la como antes. |
+| `installmentDiscounts` | jsonb `{ fromMonth, toMonth, amount, rateDiscount, label }[]` | Descontos na prestação. `amount` nulo: montante × `rateDiscount` / 100 / 12. |
+| `monthlyCredits` | jsonb `{ fromMonth, toMonth, amount, label }[]` | O que o banco devolve na conta por mês. |
+| `clawback` | jsonb `{ untilMonth, description }`, ou nula | A cláusula de saída. |
 | `insuranceMonthly`, `otherMonthly` | numeric(12,2) | |
 | `mtic` | numeric(14,2) | |
 | `upfrontCosts` | jsonb `{ name, amount }[]` | |

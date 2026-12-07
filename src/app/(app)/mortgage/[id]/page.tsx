@@ -18,26 +18,28 @@ import { getAccounts, getOffer, getSettings, getTrend, listOfferDocuments, listP
 import { euriborOn } from "@/lib/euribor";
 import { ensureEuribor } from "@/lib/euribor-store";
 import { computeForecast } from "@/lib/forecast";
-import { fieldNumber, formatEuros, formatNumber, formatPercent, longMonth, monthYear, shortDate, statusText } from "@/lib/format";
+import { fieldNumber, formatEuros, formatPercent, longMonth, monthYear, shortDate, statusText } from "@/lib/format";
 import { dayOf } from "@/lib/months";
 import {
+  FIRST_YEARS,
   installmentWithEuribor,
   isExpired,
   offerEuribor,
-  offerPhases,
   perMonth,
   PREPAYMENT_EXAMPLE,
   prepaymentExamples,
   rateLine,
   resolveOffer,
   withoutConditions,
-  type Phase,
+  type ResolvedPeriod,
 } from "@/lib/mortgage";
+import { planSteps, type PlanStep } from "@/lib/mortgage-plan";
 import type { OfferCondition } from "@/lib/domain";
 import { planFor } from "@/lib/mortgage-forecast";
 import { simulate } from "@/lib/simulate";
 import { cn } from "@/lib/utils";
 import { KeyFigure, Line } from "@/components/figures";
+import { WarningText } from "@/components/offer-marks";
 import { Timeline, TimelineItem } from "@/components/timeline";
 import { requireUser } from "@/lib/auth";
 import { ChooseOffer } from "./choose-offer";
@@ -48,7 +50,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /** "Anos 1 a 3", or "Meses 1 a 30" when a stretch doesn't start and end on whole years. */
-function phaseLabel(t: Messages, p: Phase): string {
+function phaseLabel(t: Messages, p: { from: number; to: number }): string {
   const whole = (p.from - 1) % 12 === 0 && p.to % 12 === 0;
   return whole ? t.mortgage.yearsRange((p.from - 1) / 12 + 1, p.to / 12) : t.mortgage.monthsRange(p.from, p.to);
 }
@@ -87,9 +89,10 @@ export default async function OfferPage({ params }: PageProps<"/mortgage/[id]">)
 
   const r = resolveOffer(o, offerEuribor(o, history));
   const approx = (calculated: boolean) => (calculated ? m.approx : "");
-  const phases = offerPhases(o, r);
-  const monthly = perMonth(r.installment.value, o);
-  const years = (n: number) => m.years(formatNumber(t, n));
+  // The stretches in which what is paid doesn't change, each in its period of the rate.
+  const steps = planSteps(r.plan).map((s) => ({ ...s, period: r.periods.find((p) => p.from <= s.from && s.from <= p.to)! }));
+  const monthly = r.perMonth;
+  const firstVariable = steps.find((s) => s.period.kind === "variable");
   const expired = isExpired(o, today);
 
   // Today's Euribor for the simulation's index, and the installment with it and with one point more.
@@ -98,10 +101,15 @@ export default async function OfferPage({ params }: PageProps<"/mortgage/[id]">)
   const offerIndex = r.indexValue.value;
   const showNow = now != null && (offerIndex == null || Math.abs(now.value - offerIndex) >= 0.0005);
   const base = now?.value ?? offerIndex;
+  // As the variable stretch they are shown under: with what is taken off it and paid back then.
+  const withEuribor = (euribor: number) => {
+    const n = perMonth(installmentWithEuribor(o, r, euribor), o);
+    return n == null ? null : Math.round((n - (firstVariable?.discount ?? 0) - (firstVariable?.credit ?? 0)) * 100) / 100;
+  };
   const scenarios = variable
     ? [
-        now && showNow ? { label: m.todayEuribor(formatPercent(t, now.value)), monthly: perMonth(installmentWithEuribor(o, r, now.value), o) } : null,
-        base != null ? { label: now ? m.plusOnePoint : m.plusOnePointFromOffer, monthly: perMonth(installmentWithEuribor(o, r, base + 1), o) } : null,
+        now && showNow ? { label: m.todayEuribor(formatPercent(t, now.value)), monthly: withEuribor(now.value) } : null,
+        base != null ? { label: now ? m.plusOnePoint : m.plusOnePointFromOffer, monthly: withEuribor(base + 1) } : null,
       ].filter((s): s is { label: string; monthly: number } => s != null && s.monthly != null)
     : [];
 
@@ -131,13 +139,18 @@ export default async function OfferPage({ params }: PageProps<"/mortgage/[id]">)
     return { status: statusText(t, fc.summary, fc, simulate(fc, trend)), enters };
   })();
 
-  const firstPhase = phases.length > 1 ? phases[0] : null;
-  const heroLabel = firstPhase ? m.perMonthFirst(years((firstPhase.to - firstPhase.from + 1) / 12)) : m.perMonthLabel;
+  const firstStep = steps.length > 1 ? steps[0] : null;
+  const heroLabel = firstStep ? m.perMonthFirst(m.duration(firstStep.to - firstStep.from + 1)) : m.perMonthLabel;
   const parts = [
-    { label: m.installmentShort, v: r.installment.value },
+    { label: m.installmentShort, v: r.plan[0]?.paid ?? r.installment.value },
     { label: m.insurance, v: o.insuranceMonthly },
     { label: m.otherShort, v: o.otherMonthly },
   ].filter((p) => p.v != null && p.v > 0);
+  const paidBack = r.plan[0]?.credit ?? 0;
+  const rateText = (p: ResolvedPeriod) =>
+    p.kind === "fixed"
+      ? m.fixedRateText(formatPercent(t, p.rate.value))
+      : `${m.variableRateText(formatPercent(t, r.indexValue.value), formatPercent(t, r.spread.value))} = ${formatPercent(t, p.rate.value)}`;
   const mtic = r.mtic.value;
   const costOfCredit = mtic != null && mtic > o.amount ? mtic - o.amount : null;
   const share = settings.housePrice ? Math.round((o.amount / settings.housePrice) * 100) : null;
@@ -206,9 +219,17 @@ export default async function OfferPage({ params }: PageProps<"/mortgage/[id]">)
             {approx(r.installment.calculated)}
             <Amount v={monthly} whole />
           </p>
-          {parts.length > 1 && (
+          {(parts.length > 1 || paidBack > 0) && (
             <p className="text-ink-muted text-sm">
-              {parts.map((p) => `${p.label} ${formatEuros(t, p.v, { whole: true })}`).join(" · ")}
+              {[...parts.map((p) => `${p.label} ${formatEuros(t, p.v, { whole: true })}`), ...(paidBack > 0 ? [m.creditLine(formatEuros(t, paidBack, { whole: true }))] : [])].join(" · ")}
+            </p>
+          )}
+          {/* What the list goes by, when it isn't the first month's. */}
+          {r.average != null && monthly != null && Math.round(r.average) !== Math.round(monthly) && (
+            <p className="text-ink-muted text-sm">
+              {m.firstYearsAverage(FIRST_YEARS)} · {approx(r.installment.calculated)}
+              {formatEuros(t, r.average, { whole: true })}
+              {m.perMonth}
             </p>
           )}
         </div>
@@ -261,31 +282,28 @@ export default async function OfferPage({ params }: PageProps<"/mortgage/[id]">)
         >
           <Card className="p-4">
             <Timeline>
-              {/* The stretches of the rate: dark for the fixed one, lighter for the variable one. */}
-              {phases.map((p) => (
-                <TimelineItem key={p.from} dot={p.kind === "fixed" ? "dark" : "light"}>
+              {/* Each stretch in which what is paid doesn't change: dark in the fixed rate, lighter in the variable one. */}
+              {steps.map((s) => (
+                <TimelineItem key={s.from} dot={s.period.kind === "fixed" ? "dark" : "light"}>
                   <div className="flex items-baseline justify-between gap-3">
-                    <span className="font-medium">{phaseLabel(t, p)}</span>
+                    <span className="font-medium">{phaseLabel(t, s)}</span>
                     <span className="text-ink-muted text-sm whitespace-nowrap">
                       <span className="text-ink text-base font-semibold">
-                        {approx(p.installment.calculated)}
-                        <Amount v={perMonth(p.installment.value, o)} whole />
+                        {approx(s.period.installment.calculated)}
+                        <Amount v={s.total} whole />
                       </span>
                       {m.perMonth}
                     </span>
                   </div>
-                  <span className="text-ink-muted text-sm">
-                    {p.kind === "fixed"
-                      ? m.fixedRateText(formatPercent(t, p.rate))
-                      : `${m.variableRateText(formatPercent(t, r.indexValue.value), formatPercent(t, r.spread.value))} = ${formatPercent(t, p.rate)}`}
-                  </span>
-                  {p.kind === "variable" && scenarios.length > 0 && (
+                  <span className="text-ink-muted text-sm">{[s.period.label, rateText(s.period)].filter(Boolean).join(" · ")}</span>
+                  {(s.discount > 0 || s.credit > 0) && <StepParts t={t} s={s} calculated={s.period.installment.calculated} />}
+                  {s === firstVariable && scenarios.length > 0 && (
                     <dl className="bg-surface-muted/60 mt-2 grid gap-1.5 rounded-md px-3 py-2 text-sm">
-                      {scenarios.map((s) => (
-                        <Line key={s.label} label={s.label}>
+                      {scenarios.map((x) => (
+                        <Line key={x.label} label={x.label}>
                           <span className="font-medium">
                             {m.approx}
-                            <Amount v={s.monthly} whole />
+                            <Amount v={x.monthly} whole />
                           </span>
                         </Line>
                       ))}
@@ -295,6 +313,8 @@ export default async function OfferPage({ params }: PageProps<"/mortgage/[id]">)
               ))}
             </Timeline>
             {!variable &&<p className="text-ink-muted mt-2 text-sm">{m.noEuriborEffect}</p>}
+            {r.discounts.length > 0 && <p className="text-ink-muted mt-2 text-sm">{m.paymentStepsHelp}</p>}
+            {o.clawback && <WarningText className="mt-3 items-start">{m.clawbackWarning(o.clawback.untilMonth, o.clawback.description)}</WarningText>}
           </Card>
         </Section>
 
@@ -527,6 +547,24 @@ function Swatch({ className, children }: { className: string; children: React.Re
     <span className="flex items-center gap-1.5">
       <span className={cn("size-2.5 shrink-0 rounded-sm", className)} aria-hidden />
       {children}
+    </span>
+  );
+}
+
+/** What a stretch's total is made of, when the bank takes something off it or pays something back. */
+function StepParts({ t, s, calculated }: { t: Messages; s: PlanStep; calculated: boolean }) {
+  const m = t.mortgage;
+  const euros = (v: number) => formatEuros(t, v);
+  return (
+    <span className="text-ink-muted text-sm">
+      {[
+        `${m.installmentLine(`${calculated ? m.approx : ""}${euros(s.installment)}`)}`,
+        s.discount > 0 && m.discountLine(euros(s.discount)),
+        s.extras > 0 && m.extrasLine(euros(s.extras)),
+        s.credit > 0 && m.creditLine(euros(s.credit)),
+      ]
+        .filter(Boolean)
+        .join(" · ")}
     </span>
   );
 }

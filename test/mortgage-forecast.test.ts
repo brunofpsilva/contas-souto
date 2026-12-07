@@ -78,6 +78,17 @@ describe("loanPlan", () => {
     expect(p.monthly[12]).toEqual({ month: "2028-02", amount: after });
   });
 
+  test("each month with its campaign: a discount for a year, money paid back for two", () => {
+    const o = offer({
+      installmentDiscounts: [{ fromMonth: 1, toMonth: 12, amount: 100, rateDiscount: null, label: "Campanha" }],
+      monthlyCredits: [{ fromMonth: 1, toMonth: 24, amount: 40, label: "Seguro de vida" }],
+    });
+    const p = plan(o);
+    expect(p.monthly[0]).toEqual({ month: "2027-02", amount: 603 });
+    expect(p.monthly[12]).toEqual({ month: "2028-02", amount: 703 });
+    expect(p.monthly[24]).toEqual({ month: "2029-02", amount: 743 });
+  });
+
   test("a stretch the app can't work out keeps the first one's", () => {
     // Mixed without the spread: no rate after the fixed years.
     const o = offer({ rateType: "mixed", fixedYears: 1, fixedRate: 2.6, tan: 2.6, installment: 650 });

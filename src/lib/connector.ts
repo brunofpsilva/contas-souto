@@ -12,14 +12,16 @@ import {
   NOTE_MAX,
   OFFER_ROWS_MAX,
   ORIGIN_MAX,
+  PERIOD_LABEL_MAX,
   PERK_MAX,
+  RATE_DISCOUNT_MAX,
   RATE_INCREASE_MAX,
   RATE_INDEXES,
   RATE_TYPES,
   TERM_MAX,
 } from "./domain";
 import { dayOf } from "./months";
-import type { ResolvedOffer } from "./mortgage";
+import { legacyPeriods, type Figure, type ResolvedOffer } from "./mortgage";
 import { EMPTY_OFFER, type OfferData, type OfferValues } from "./offer-validation";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -39,6 +41,8 @@ export function plainText(s: string): string {
 
 const euros = (what: string) => z.number().nonnegative().max(1e10).nullish().describe(`${what} In euros.`);
 const percent = (what: string, max = 30) => z.number().min(-5).max(max).nullish().describe(`${what} In percent: 2.6 means 2.6 %.`);
+const month = (what: string) => z.number().int().min(1).max(TERM_MAX).describe(`${what} Months count from 1, the first installment.`);
+const label = (what: string) => z.string().trim().max(PERIOD_LABEL_MAX).describe(what);
 
 /** What `add_mortgage_simulation` receives. Null and missing are the same: not in the document. */
 export const offerInputSchema = z.object({
@@ -65,8 +69,69 @@ export const offerInputSchema = z.object({
   fixedYears: z.number().int().min(1).max(60).nullish().describe("Mixed: how many years at the fixed rate."),
   tan: percent("TAN (on a mixed rate, the one of the fixed years)."),
   taeg: percent("TAEG."),
-  installment: euros("Monthly installment (\"Prestação\"), without insurance; on a mixed rate, the one of the fixed years."),
-  installmentAfter: euros("Mixed: the installment after the fixed years, if the document gives it."),
+  installment: euros(
+    "The old way to give the installment, still taken: the monthly installment (\"Prestação\") without insurance; on a mixed rate, the one of the fixed years. " +
+      "Send installmentPeriods instead; sent without them, it becomes the first period.",
+  ),
+  installmentAfter: euros("The old way, still taken: on a mixed rate, the installment after the fixed years. Send installmentPeriods instead."),
+  installmentPeriods: z
+    .array(
+      z.object({
+        fromMonth: month("First month of the period."),
+        toMonth: month("Last month of the period, included."),
+        rate: percent("The TAN of the period, if the document gives it (on a mixed rate: the fixed rate, then Euribor + spread). Left out, the app works it out."),
+        amount: euros("The contractual installment of the period, without insurance and before any campaign, as the document gives it. Left out, the app works it out."),
+        label: label("What the document calls the period (\"Período de taxa fixa\"), if anything.").nullish(),
+      }),
+    )
+    .max(OFFER_ROWS_MAX)
+    .nullish()
+    .describe(
+      "The installment as the bank's schedule gives it, period by period, in order, from month 1 to termMonths without gaps or overlaps. " +
+        "A fixed or variable rate has one period; a mixed rate at least two (the fixed years, then the variable rate). " +
+        "A new period only when the installment itself changes because the rate changes. A campaign that lowers what is paid for a while is NOT a period: " +
+        "\"spread zero for 2 years\" is installmentDiscounts with rateDiscount = the spread, not a period at a lower rate.",
+    ),
+  installmentDiscounts: z
+    .array(
+      z.object({
+        fromMonth: month("First month of the campaign."),
+        toMonth: month("Last month of the campaign, included."),
+        amount: euros("What the campaign takes off each installment, if the document gives it."),
+        rateDiscount: z
+          .number()
+          .positive()
+          .max(RATE_DISCOUNT_MAX)
+          .nullish()
+          .describe("Points off the rate the bank takes on (0.65 for \"spread zero\" with a 0,65 % spread). Left without amount, the app takes loan amount × points / 100 / 12 a month."),
+        label: label("The campaign's name, as the document says it.").min(1),
+      }),
+    )
+    .max(OFFER_ROWS_MAX)
+    .nullish()
+    .describe(
+      "Campaigns that lower what is paid each month without changing what is still owed (the bank takes the interest on): spread zero, a lower installment for some months. " +
+        "Each needs amount or rateDiscount.",
+    ),
+  monthlyCredits: z
+    .array(
+      z.object({
+        fromMonth: month("First month."),
+        toMonth: month("Last month, included."),
+        amount: z.number().positive().max(1e9).describe("What the bank pays back each month, in euros."),
+        label: label("What it is, as the document says it (\"Seguro de vida pago pelo banco\").").min(1),
+      }),
+    )
+    .max(OFFER_ROWS_MAX)
+    .nullish()
+    .describe("Money the bank pays back into the account every month, such as the life insurance's premium for the first years. Keep insuranceMonthly as the premium paid."),
+  clawback: z
+    .object({
+      untilMonth: month("Last month in which paying off or moving the loan makes the bank take the campaigns back."),
+      description: label("The clause, in one sentence.").min(1),
+    })
+    .nullish()
+    .describe("When the bank takes the campaigns back if the loan is paid off in full or moved to another bank before a date."),
   insuranceMonthly: euros("Required insurance per month (life and home), as the document gives it."),
   otherMonthly: euros("Other required monthly costs (account fee, bundled products)."),
   mtic: euros("MTIC: everything the borrower pays over the loan."),
@@ -192,6 +257,23 @@ export function toOfferValues(input: OfferInput): OfferValues {
     taeg: typed(input.taeg),
     installment: typed(input.installment),
     installmentAfter: typed(input.installmentAfter),
+    periods: (input.installmentPeriods ?? []).map((p) => ({
+      from: String(p.fromMonth),
+      to: String(p.toMonth),
+      rate: typed(p.rate),
+      amount: typed(p.amount),
+      label: plainText(p.label ?? ""),
+    })),
+    discounts: (input.installmentDiscounts ?? []).map((d) => ({
+      from: String(d.fromMonth),
+      to: String(d.toMonth),
+      amount: typed(d.amount),
+      rateDiscount: typed(d.rateDiscount),
+      label: plainText(d.label),
+    })),
+    credits: (input.monthlyCredits ?? []).map((c) => ({ from: String(c.fromMonth), to: String(c.toMonth), amount: typed(c.amount), label: plainText(c.label) })),
+    clawbackUntil: input.clawback ? String(input.clawback.untilMonth) : "",
+    clawbackText: plainText(input.clawback?.description ?? ""),
     insuranceMonthly: typed(input.insuranceMonthly),
     otherMonthly: typed(input.otherMonthly),
     mtic: typed(input.mtic),
@@ -231,6 +313,11 @@ export function savedAsInput(o: MortgageOffer): OfferInput {
     taeg: o.taeg,
     installment: o.installment,
     installmentAfter: o.installmentAfter,
+    // A row saved before the periods (by the version live then) has them in the two fields above.
+    installmentPeriods: o.installmentPeriods.length ? o.installmentPeriods : legacyPeriods(o),
+    installmentDiscounts: o.installmentDiscounts,
+    monthlyCredits: o.monthlyCredits,
+    clawback: o.clawback,
     insuranceMonthly: o.insuranceMonthly,
     otherMonthly: o.otherMonthly,
     mtic: o.mtic,
@@ -261,6 +348,10 @@ const SOURCE_FIELDS: Record<string, string> = {
   taeg: "taeg",
   installment: "installment",
   installmentAfter: "installmentAfter",
+  installmentPeriods: "periods",
+  installmentDiscounts: "discounts",
+  monthlyCredits: "credits",
+  clawback: "clawback",
   insuranceMonthly: "insuranceMonthly",
   otherMonthly: "otherMonthly",
   mtic: "mtic",
@@ -274,6 +365,17 @@ const SOURCE_FIELDS: Record<string, string> = {
 /** The form fields a source can be shown under. */
 export const SOURCE_KEYS = [...new Set(Object.values(SOURCE_FIELDS))];
 
+/** The lists whose rows can each have a source too: "installmentPeriods.0" is shown under "periods.0". */
+const ROW_SOURCES = ["installmentPeriods", "installmentDiscounts", "monthlyCredits"] as const;
+
+/** The form's name for a source's key (a field, or a row of a list), or undefined when it is neither. */
+function sourceField(key: string): string | undefined {
+  // Own keys only: "constructor" or "toString" are not fields.
+  if (Object.hasOwn(SOURCE_FIELDS, key)) return SOURCE_FIELDS[key];
+  const row = /^(\w+)\.(\d{1,2})$/.exec(key);
+  return row && (ROW_SOURCES as readonly string[]).includes(row[1]) && Number(row[2]) < OFFER_ROWS_MAX ? `${SOURCE_FIELDS[row[1]]}.${Number(row[2])}` : undefined;
+}
+
 /**
  * The sources worth keeping, by the form's field names: only known fields, one line each, at most
  * SOURCE_MAX characters. Null when none is left.
@@ -281,31 +383,50 @@ export const SOURCE_KEYS = [...new Set(Object.values(SOURCE_FIELDS))];
 export function cleanSources(sources: Record<string, string> | null | undefined): Record<string, string> | null {
   const kept: Record<string, string> = {};
   for (const [key, text] of Object.entries(sources ?? {})) {
-    // Own keys only: "constructor" or "toString" are not fields.
-    const field = Object.hasOwn(SOURCE_FIELDS, key) ? SOURCE_FIELDS[key] : undefined;
+    const field = sourceField(key);
     const line = typeof text === "string" ? plainText(text).trim().replace(/\s+/g, " ") : "";
     if (field && line) kept[field] = line.length > SOURCE_MAX ? `${line.slice(0, SOURCE_MAX - 1)}…` : line;
   }
   return Object.keys(kept).length ? kept : null;
 }
 
+/** The old fields the periods are made from, when a change sends them without the periods. */
+const PERIOD_FIELDS = ["installment", "installmentAfter", "fixedYears", "termMonths", "rateType"] as const;
+
+/** A change to a simulation with periods of their own that sends only the old fields: they would be lost. */
+export const OWN_PERIODS =
+  "This simulation has installment periods of their own: send installmentPeriods (every period it should keep) with this change.";
+
 /**
  * A change sent by Claude on top of the saved simulation: the fields sent replace the saved ones
- * (null empties them), the others stay. A field whose value changes loses its old source, which no
- * longer says where the value came from; a new source replaces the old one.
+ * (null empties them), the others stay. A field whose value changes loses its old source (and its
+ * rows' ones), which no longer says where the value came from; a new source replaces the old one.
+ * A change to the old installment fields (or to the term, the rate type, the fixed years) without
+ * `installmentPeriods` makes the periods again from them, as the migration did, when the saved ones
+ * are just those; on periods of their own it is refused (`error`), so none is lost.
  */
 export function mergeUpdate(
   saved: MortgageOffer,
   update: OfferUpdate,
-): { input: OfferInput; sources: Record<string, string> | null } {
-  const input: Record<string, unknown> = { ...savedAsInput(saved) };
+): { input: OfferInput; sources: Record<string, string> | null; error?: string } {
+  const before = savedAsInput(saved);
+  const input: Record<string, unknown> = { ...before };
   const sources: Record<string, string> = { ...(saved.sources ?? {}) };
+  const forget = (field: string) => {
+    for (const k of Object.keys(sources)) if (k === field || k.startsWith(`${field}.`)) delete sources[k];
+  };
   for (const [key, value] of Object.entries(update)) {
     // The tool's fields only (the schema already drops anything else): not the id, not the sources.
     const field = Object.hasOwn(SOURCE_FIELDS, key) || key === "note";
     if (value === undefined || !field) continue;
-    if (Object.hasOwn(SOURCE_FIELDS, key) && !sameValue(input[key], value)) delete sources[SOURCE_FIELDS[key]];
+    if (Object.hasOwn(SOURCE_FIELDS, key) && !sameValue(input[key], value)) forget(SOURCE_FIELDS[key]);
     input[key] = value;
+  }
+  const oldFields = PERIOD_FIELDS.some((k) => update[k] !== undefined && !sameValue(before[k], update[k]));
+  if (update.installmentPeriods === undefined && oldFields) {
+    if (!sameValue(before.installmentPeriods, legacyPeriods(saved))) return { input: before, sources: saved.sources, error: OWN_PERIODS };
+    input.installmentPeriods = null;
+    forget(SOURCE_FIELDS.installmentPeriods);
   }
   Object.assign(sources, cleanSources(update.sources));
   return { input: input as OfferInput, sources: Object.keys(sources).length ? sources : null };
@@ -339,7 +460,7 @@ export function changedFields(before: OfferInput, after: OfferData): string[] {
   return (Object.keys(after) as (keyof OfferData)[]).filter((k) => stable(before[k]) !== stable(after[k]));
 }
 
-const FIGURES = ["indexValue", "spread", "fixedRate", "tan", "installment", "installmentAfter", "taeg", "mtic", "earlyRepaymentFixed", "earlyRepaymentVariable"] as const;
+const FIGURES = ["indexValue", "spread", "fixedRate", "tan", "taeg", "mtic", "earlyRepaymentFixed", "earlyRepaymentVariable"] as const;
 
 /**
  * What the app's maths says about the bank's figures: where they differ beyond the tolerance
@@ -350,8 +471,17 @@ export function offerChecks(r: ResolvedOffer): {
   differs: { field: string; bank: number; app: number }[];
   calculated: { field: string; value: number }[];
 } {
-  const differs = FIGURES.flatMap((k) => (r[k].expected != null && r[k].value != null ? [{ field: k, bank: r[k].value!, app: r[k].expected! }] : []));
-  const calculated: { field: string; value: number }[] = FIGURES.flatMap((k) => (r[k].calculated && r[k].value != null ? [{ field: k, value: r[k].value! }] : []));
+  // The figures, then each period's rate and installment and each campaign's amount, by the tools' names.
+  const figures: [string, Figure][] = [
+    ...FIGURES.map((k): [string, Figure] => [k, r[k]]),
+    ...r.periods.flatMap((p, i): [string, Figure][] => [
+      [`installmentPeriods.${i}.rate`, p.rate],
+      [`installmentPeriods.${i}.amount`, p.installment],
+    ]),
+    ...r.discounts.map((d, i): [string, Figure] => [`installmentDiscounts.${i}.amount`, d.amount]),
+  ];
+  const differs = figures.flatMap(([field, f]) => (f.expected != null && f.value != null ? [{ field, bank: f.value, app: f.expected }] : []));
+  const calculated: { field: string; value: number }[] = figures.flatMap(([field, f]) => (f.calculated && f.value != null ? [{ field, value: f.value }] : []));
   if (r.loanStampDuty != null) calculated.push({ field: "loanStampDuty", value: r.loanStampDuty });
   return { differs, calculated };
 }

@@ -9,6 +9,7 @@ import { getOffer, listBanks, listOrigins, userNames } from "@/lib/data";
 import { getEuriborHistory } from "@/lib/euribor-store";
 import { toInputAmount } from "@/lib/format";
 import { dayOf } from "@/lib/months";
+import { periodsOf } from "@/lib/mortgage";
 import { originSuggestions, type OfferValues } from "@/lib/offer-validation";
 import { DeleteOffer } from "./delete-offer";
 import { requireUser } from "@/lib/auth";
@@ -49,6 +50,11 @@ function toValues(t: Messages, o: MortgageOffer): OfferValues {
     costs: o.upfrontCosts.map((c) => ({ name: c.name, amount: toInputAmount(t, c.amount) })),
     conditions: o.conditions.map((c) => ({ kind: c.kind, detail: c.detail, required: c.required ? "loan" : "rate", rateIncrease: text(c.rateIncrease) })),
     perks: o.perks.map((p) => ({ text: p.text, atDeed: text(p.atDeed) })),
+    periods: periodsOf(o).map((p) => ({ from: String(p.fromMonth), to: String(p.toMonth), rate: text(p.rate), amount: text(p.amount), label: p.label ?? "" })),
+    discounts: o.installmentDiscounts.map((d) => ({ from: String(d.fromMonth), to: String(d.toMonth), amount: text(d.amount), rateDiscount: text(d.rateDiscount), label: d.label })),
+    credits: o.monthlyCredits.map((c) => ({ from: String(c.fromMonth), to: String(c.toMonth), amount: text(c.amount), label: c.label })),
+    clawbackUntil: o.clawback ? String(o.clawback.untilMonth) : "",
+    clawbackText: o.clawback?.description ?? "",
   };
 }
 

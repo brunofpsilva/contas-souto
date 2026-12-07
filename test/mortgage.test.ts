@@ -363,9 +363,12 @@ describe("resolveOffer", () => {
     expect(r.tan).toEqual({ value: 3.5, calculated: false, expected: 3.3 });
     // The installment is checked against the bank's own TAN.
     expect(r.installment).toEqual({ value: 812.4, calculated: false, expected: annuity(180000, 3.5, 420) });
-    const close = resolveOffer(figures({ indexValue: 2.45, spread: 0.85, installment: 724, insuranceMonthly: 30, taeg: 3.8 }), null);
-    expect(close.installment).toEqual({ value: 724, calculated: false });
+    // The installment is checked to the cent; the APRC within 0,2 points.
+    const close = resolveOffer(figures({ indexValue: 2.45, spread: 0.85, installment: 723.23, insuranceMonthly: 30, taeg: 3.8 }), null);
+    expect(close.installment).toEqual({ value: 723.23, calculated: false });
     expect(close.taeg).toEqual({ value: 3.8, calculated: false });
+    const off = resolveOffer(figures({ indexValue: 2.45, spread: 0.85, installment: 724 }), null);
+    expect(off.installment).toEqual({ value: 724, calculated: false, expected: 723.22 });
   });
 
   test("fixed: the TAN and the fixed rate stand for each other", () => {

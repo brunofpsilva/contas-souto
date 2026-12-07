@@ -77,6 +77,11 @@ const SAVED: MortgageOffer = {
   conditions: [{ kind: "salary", detail: "", required: false, rateIncrease: 0.2 }],
   legacyConditions: [],
   perks: [],
+  // Saved by the version before the periods: they come from the two installment fields.
+  installmentPeriods: [],
+  installmentDiscounts: [],
+  monthlyCredits: [],
+  clawback: null,
   earlyRepaymentFixed: null,
   earlyRepaymentVariable: null,
   sources: { spread: "Spread: 0,65%", mtic: "MTIC: 420 000 €", term: "Prazo: 40 anos" },

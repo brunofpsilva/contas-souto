@@ -24,7 +24,8 @@ import {
 } from "./connector";
 import { countOfferDocuments, getOffer, getOfferDocument, getSettings, listBanks, listOfferDocuments, listOffers, listOrigins } from "./data";
 import { getEuriborHistory, simulationEuribor } from "./euribor-store";
-import { atDeed, offerEuribor, perMonth, resolveOffer } from "./mortgage";
+import { atDeed, offerEuribor, offerSummary, resolveOffer } from "./mortgage";
+import { planSteps } from "./mortgage-plan";
 import { dayOf } from "./months";
 import { isImage } from "./offer-documents";
 import { groupByBank, sortOffers } from "./offer-ranking";
@@ -70,28 +71,25 @@ const NOT_FOUND = "There is no simulation with this id. List the simulations to 
 
 /** The connector's server; `appUrl` is the app's address, for the links to each simulation. */
 export function connectorServer(appUrl: string): McpServer {
-  const server = new McpServer({ name: "contas-souto", title: "Contas Souto", version: "1.2.0" }, { instructions: INSTRUCTIONS });
+  const server = new McpServer({ name: "contas-souto", title: "Contas Souto", version: "1.3.0" }, { instructions: INSTRUCTIONS });
   const link = (id: number) => `${appUrl}/mortgage/${id}`;
   const fileLink = (id: number, documentId: number) => `${appUrl}/mortgage/${id}/documents/${documentId}`;
 
   async function list(): Promise<CallToolResult> {
     const [offers, history, settings, documents] = await Promise.all([listOffers(), getEuriborHistory(), getSettings(), countOfferDocuments()]);
-    const rows = offers.map((o) => {
-      const r = resolveOffer(o, offerEuribor(o, history));
-      return { o, r, perMonth: perMonth(r.installment.value, o) };
-    });
-    // As the app lists them: by bank, each where its first simulation is in the order.
+    const rows = offers.map((o) => ({ o, ...offerSummary(o, offerEuribor(o, history), settings) }));
+    // As the app lists them: by bank, each where its first simulation is in the order (the first years' average).
     const sorted = groupByBank(
       sortOffers(
         rows.map((x) => ({ ...x, status: x.o.status, bank: x.o.bank, validUntil: x.o.validUntil })),
-        (x) => x.perMonth,
+        (x) => x.average,
         dayOf(new Date()),
       ),
       (x) => x.bank,
     ).flatMap((g) => g.offers);
     return answer({
       house: { price: settings.housePrice, depositPaid: settings.depositPaid, imtJovemShare: settings.youngBuyerShare },
-      simulations: sorted.map(({ o, r, perMonth }) => ({
+      simulations: sorted.map(({ o, resolved: r, perMonth, average, steps, campaigns }) => ({
         id: o.id,
         bank: o.bank,
         origin: o.origin || null,
@@ -109,6 +107,10 @@ export function connectorServer(appUrl: string): McpServer {
         installment: r.installment.value,
         installmentAfter: r.installmentAfter.value,
         perMonth,
+        firstYearsAverage: average,
+        hasSteps: steps,
+        hasCampaigns: campaigns,
+        clawbackUntilMonth: o.clawback?.untilMonth ?? null,
         taeg: r.taeg.value,
         mtic: r.mtic.value,
         conditions: o.conditions.length,
@@ -133,7 +135,10 @@ export function connectorServer(appUrl: string): McpServer {
       link: link(o.id),
       simulation: savedAsInput(o),
       sources: o.sources,
-      perMonth: perMonth(r.installment.value, o),
+      perMonth: r.perMonth,
+      firstYearsAverage: r.average,
+      // When what is paid changes, part by part: the installment, the discount, what is paid back, insurance and other costs.
+      steps: planSteps(r.plan).map(({ from, to, installment, discount, credit, extras, total }) => ({ fromMonth: from, toMonth: to, installment, discount, credit, extras, total })),
       atDeed: atDeed(o, r, settings).total,
       differs,
       calculated,
@@ -216,6 +221,7 @@ export function connectorServer(appUrl: string): McpServer {
     if (!saved) return answer({ saved: false, error: NOT_FOUND }, true);
 
     const merged = mergeUpdate(saved, input);
+    if (merged.error) return answer({ saved: false, error: merged.error }, true);
     const values = toOfferValues(merged.input);
     const { receivedOn, euribor } = await simulationEuribor(values);
     const t = messagesFor("pt");
@@ -265,7 +271,8 @@ export function connectorServer(appUrl: string): McpServer {
     {
       title: "List mortgage simulations",
       description:
-        "Lists the mortgage simulations saved in Contas Souto, those to review first, then the valid ones from the cheapest per month, then the expired ones, with their status and main figures; " +
+        "Lists the mortgage simulations saved in Contas Souto, those to review first, then the valid ones from the lowest average of the first 5 years, then the expired ones, with their status and main figures; " +
+        "`perMonth` is what the first month costs (campaigns and what the bank pays back included), `hasSteps` and `hasCampaigns` say whether it changes later or has campaigns; " +
         "grouped by bank as the app shows them (each bank where its first simulation is in that order), with where each came from (origin), " +
         "how many files are attached to it and whether its document's transcription is saved; " +
         "and the house purchase (price, deposit already paid, the part with IMT Jovem). Figures the app worked out are marked in `calculated`. " +
@@ -287,7 +294,8 @@ export function connectorServer(appUrl: string): McpServer {
       title: "Read a mortgage simulation",
       description:
         "Reads one simulation with every field as saved (the same fields add_mortgage_simulation takes), the document's sentence of each field Claude sent, " +
-        "what it costs per month and at the deed, the figures the app's maths doesn't confirm (`differs`) and what the app worked out (`calculated`), " +
+        "what it costs in the first month, on average in the first 5 years and at the deed, when that changes (`steps`), " +
+        "the figures the app's maths doesn't confirm (`differs`, each period's installment checked to the cent) and what the app worked out (`calculated`), " +
         "the document it came from as Claude transcribed it (`documentText`) and the files attached to it in the app (`documents`: read one with get_mortgage_simulation_document). " +
         "Read it before changing it; to check a simulation that looks wrong, compare it with its transcription and its files.",
       inputSchema: offerIdSchema,
@@ -331,6 +339,9 @@ export function connectorServer(appUrl: string): McpServer {
         "Send only what the document says, with each field's source sentence: what is left out, the app works out (the Euribor from the ECB, the TAN, " +
         "the installment, the TAEG, the MTIC, the stamp duty on the loan and the commissions on paying early). " +
         "Send the bank's conditions (required ones, and those that lower the rate with how many points) and what it offers (perks). " +
+        "Send the installment as installmentPeriods (one per rate: the fixed years, then the variable rate), and the campaigns apart: " +
+        "a lower installment for some months that doesn't change the debt (\"spread zero for 2 years\") is installmentDiscounts with rateDiscount, NOT a period at a lower rate; " +
+        "money the bank pays back (the life insurance for 3 years) is monthlyCredits; a clause taking them back if the loan is paid off or moved early is clawback. " +
         "The simulation is saved to review («Por rever» in the app) and counts only after it is confirmed there. " +
         "Returns the link to review it, the figures where the app's maths differs from the bank's, and what the app worked out. " +
         "Tell the user about the differences and give them the link; if they shared a file, tell them they can attach it there, on the simulation's page.",
@@ -352,7 +363,8 @@ export function connectorServer(appUrl: string): McpServer {
       title: "Change a mortgage simulation",
       description:
         "Changes a simulation saved in Contas Souto: send its id and only the fields to change. A field left out stays as it is; null empties it " +
-        "(the app then works it out, when it can); a list (upfrontCosts, conditions, perks) replaces the whole list, so send every row it should keep. " +
+        "(the app then works it out, when it can); a list (upfrontCosts, conditions, perks, installmentPeriods, installmentDiscounts, monthlyCredits) replaces the whole list, so send every row it should keep. " +
+        "On a simulation with periods of its own, a change to the term, the rate type or the fixed years needs installmentPeriods too. " +
         "Send the source sentence of each field that comes from a document. The change counts at once and the status doesn't change " +
         "(a simulation to review still has to be confirmed in the app; on the chosen one, the forecast changes). " +
         "Returns the fields that changed, the figures where the app's maths differs from the bank's and what the app worked out. Tell the user what changed and give them the link.",

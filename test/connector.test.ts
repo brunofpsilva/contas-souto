@@ -141,8 +141,16 @@ describe("connector: checks sent back to Claude", () => {
     const r = validateOffer(toOfferValues({ ...MIXED, installment: 650 }), t, 2.5);
     if (!r.ok) throw new Error("invalid");
     const { differs, calculated } = offerChecks(resolveOffer(r.offer, 2.5));
-    expect(differs).toEqual([{ field: "installment", bank: 650, app: 682.72 }]);
-    expect(calculated.map((c) => c.field)).toEqual(["installmentAfter", "mtic", "earlyRepaymentVariable", "loanStampDuty"]);
+    // Each period by its place in installmentPeriods: the first one's installment is the bank's.
+    expect(differs).toEqual([{ field: "installmentPeriods.0.amount", bank: 650, app: 682.72 }]);
+    expect(calculated.map((c) => c.field)).toEqual([
+      "mtic",
+      "earlyRepaymentVariable",
+      "installmentPeriods.0.rate",
+      "installmentPeriods.1.rate",
+      "installmentPeriods.1.amount",
+      "loanStampDuty",
+    ]);
   });
 });
 
