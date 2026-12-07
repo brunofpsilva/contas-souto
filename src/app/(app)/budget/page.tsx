@@ -32,10 +32,11 @@ export default async function BudgetPage() {
 
   return (
     // On phones, one column in code order: total, rooms and categories.
-    // From md up, the rooms sit on the right, next to the total and the categories.
-    <div className="grid gap-6 md:grid-cols-2 md:items-start">
+    // From md up, the total full width; under it the categories and the rooms side by side, both under a title so
+    // they line up (dense, so the categories, written after the rooms, still take the first column).
+    <div className="grid gap-6 md:grid-flow-row-dense md:grid-cols-2 md:items-start">
       {rooms.length > 0 && (
-        <Card className="grid gap-3 p-4">
+        <Card className="grid gap-3 p-4 md:col-span-2">
           <div className="grid gap-1">
             <h2 className="text-ink-muted text-sm">{t.budget.spent}</h2>
             <p className="text-2xl font-semibold">
@@ -63,7 +64,7 @@ export default async function BudgetPage() {
       <Section
         id="rooms"
         title={t.budget.rooms}
-        className="md:col-start-2 md:row-span-2 md:row-start-1"
+        className="md:col-start-2"
         action={
           rooms.length > 0 && (
             <Button asChild variant="outline">
