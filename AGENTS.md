@@ -69,3 +69,5 @@ Read only the section you need.
 - New logic has new tests.
 - `pt.ts` and `en.ts` have the same keys and say the same thing.
 - `README.md` is updated if the structure, the commands or the environment variables change.
+- Claude Code: before reporting a code change as done, run the `verify` subagent.
+- Claude Code: before a commit or a pull request, run the `reviewer` subagent and deal with what it finds.
