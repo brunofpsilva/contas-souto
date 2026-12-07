@@ -105,9 +105,9 @@ CRÉDITO
 │ │ 3,80 %        391 618 €           │ │
 │ │ ! Caducou a 12 ago                │ │
 │ │ ───────────────────────────────── │ │
-│ │ Variável · Euribor 6M  +11 €/mês ›│ │
+│ │ Variável · Euribor 6M            ›│ │
 │ │ Interm. X · Simulação de 2 dez    │ │
-│ │ 769 €/mês …                       │ │
+│ │ 769 €/mês · +11 €/mês …           │ │
 │ └───────────────────────────────────┘ │
 │ ┌───────────────────────────────────┐ │
 │ │ [B] Banco B …                     │ │
@@ -122,7 +122,7 @@ CRÉDITO
 - **Por banco** (decisão 17): um cartão por banco, com o logótipo e o nome uma vez (e "2 simulações" quando tem mais do que uma). Por baixo, cada simulação é uma ligação para a sua página, separada da seguinte por uma linha: a taxa, a origem e a data ("Intermediário X · Simulação de 2 dez"), o por mês (e, numa mista, a partir de quando muda), a TAEG e o total. O leitor de ecrã ouve o nome do banco no início de cada ligação.
 - **Logótipo do banco**, à esquerda do nome, na lista, na página da simulação, no Comparar e no cartão do Início: o ícone do site ou da app do banco, num quadrado de cantos redondos, sempre sobre branco (também no escuro). Reconhece-se pelo nome escrito, em palavras inteiras e sem ligar a acentos nem à forma jurídica ("Banco BPI, S.A.", "Caixa Geral de Depósitos", "Millennium bcp"). Os bancos sem logótipo mostram as iniciais, para os nomes ficarem alinhados. Os ícones estão na app (`src/assets/banks`), sem pedidos a outros sites; para acrescentar um banco, ver `src/lib/bank-logos.ts`. O leitor de ecrã lê só o nome.
 - Ordena-se sempre pelo **por mês** (prestação, seguros e custos mensais obrigatórios), sem escolher outro critério (decisão 20). A TAEG e o total ficam no cartão para comparar à vista.
-- Concorrem ao "◆ Melhor" (a de menor por mês) as simulações ativas ou escolhida e dentro da validade. Precisa de duas com valor; empatadas (ao euro, como se mostram), são todas "Melhor"; todas iguais, nenhuma. As outras que concorrem mostram a diferença para a melhor ("+13 €/mês"); para o leitor de ecrã, "13 €/mês a mais do que a melhor".
+- Concorrem ao "◆ Melhor" (a de menor por mês) as simulações ativas ou escolhida e dentro da validade. Precisa de duas com valor; empatadas (ao euro, como se mostram), são todas "Melhor"; todas iguais, nenhuma. As outras que concorrem mostram a diferença para a melhor ("+13 €/mês"), ao lado da média dos primeiros 5 anos, de onde ela vem (ou do por mês, quando a média é igual); para o leitor de ecrã, "13 €/mês a mais do que a melhor".
 - "Melhor" usa a cor da marca e um ícone, nunca verde: o verde é só "Chega para tudo".
 - A Euribor do BCE do último mês fica no fim, em letra pequena e sem cartão: é contexto, não algo em que se toque, e um cartão confundia-se com uma simulação.
 - Ordem: «Por rever» no topo, com a etiqueta e sem entrar na ordenação (por banco); depois as válidas, as caducadas, as recusadas e as arquivadas, cada grupo da melhor para a pior. Os bancos seguem esta ordem, cada um onde está a sua primeira simulação: primeiro os que têm uma por rever, depois o da melhor. Dentro do banco, as simulações vão pela mesma ordem. Bancos com o mesmo nome em maiúsculas ou acentos diferentes ficam juntos. O conector usa a mesma ordem; o Início mostra só a melhor.

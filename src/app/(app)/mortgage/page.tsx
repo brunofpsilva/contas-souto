@@ -144,6 +144,15 @@ export default async function MortgagePage() {
                       const warning = warnings.get(o.id);
                       const aboutValidity = warning?.kind === "expired" || warning?.kind === "expiresSoon";
                       const moreText = more != null && `${formatEuros(t, more, { whole: true })}${m.perMonth}`;
+                      const showAverage = o.average != null && o.perMonth != null && Math.round(o.average) !== Math.round(o.perMonth);
+                      // "+X" goes by the average, so it sits by the average (or by the first month, when they are the same).
+                      const moreEl = moreText && (
+                        <span className="whitespace-nowrap">
+                          {" · "}
+                          <span aria-hidden>+{moreText}</span>
+                          <span className="sr-only">{m.moreThanBest(moreText)}</span>
+                        </span>
+                      );
                       return (
                         <li key={o.id} className={cn(i > 0 && "border-t")}>
                           <Link href={`/mortgage/${o.id}`} className={cn(ROW_LINK, i === 0 && "pt-3")}>
@@ -161,12 +170,6 @@ export default async function MortgagePage() {
                               </span>
                               <span className="mt-0.5 flex shrink-0 items-center gap-1">
                                 {best && <BestBadge>{m.best}</BestBadge>}
-                                {moreText && (
-                                  <span className="text-ink-muted text-sm whitespace-nowrap">
-                                    <span aria-hidden>+{moreText}</span>
-                                    <span className="sr-only">{m.moreThanBest(moreText)}</span>
-                                  </span>
-                                )}
                                 <ChevronRight className="text-ink-muted size-5" aria-hidden />
                               </span>
                             </span>
@@ -178,6 +181,7 @@ export default async function MortgagePage() {
                                   <Amount v={o.perMonth} whole />
                                 </span>
                                 {m.perMonth}
+                                {!showAverage && <span className="text-sm">{moreEl}</span>}
                               </span>
                               {o.after?.perMonth != null && (
                                 <span className="text-ink-muted text-sm">
@@ -187,11 +191,12 @@ export default async function MortgagePage() {
                                 </span>
                               )}
                               {/* What the order and "+X" go by, when it isn't the first month's. */}
-                              {o.average != null && o.perMonth != null && Math.round(o.average) !== Math.round(o.perMonth) && (
+                              {showAverage && (
                                 <span className="text-ink-muted text-sm">
                                   {m.firstYearsAverage(FIRST_YEARS)} · {approx(installment.calculated)}
-                                  <Amount v={o.average} whole />
+                                  <Amount v={o.average!} whole />
                                   {m.perMonth}
+                                  {moreEl}
                                 </span>
                               )}
                             </span>
