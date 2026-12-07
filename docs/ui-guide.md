@@ -29,11 +29,11 @@ Portuguese (`pt`, European) is the default language; English (`en`) has the same
 
 **Confirmations.** Only before deleting (`ConfirmDialog`). The title asks with the name ("Apagar «Sofá»?") and the button repeats the action ("Apagar despesa").
 
-**Names in quotes.** Through `t.quote`: «Sofá» in Portuguese, “Sofa” in English. Plurals through the dictionary's helpers (`expenseCount`, `plural`), never `n + "s"`.
+**Names in quotes.** Through `t.quote`: «Sofá» in Portuguese, “Sofa” in English. Plurals inside the dictionary: a text that takes a number is a function there (`expenseCount`, `roomsOver`…), never `n + "s"` in a component.
 
 ## 2. Glossary
 
-One term per concept, the same on every screen. "Not" lists what is not used.
+One term per concept, the same on every screen. "Not" lists the words not used as the name of that concept; they may still appear in other texts ("Resumo" is a section of Home, "Sem data da escritura." is a message).
 
 **Forecast and expenses**
 
