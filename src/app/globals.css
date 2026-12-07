@@ -3,7 +3,7 @@
 @import "shadcn/tailwind.css";
 
 /*
- * Semantic tokens (docs/redesenho-ux.md, section 8). Each one has a value in the light theme and
+ * Semantic tokens (docs/ui-guide.md, section 4). Each one has a value in the light theme and
  * one in the dark theme. The code uses the names (bg-canvas, text-ink-muted, text-positive…) and
  * never fixed colours. Don't use the `dark:` variant: the tokens already change with the theme.
  */

@@ -75,7 +75,7 @@ A app responde a **"chega o dinheiro até à escritura e ao fim da obra, e quant
 
 ## 4. Ecrãs a 375 px
 
-Legenda como no `redesenho-ux.md`. `◆` marca a melhor simulação: a de menor por mês.
+Legenda: `[ … ]` botão ou campo, `▾` lista ou linha que abre, `›` abre outro ecrã, `(i)` ajuda num toque, `▓` opção escolhida. `◆` marca a melhor simulação: a de menor por mês.
 
 ### 4.1 Crédito
 
@@ -253,29 +253,7 @@ SIMULAÇÃO
 
 ## 5. Glossário
 
-Acrescenta ao do `redesenho-ux.md`.
-
-| Termo | Definição | Não usar |
-|---|---|---|
-| **Crédito** | A página e o empréstimo da casa. | Empréstimo, hipoteca |
-| **Simulação** | O que um banco enviou com as condições do crédito, registada na app. | Proposta, oferta |
-| **Por rever** / **Escolhida** | Estados de uma simulação. "Por rever" só vem do Claude. | Rascunho, selecionada |
-| **Prestação** | O valor mensal do crédito, sem seguros. Só se usa no crédito. | (nas despesas é "Pagamento") |
-| **Pagamento** | Cada parte de uma despesa paga em várias vezes. | Prestação, parcela |
-| **Por mês** | Prestação, seguros e outros custos mensais obrigatórios. | Custo mensal real |
-| **Na escritura** | Resto do preço, impostos na compra e custos na escritura: o que a escolhida põe na previsão no mês da escritura. Já não aparece nas simulações (decisão 20). | À cabeça |
-| **Melhor** | A simulação de menor por mês, entre as válidas e confirmadas. Cor da marca e "◆". | Recomendada, vencedora |
-| **Resto do preço** | Preço − sinal − montante do crédito. Nunca negativo. | Entrada |
-| **Compra da casa** | Preço, sinal e IMT Jovem. | |
-| **Calculado** | Valor que a app tira dos outros, num campo deixado em branco. Nas listas leva "≈". | Estimado, automático |
-| **Euribor do BCE** | A média de cada mês, publicada pelo BCE, por indexante. Cada simulação guarda a do mês anterior à sua data. | Euribor de referência |
-| **Condições** | O que o banco pede para dar os valores da simulação: obrigatórias, ou que baixam a taxa. | Requisitos, vendas associadas (só no "(i)") |
-| **Vantagens** | O que o banco oferece com a simulação. | Ofertas, perks |
-| **Amortizar** | Pagar parte da dívida antes do tempo. | Reembolso antecipado (só no "(i)") |
-| **Comissão de amortização** | O que o banco cobra por amortizar, em percentagem do que se paga. | Comissão de reembolso antecipado |
-| **Origem** | Quem fez a simulação: "Banco", ou o nome do intermediário de crédito. | Fonte (é `source`, quem a registou: à mão ou o Claude) |
-| **Documentos** | Os ficheiros de onde veio a simulação (PDF, prints), anexados na app. | Anexos, ficheiros |
-| **Texto lido pelo Claude** | O que o Claude leu do documento, guardado com a simulação. | Transcrição (só no código: `documentText`) |
+Passou para o glossário da app, com os termos em inglês: [`docs/ui-guide.md`](ui-guide.md) §2, tabela *Mortgage*.
 
 ## 6. Contas
 

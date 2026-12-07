@@ -1,6 +1,6 @@
 // Every text the app shows, in European Portuguese (the default language).
 // en.ts has the same keys; TypeScript fails the build if one is missing there.
-// Glossary and writing guide: docs/redesenho-ux.md.
+// Glossary and writing guide: docs/ui-guide.md.
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const expenses = (n: number) => plural(n, "despesa", "despesas");

@@ -55,12 +55,13 @@ CI (`.github/workflows/ci.yml`) runs `lint`, `typecheck` and `test` on every pus
 
 ## Read before you change
 
-- UI texts or concept names: `docs/redesenho-ux.md` §5 Glossário and §6 Guia de texto.
-- Colours, spacing, visual components: `docs/redesenho-ux.md` §8 Design tokens.
-- Anything about the mortgage: `docs/credito-habitacao.md` §2 Decisões, §5 Glossário, §9 Dados.
-- What changed from the original design: `docs/redesenho-ux.md` §11.
+- UI texts or concept names: `docs/ui-guide.md` §1 Writing and §2 Glossary.
+- Numbers and dates on screen: `docs/ui-guide.md` §3.
+- Colours, type, spacing, layout: `docs/ui-guide.md` §4–6.
+- A new piece of UI: `docs/ui-guide.md` §7 Components, to reuse one that exists.
+- Anything about the mortgage: `docs/credito-habitacao.md` §2 Decisões and §9 Dados (in Portuguese).
 
-These docs are long and in Portuguese. Read only the section you need.
+Read only the section you need.
 
 ## Done means
 

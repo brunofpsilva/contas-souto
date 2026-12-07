@@ -18,8 +18,10 @@ Look for:
 - Bugs and edge cases: empty lists, zero and negative amounts, rounding of euros, dates at month ends and cycle boundaries, null values.
 - Calculations or business rules added outside `src/lib/`, or new logic in `src/lib/` with no test in `test/`.
 - Visible text added or changed in only one of `src/i18n/pt.ts` and `src/i18n/en.ts`, or hard-coded in a component.
-- Terms that are not in the glossary (`docs/redesenho-ux.md` §5; mortgage terms in `docs/credito-habitacao.md` §5).
+- Terms that are not in the glossary, or texts that break the writing guide (`docs/ui-guide.md` §1–2).
+- Numbers or dates formatted by hand instead of with `src/lib/format.ts`.
 - Colours outside the semantic tokens of `src/app/globals.css`.
+- New markup where a component from `docs/ui-guide.md` §7 already does the job.
 - Migrations: an edited existing file in `drizzle/`, or a drop, rename or type change. Production builds apply them automatically, so flag these as blocking unless the description says a Neon branch exists.
 - Connector changes (`src/lib/connector*.ts`, `src/app/api/mcp/`) that weaken auth, input validation or the `connector-*` tests.
 - Removed redirects in `next.config.ts`.
