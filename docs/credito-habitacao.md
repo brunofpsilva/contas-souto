@@ -111,12 +111,9 @@ CRÉDITO
 │ ┌───────────────────────────────────┐ │
 │ │ [B] Banco B …                     │ │
 │ └───────────────────────────────────┘ │
-│ ┌───────────────────────────────────┐ │
-│ │ Euribor de novembro de 2026       │ │
-│ │ Média do BCE                      │ │
-│ │ 3M 2,787 %  6M 3,033 %  12M 3,314 %│ │
-│ └───────────────────────────────────┘ │
 │ [         Adicionar simulação       ] │
+│ Euribor de novembro de 2026 (média do │
+│ BCE): 3M 2,787 % · 6M 3,033 % · …     │
 └───────────────────────────────────────┘
 ```
 
@@ -126,6 +123,7 @@ CRÉDITO
 - Ordena-se sempre pelo **por mês** (prestação, seguros e custos mensais obrigatórios), sem escolher outro critério (decisão 20). A TAEG e o total ficam no cartão para comparar à vista.
 - Concorrem ao "◆ Melhor" (a de menor por mês) as simulações ativas ou escolhida e dentro da validade. Precisa de duas com valor; empatadas (ao euro, como se mostram), são todas "Melhor"; todas iguais, nenhuma. As outras que concorrem mostram a diferença para a melhor ("+13 €/mês"); para o leitor de ecrã, "13 €/mês a mais do que a melhor".
 - "Melhor" usa a cor da marca e um ícone, nunca verde: o verde é só "Chega para tudo".
+- A Euribor do BCE do último mês fica no fim, em letra pequena e sem cartão: é contexto, não algo em que se toque, e um cartão confundia-se com uma simulação.
 - Ordem: «Por rever» no topo, com a etiqueta e sem entrar na ordenação (por banco); depois as válidas, as caducadas, as recusadas e as arquivadas, cada grupo da melhor para a pior. Os bancos seguem esta ordem, cada um onde está a sua primeira simulação: primeiro os que têm uma por rever, depois o da melhor. Dentro do banco, as simulações vão pela mesma ordem. Bancos com o mesmo nome em maiúsculas ou acentos diferentes ficam juntos. O conector usa a mesma ordem; o Início mostra só a melhor.
 - Avisos âmbar, um por cartão no máximo, por esta ordem: simulação caducada; faltam 7 dias ou menos para caducar; montante diferente da maioria; prazo diferente da maioria. A maioria conta só as simulações em jogo e válidas; sem um valor mais comum (por exemplo, duas simulações com montantes diferentes), todas têm o aviso, porque a comparação não é entre iguais. A validade continua por baixo quando o aviso não é sobre ela.
 - "Comparar" (`/mortgage/compare`), a partir de 768 px, é uma tabela: uma coluna por simulação, pela ordem da lista e com as mesmas etiquetas, as de cada banco lado a lado debaixo do seu nome (duas linhas de cabeçalho: o banco, e depois a origem e a data de cada uma, que abre a simulação), com uma linha a separar os bancos, uma linha por atributo, o melhor de cada linha marcado com "◆" na cor da marca (só entre as que concorrem, e só onde menos é melhor). A linha do por mês, pela qual se ordena, tem fundo. Os custos na escritura são só os do banco (a casa e os impostos são iguais em todas) e ficam junto da TAEG, que os conta; as vantagens mostram o seu valor na escritura. Os avisos ficam na célula a que dizem respeito (montante, prazo, validade). Com muitos bancos, a tabela desliza para o lado e a coluna dos nomes fica.

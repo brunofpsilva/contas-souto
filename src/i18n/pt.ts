@@ -286,7 +286,7 @@ export const pt = {
     stillToPayHelp: "Preço − sinal + impostos na compra. Paga-se na escritura, com o crédito e dinheiro próprio.",
     noHousePrice: "Sem preço da casa.",
     euriborLatest: (month: string) => `Euribor de ${month}`,
-    euriborSource: "Média do BCE",
+    euriborSource: "média do BCE",
     fromYear: (n: number) => `A partir do ${n}.º ano`,
     total: "Total",
     perMonthFirst: (years: string) => `Por mês nos primeiros ${years}`,
