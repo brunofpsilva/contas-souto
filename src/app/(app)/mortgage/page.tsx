@@ -17,7 +17,7 @@ import { ensureEuribor } from "@/lib/euribor-store";
 import { formatEuros, formatPercent, monthYear, shortDate } from "@/lib/format";
 import { purchaseTaxes } from "@/lib/house-taxes";
 import { dayOf } from "@/lib/months";
-import { isExpired, offerEuribor, offerOrigin, offerSummary, rateLine, youngShareKey } from "@/lib/mortgage";
+import { FIRST_YEARS, isExpired, offerEuribor, offerOrigin, offerSummary, rateLine, youngShareKey } from "@/lib/mortgage";
 import { groupByBank, inPlay, offerWarnings, rankOffers, warningText } from "@/lib/offer-ranking";
 import { cn } from "@/lib/utils";
 import { KeyFigure, Line } from "@/components/figures";
@@ -47,7 +47,7 @@ export default async function MortgagePage() {
   const history = await ensureEuribor(offers.filter((o) => o.referenceEuribor == null).map((o) => o.receivedOn ?? dayOf(o.createdAt)));
   const latest = latestEuribor(history);
   const rows = offers.map((o) => ({ ...o, ...offerSummary(o, offerEuribor(o, history), settings) }));
-  const list = rankOffers(rows, (o) => o.perMonth, today);
+  const list = rankOffers(rows, (o) => o.average, today);
   const banks = groupByBank(list, (r) => r.offer.bank);
   const warnings = offerWarnings(rows, today);
   // Comparing needs two still in play.
@@ -183,6 +183,14 @@ export default async function MortgagePage() {
                                 <span className="text-ink-muted text-sm">
                                   {m.fromYear(o.after.year)} · {approx(o.after.calculated)}
                                   <Amount v={o.after.perMonth} whole />
+                                  {m.perMonth}
+                                </span>
+                              )}
+                              {/* What the order and "+X" go by, when it isn't the first month's. */}
+                              {o.average != null && o.perMonth != null && Math.round(o.average) !== Math.round(o.perMonth) && (
+                                <span className="text-ink-muted text-sm">
+                                  {m.firstYearsAverage(FIRST_YEARS)} · {approx(installment.calculated)}
+                                  <Amount v={o.average} whole />
                                   {m.perMonth}
                                 </span>
                               )}

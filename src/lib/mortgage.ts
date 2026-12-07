@@ -2,10 +2,11 @@
 // offer costs and in which order they are shown (docs/credito-habitacao.md, section 6).
 // The bank's figures always win; the app's own result only fills the gaps or warns.
 import type { Messages } from "@/i18n/config";
-import type { OfferCondition, OfferPerk, RateIndex, RateType } from "./domain";
+import type { Clawback, InstallmentDiscount, InstallmentPeriod, MonthlyCredit, OfferCondition, OfferPerk, RateIndex, RateType } from "./domain";
 import { euriborOn, type EuriborHistory } from "./euribor";
 import { purchaseTaxes } from "./house-taxes";
-import { amortize, annuity, aprc, balanceAfter, COMMISSION_STAMP_DUTY, loanStampDuty, type RatePhase } from "./mortgage-math";
+import { amortize, annuity, aprc, COMMISSION_STAMP_DUTY, loanStampDuty, type RatePhase } from "./mortgage-math";
+import { averageCost, monthlyPlan, rateDiscountAmount, type PlanMonth } from "./mortgage-plan";
 import { shortDate } from "./format";
 import { dayOf } from "./months";
 
@@ -23,8 +24,17 @@ export interface OfferFigures {
   fixedYears: number | null;
   tan: number | null;
   taeg: number | null;
+  /**
+   * The installment of the first period and, on a mixed rate, of the first variable one: only read
+   * when there are no `installmentPeriods` (a simulation from before them, or a tool's old fields).
+   */
   installment: number | null;
   installmentAfter: number | null;
+  /** The installment month by month; empty or missing: from the two fields above and `fixedYears`. */
+  installmentPeriods?: readonly InstallmentPeriod[];
+  installmentDiscounts?: readonly InstallmentDiscount[];
+  monthlyCredits?: readonly MonthlyCredit[];
+  clawback?: Clawback | null;
   insuranceMonthly: number | null;
   otherMonthly: number | null;
   mtic: number | null;
@@ -54,6 +64,25 @@ export interface Figure {
   expected?: number;
 }
 
+/** A period of the installment with its rate and installment: the bank's, or the app's (`calculated`). */
+export interface ResolvedPeriod {
+  from: number;
+  to: number;
+  kind: "fixed" | "variable";
+  rate: Figure;
+  installment: Figure;
+  label: string | null;
+}
+
+/** A campaign with what it takes off a month: the bank's amount, or the app's from the points. */
+export interface ResolvedDiscount {
+  from: number;
+  to: number;
+  amount: Figure;
+  rateDiscount: number | null;
+  label: string;
+}
+
 export interface ResolvedOffer {
   indexValue: Figure;
   spread: Figure;
@@ -62,8 +91,17 @@ export interface ResolvedOffer {
   tan: Figure;
   /** Mixed rate: Euribor + spread, after the fixed years. */
   tanAfter: number | null;
+  /** The first period's installment and, on a mixed rate, the first variable period's. */
   installment: Figure;
   installmentAfter: Figure;
+  periods: ResolvedPeriod[];
+  discounts: ResolvedDiscount[];
+  /** The loan month by month: empty when the first installment can't be known. */
+  plan: PlanMonth[];
+  /** What the first month costs: installment − discounts + insurance + other − what is paid back. */
+  perMonth: number | null;
+  /** What the first FIRST_YEARS years cost a month, on average. */
+  average: number | null;
   taeg: Figure;
   mtic: Figure;
   /** Stamp duty on the loan, added to the costs at the deed; null when a cost already has it. */
@@ -133,30 +171,42 @@ export function resolveOffer(o: OfferFigures, euribor: number | null): ResolvedO
     }
   }
 
+  // Each period at its own rate (or, without one, the TAN of the fixed years, then Euribor + spread),
+  // with the installment the bank states for it or the app's, on what is still owed then.
   const n = o.termMonths;
-  const rate = tan.value;
-  const installment = pick(o.installment, rate != null ? annuity(o.amount, rate, n) : null, (a) => Math.max(1, a * 0.005));
-
-  // Mixed: months at the fixed rate, then the rest of the debt at Euribor + spread.
   const fixedMonths = fixedMonthsOf(o);
-  let installmentAfter = NONE;
-  if (o.rateType === "mixed") {
-    const app = rate != null && tanAfter != null && fixedMonths < n ? annuity(balanceAfter(o.amount, rate, n, fixedMonths), tanAfter, n - fixedMonths) : null;
-    installmentAfter = pick(o.installmentAfter, app);
-  }
+  const given = periodsOf(o);
+  const periods: ResolvedPeriod[] = given.map((p) => {
+    const kind: ResolvedPeriod["kind"] = o.rateType === "variable" || (o.rateType === "mixed" && p.fromMonth > fixedMonths) ? "variable" : "fixed";
+    return { from: p.fromMonth, to: p.toMonth, kind, rate: pick(p.rate, kind === "variable" && o.rateType === "mixed" ? tanAfter : tan.value), installment: NONE, label: p.label || null };
+  });
+  const discounts: ResolvedDiscount[] = (o.installmentDiscounts ?? []).map((d) => ({
+    from: d.fromMonth,
+    to: d.toMonth,
+    amount: pick(d.amount, d.rateDiscount != null ? rateDiscountAmount(o.amount, d.rateDiscount) : null, () => 0.01),
+    rateDiscount: d.rateDiscount,
+    label: d.label,
+  }));
+  const { app, months: plan } = monthlyPlan({
+    amount: o.amount,
+    termMonths: n,
+    periods: periods.map((p, k) => ({ from: p.from, to: p.to, rate: p.rate.value, amount: given[k].amount })),
+    discounts: discounts.flatMap((d) => (d.amount.value != null ? [{ from: d.from, to: d.to, amount: d.amount.value }] : [])),
+    credits: (o.monthlyCredits ?? []).map((c) => ({ from: c.fromMonth, to: c.toMonth, amount: c.amount })),
+    extras: (o.insuranceMonthly ?? 0) + (o.otherMonthly ?? 0),
+  });
+  // The bank's installment is checked to the cent against the app's.
+  periods.forEach((p, k) => (p.installment = pick(given[k].amount, app[k] ?? null, () => 0.01)));
+  const installment = periods[0]?.installment ?? NONE;
+  const installmentAfter = (o.rateType === "mixed" && periods.find((p) => p.kind === "variable")?.installment) || NONE;
 
   const stamp = hasStampDuty(o.upfrontCosts) ? null : loanStampDuty(o.amount, n);
   const upfrontTotal = round2(o.upfrontCosts.reduce((s, c) => s + c.amount, 0) + (stamp ?? 0));
 
-  let appTaeg: number | null = null;
-  let appMtic: number | null = null;
-  if (installment.value != null) {
-    const extras = (o.insuranceMonthly ?? 0) + (o.otherMonthly ?? 0);
-    const later = installmentAfter.value ?? installment.value;
-    const payments = Array.from({ length: n }, (_, m) => (m < fixedMonths ? installment.value! : later) + extras);
-    appTaeg = aprc(o.amount - upfrontTotal, payments);
-    appMtic = round2(payments.reduce((s, p) => s + p, 0) + upfrontTotal);
-  }
+  // What is really paid each month: campaigns and money paid back included.
+  const payments = plan.map((m) => m.total);
+  const appTaeg = payments.length ? aprc(o.amount - upfrontTotal, payments) : null;
+  const appMtic = payments.length ? round2(payments.reduce((s, p) => s + p, 0) + upfrontTotal) : null;
 
   return {
     indexValue,
@@ -166,6 +216,11 @@ export function resolveOffer(o: OfferFigures, euribor: number | null): ResolvedO
     tanAfter,
     installment,
     installmentAfter,
+    periods,
+    discounts,
+    plan,
+    perMonth: plan[0]?.total ?? null,
+    average: averageCost(plan, FIRST_YEARS * 12),
     taeg: pick(o.taeg, appTaeg, () => 0.2),
     mtic: pick(o.mtic, appMtic, (a) => a * 0.02),
     loanStampDuty: stamp,
@@ -193,9 +248,34 @@ export function offerEuribor(
   return o.referenceEuribor ?? euriborOn(history, o.rateIndex, o.receivedOn ?? dayOf(o.createdAt))?.value ?? null;
 }
 
-/** Months at the fixed rate: the fixed years on a mixed rate, the whole term otherwise. */
-function fixedMonthsOf(o: Pick<OfferFigures, "rateType" | "fixedYears" | "termMonths">): number {
-  return o.rateType === "mixed" && o.fixedYears ? Math.min(o.fixedYears * 12, o.termMonths) : o.termMonths;
+/**
+ * Months at the fixed rate: on a mixed rate, the fixed years (without them, the first period, when
+ * there are more); the whole term otherwise.
+ */
+function fixedMonthsOf(o: Pick<OfferFigures, "rateType" | "fixedYears" | "termMonths" | "installmentPeriods">): number {
+  if (o.rateType !== "mixed") return o.termMonths;
+  if (o.fixedYears) return Math.min(o.fixedYears * 12, o.termMonths);
+  const periods = o.installmentPeriods ?? [];
+  return periods.length > 1 ? periods[0].toMonth : o.termMonths;
+}
+
+/**
+ * The periods of the installment as they were before there were periods: the fixed years (or the
+ * whole term) with `installment` and, on a mixed rate, the rest with `installmentAfter`; the rates
+ * left to the app. Also how a tool's old fields become periods (src/lib/connector.ts) and what the
+ * migration that brought the periods did (drizzle/0016).
+ */
+export function legacyPeriods(o: Pick<OfferFigures, "rateType" | "fixedYears" | "termMonths" | "installment" | "installmentAfter">): InstallmentPeriod[] {
+  const n = o.termMonths;
+  const fixed = fixedMonthsOf({ ...o, installmentPeriods: [] });
+  const periods: InstallmentPeriod[] = [{ fromMonth: 1, toMonth: fixed, rate: null, amount: o.installment }];
+  if (o.rateType === "mixed" && fixed < n) periods.push({ fromMonth: fixed + 1, toMonth: n, rate: null, amount: o.installmentAfter });
+  return periods;
+}
+
+/** The offer's periods: its own or, without them, those of its two installment fields. */
+export function periodsOf(o: OfferFigures): readonly InstallmentPeriod[] {
+  return o.installmentPeriods?.length ? o.installmentPeriods : legacyPeriods(o);
 }
 
 /** A stretch of the loan with the same rate: months `from` to `to` (1-based), at `rate` (the TAN). */
@@ -207,32 +287,24 @@ export interface Phase {
   installment: Figure;
 }
 
-/**
- * The stretches of the loan: the whole term on a fixed or variable rate; on a mixed rate, the
- * fixed years and then the rest at Euribor + spread.
- */
-export function offerPhases(o: OfferFigures, r: ResolvedOffer): Phase[] {
-  const n = o.termMonths;
-  if (o.rateType === "variable") return [{ from: 1, to: n, kind: "variable", rate: r.tan.value, installment: r.installment }];
-  const fixed = fixedMonthsOf(o);
-  const phases: Phase[] = [{ from: 1, to: fixed, kind: "fixed", rate: r.tan.value, installment: r.installment }];
-  if (o.rateType === "mixed" && fixed < n) phases.push({ from: fixed + 1, to: n, kind: "variable", rate: r.tanAfter, installment: r.installmentAfter });
-  return phases;
+/** The periods of the installment, each with its rate (as the app has it) and its installment. */
+export function offerPhases(_o: OfferFigures, r: ResolvedOffer): Phase[] {
+  return r.periods.map((p) => ({ from: p.from, to: p.to, kind: p.kind, rate: p.rate.value, installment: p.installment }));
 }
 
 /**
  * The installment of the variable stretch with another Euribor (today's, or one point more): on
- * the whole amount (variable), or on what is still owed after the fixed years (mixed). Null on a
- * fixed rate or without the spread.
+ * the whole amount (variable), or on what is still owed when the variable rate starts (mixed).
+ * Null on a fixed rate or without the spread.
  */
 export function installmentWithEuribor(o: OfferFigures, r: ResolvedOffer, euribor: number): number | null {
   const spread = r.spread.value;
   if (o.rateType === "fixed" || spread == null) return null;
   const n = o.termMonths;
   if (o.rateType === "variable") return annuity(o.amount, euribor + spread, n);
-  const fixed = fixedMonthsOf(o);
-  if (fixed >= n || r.tan.value == null) return null;
-  return annuity(balanceAfter(o.amount, r.tan.value, n, fixed), euribor + spread, n - fixed);
+  const start = r.periods.find((p) => p.kind === "variable")?.from;
+  const owed = start != null ? r.plan[start - 2]?.balance : null;
+  return owed == null || start == null ? null : annuity(owed, euribor + spread, n - start + 1);
 }
 
 /** The house purchase, as saved in the settings. */
@@ -275,16 +347,15 @@ export const FIRST_YEARS = 5;
  * without the TAN or the installment.
  */
 export function firstYears(o: OfferFigures, r: ResolvedOffer): { years: number; fixed: boolean; paid: number; principal: number } | null {
-  const rate = r.tan.value;
-  const monthly = perMonth(r.installment.value, o);
-  if (rate == null || monthly == null) return null;
   const fixed = o.rateType === "mixed" && fixedMonthsOf(o) < o.termMonths;
   const months = fixed ? fixedMonthsOf(o) : Math.min(FIRST_YEARS * 12, o.termMonths);
+  const owed = r.plan[months - 1]?.balance;
+  if (owed == null) return null;
   return {
     years: Math.round((months / 12) * 10) / 10,
     fixed,
-    paid: round2(monthly * months),
-    principal: round2(o.amount - balanceAfter(o.amount, rate, o.termMonths, months)),
+    paid: round2(r.plan.slice(0, months).reduce((s, m) => s + m.total, 0)),
+    principal: round2(o.amount - owed),
   };
 }
 
@@ -319,13 +390,13 @@ export function prepaymentExamples(o: OfferFigures, r: ResolvedOffer, amount = P
   const base = amortize(o.amount, rates);
   if (!base) return [];
 
-  const moments: { after: number; kind: "fixed" | "variable" }[] =
-    phases.length > 1
-      ? [
-          { after: Math.min(12, Math.floor(phases[0].to / 2)), kind: "fixed" },
-          { after: phases[1].from - 1, kind: "variable" },
-        ]
-      : [{ after: Math.min(12, o.termMonths - 1), kind: phases[0].kind }];
+  const variable = o.rateType === "mixed" ? phases.find((p) => p.kind === "variable") : undefined;
+  const moments: { after: number; kind: "fixed" | "variable" }[] = variable
+    ? [
+        { after: Math.min(12, Math.floor((variable.from - 1) / 2)), kind: "fixed" },
+        { after: variable.from - 1, kind: "variable" },
+      ]
+    : [{ after: Math.min(12, o.termMonths - 1), kind: phases[0].kind }];
 
   return moments.flatMap(({ after, kind }): PrepaymentExample[] => {
     if (after < 1) return [];
@@ -359,8 +430,11 @@ export function withoutConditions(
 ): { points: number; perMonth: number | null } | null {
   const points = round3(o.conditions.reduce((s, c) => s + (!c.required && c.rateIncrease ? c.rateIncrease : 0), 0));
   if (!(points > 0)) return null;
-  const rate = r.tan.value;
-  return { points, perMonth: rate == null ? null : perMonth(annuity(o.amount, rate + points, o.termMonths), o) };
+  // The first month, as "Por mês": the first period's installment at the higher rate, with the same campaigns and money paid back.
+  const rate = r.periods[0]?.rate.value;
+  const first = r.plan[0];
+  const monthly = rate == null ? null : perMonth(annuity(o.amount, rate + points, o.termMonths), o);
+  return { points, perMonth: monthly == null || !first ? monthly : round2(monthly - first.discount - first.credit) };
 }
 
 /** What leaves the accounts every month: installment, insurance and other required costs. */
@@ -369,16 +443,22 @@ export function perMonth(installment: number | null, o: { insuranceMonthly: numb
 }
 
 /**
- * What the list and the comparison show of an offer: its figures, per month, from which year and
- * how much per month after the fixed years (mixed), and what is paid at the deed.
+ * What the list and the comparison show of an offer: its figures, the first month and the first
+ * years' average, from which year and how much per month after the fixed years (mixed), whether
+ * what it costs changes before that (`steps`: campaigns, money paid back, more periods), and what
+ * is paid at the deed.
  */
 export function offerSummary(o: OfferFigures, euribor: number | null, house: House) {
   const resolved = resolveOffer(o, euribor);
-  const after = offerPhases(o, resolved)[1] ?? null;
+  const after = o.rateType === "mixed" ? resolved.periods.find((p) => p.kind === "variable") : undefined;
+  const totals = new Set(resolved.plan.map((m) => m.total));
   return {
     resolved,
-    perMonth: perMonth(resolved.installment.value, o),
-    after: after && { year: (after.from - 1) / 12 + 1, perMonth: perMonth(after.installment.value, o), calculated: after.installment.calculated },
+    perMonth: resolved.perMonth,
+    average: resolved.average,
+    steps: totals.size > (after ? 2 : 1),
+    campaigns: (o.installmentDiscounts?.length ?? 0) + (o.monthlyCredits?.length ?? 0) > 0,
+    after: after && { year: (after.from - 1) / 12 + 1, perMonth: after.installment.value == null ? null : (resolved.plan[after.from - 1]?.total ?? null), calculated: after.installment.calculated },
     deed: atDeed(o, resolved, house),
   };
 }

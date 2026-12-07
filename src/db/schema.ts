@@ -20,6 +20,10 @@ import {
 import {
   BANK_MAX,
   CATEGORIES,
+  type Clawback,
+  type InstallmentDiscount,
+  type InstallmentPeriod,
+  type MonthlyCredit,
   DESCRIPTION_MAX,
   DOCUMENT_NAME_MAX,
   NOTE_MAX,
@@ -229,12 +233,24 @@ export const mortgageOffers = pgTable(
     tan: numeric({ precision: 6, scale: 3, mode: "number" }),
     taeg: numeric({ precision: 6, scale: 3, mode: "number" }),
     /**
-     * Monthly installment, as the bank states it; on a mixed rate, during the fixed years. Null:
-     * calculated from the rate (src/lib/mortgage.ts), like the other empty figures.
+     * Derived from `installmentPeriods`, kept in step for the version that was live before them:
+     * the first period's amount and, on a mixed rate, the first variable one's. Not read by the
+     * app; the columns go in a later migration, once no deployed version reads them.
      */
     installment: numeric({ precision: 12, scale: 2, mode: "number" }),
-    /** Mixed rate: the installment after the fixed years, if the bank states it. */
     installmentAfter: numeric({ precision: 12, scale: 2, mode: "number" }),
+    /**
+     * The installment month by month, from month 1 to `termMonths`, without gaps (src/lib/mortgage.ts).
+     * Empty: worked out from `installment`, `installmentAfter` and `fixedYears` (a row saved by the
+     * version before the periods, while it was still live).
+     */
+    installmentPeriods: jsonb().$type<InstallmentPeriod[]>().notNull().default([]),
+    /** Campaigns that lower what is paid without changing what is owed ("spread zero for 2 years"). */
+    installmentDiscounts: jsonb().$type<InstallmentDiscount[]>().notNull().default([]),
+    /** Money the bank pays back into the account every month. */
+    monthlyCredits: jsonb().$type<MonthlyCredit[]>().notNull().default([]),
+    /** Until when the bank takes the campaigns back if the loan is paid off or moved; null: never. */
+    clawback: jsonb().$type<Clawback>(),
     insuranceMonthly: numeric({ precision: 12, scale: 2, mode: "number" }),
     /** Other required monthly costs (account fees, bundled products). */
     otherMonthly: numeric({ precision: 12, scale: 2, mode: "number" }),

@@ -10,7 +10,7 @@ import { requireUser } from "@/lib/auth";
 import { getSettings, listOffers } from "@/lib/data";
 import { ensureEuribor } from "@/lib/euribor-store";
 import { fieldNumber, formatEuros, formatPercent, shortDate } from "@/lib/format";
-import { offerEuribor, offerOrigin, offerSummary, rateLine, type Figure } from "@/lib/mortgage";
+import { FIRST_YEARS, offerEuribor, offerOrigin, offerSummary, rateLine, type Figure } from "@/lib/mortgage";
 import { dayOf } from "@/lib/months";
 import {
   groupByBank,
@@ -47,7 +47,7 @@ export default async function ComparePage({ searchParams }: PageProps<"/mortgage
   const history = await ensureEuribor(live.filter((o) => o.referenceEuribor == null).map((o) => o.receivedOn ?? dayOf(o.createdAt)));
   const rows = live.map((o) => ({ ...o, ...offerSummary(o, offerEuribor(o, history), settings) }));
   // The list's order, by bank: a bank's simulations next to each other.
-  const byPerMonth = rankOffers(rows, (o) => o.perMonth, today);
+  const byPerMonth = rankOffers(rows, (o) => o.average, today);
   const banks = groupByBank(byPerMonth, (r) => r.offer.bank);
   const ranked = banks.flatMap((g) => g.offers);
   const cols = ranked.map((r) => r.offer);
@@ -119,12 +119,34 @@ export default async function ComparePage({ searchParams }: PageProps<"/mortgage
       { label: f.insuranceMonthly, values: cols.map((o) => o.insuranceMonthly), cells: cols.map((o) => euros(o.insuranceMonthly)) },
       { label: f.otherMonthly, values: cols.map((o) => o.otherMonthly), cells: cols.map((o) => euros(o.otherMonthly)) },
       {
-        label: m.perMonthLabel,
+        label: m.firstMonth,
         values: cols.map((o) => o.perMonth),
         cells: cols.map((o) => euros(o.perMonth, o.resolved.installment.calculated)),
+      },
+      // What the order and the best go by: the first month alone would favour a short campaign.
+      {
+        label: m.firstYearsAverage(FIRST_YEARS),
+        values: cols.map((o) => o.average),
+        cells: cols.map((o) => euros(o.average, o.resolved.installment.calculated)),
         strong: true,
         ranks: true,
       },
+      ...(any((o) => o.clawback != null)
+        ? [
+            {
+              label: m.form.clawbackText,
+              cells: cols.map((o) =>
+                o.clawback ? (
+                  <WarningText key={o.id} className="max-w-52 text-base whitespace-normal">
+                    {m.clawback(o.clawback.untilMonth)}
+                  </WarningText>
+                ) : (
+                  "—"
+                ),
+              ),
+            },
+          ]
+        : []),
       ...(any((o) => o.after != null)
         ? [
             {

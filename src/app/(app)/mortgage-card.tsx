@@ -62,7 +62,7 @@ export function MortgageCard({
   }));
   const ranked = rankOffers(
     rows.filter((o) => isComparable(o, today)),
-    (o) => o.perMonth,
+    (o) => o.average,
     today,
   );
   const chosen = rows.find((o) => o.status === "chosen") ?? null;
@@ -73,6 +73,7 @@ export function MortgageCard({
 
   // With one chosen, the cheapest of the others; without, those past the ones shown.
   const other = chosen ? ranked.find((r) => r.offer.id !== chosen.id)?.offer : undefined;
+  // What the card shows: the first month of each (the order goes by the first years' average).
   const diff = other?.perMonth != null && chosen?.perMonth != null ? Math.round(other.perMonth) - Math.round(chosen.perMonth) : null;
   const hidden = chosen ? 0 : ranked.length - TOP_OFFERS;
   const notes = [

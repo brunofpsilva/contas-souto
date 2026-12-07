@@ -113,6 +113,13 @@
       "when": 1796562309721,
       "tag": "0015_offer_origin_documents",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796608494574,
+      "tag": "0016_installment_periods",
+      "breakpoints": true
     }
   ]
 }

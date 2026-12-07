@@ -71,6 +71,52 @@ export interface OfferPerk {
   atDeed: number | null;
 }
 
+/**
+ * A stretch of the loan's installment (docs/credito-habitacao.md, section 6): months `fromMonth` to
+ * `toMonth` (1-based, both included), at `rate` (the TAN of the stretch, in percent) with the
+ * installment `amount` (contractual, without insurance), as the bank states them. Null: the app
+ * works it out (the rate: the simulation's TAN in the fixed years, Euribor + spread after them).
+ */
+export interface InstallmentPeriod {
+  fromMonth: number;
+  toMonth: number;
+  rate: number | null;
+  amount: number | null;
+  label?: string | null;
+}
+
+/**
+ * A campaign that lowers what is paid in months `fromMonth` to `toMonth` without changing what is
+ * still owed (the bank takes on the interest): `amount` a month or, without it, `rateDiscount`
+ * points on the loan amount (amount × points / 100 / 12, to the cent).
+ */
+export interface InstallmentDiscount {
+  fromMonth: number;
+  toMonth: number;
+  amount: number | null;
+  rateDiscount: number | null;
+  label: string;
+}
+
+/** Money the bank pays back into the account every month (the life insurance's premium, say). */
+export interface MonthlyCredit {
+  fromMonth: number;
+  toMonth: number;
+  amount: number;
+  label: string;
+}
+
+/** The bank takes the campaigns back if the loan is paid off or moved to another bank by `untilMonth`. */
+export interface Clawback {
+  untilMonth: number;
+  description: string;
+}
+
+/** Longest label of a period, a discount or a credit, and the clawback's description. */
+export const PERIOD_LABEL_MAX = 120;
+/** Most points a discount can take off the rate. */
+export const RATE_DISCOUNT_MAX = 10;
+
 export const BANK_MAX = 60;
 /** Who gave the simulation: the bank itself or a credit intermediary's name. */
 export const ORIGIN_MAX = 60;

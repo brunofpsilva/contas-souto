@@ -32,8 +32,9 @@ import { euriborOn, type EuriborHistory } from "@/lib/euribor";
 import { fieldNumber, formatEuros, formatPercent, monthYear } from "@/lib/format";
 import { YOUNG_EXEMPT_UP_TO } from "@/lib/house-taxes";
 import { dayOf } from "@/lib/months";
-import { resolveOffer, type Figure } from "@/lib/mortgage";
-import { EMPTY_CONDITION, offerFigures, RATE_FIELDS, type ConditionValues, type OfferErrors, type OfferValues } from "@/lib/offer-validation";
+import { legacyPeriods, resolveOffer, type Figure } from "@/lib/mortgage";
+import { EMPTY_CONDITION, offerFigures, RATE_FIELDS, type ConditionValues, type OfferErrors, type OfferValues, type PeriodValues } from "@/lib/offer-validation";
+import { EMPTY_PERIOD, InstallmentRows } from "@/components/offer-installment";
 
 /**
  * A mortgage offer, typed by hand (or reviewed, when it came from Claude: `review`, with the
@@ -98,8 +99,6 @@ type CalculatedKey =
   | "spread"
   | "fixedRate"
   | "tan"
-  | "installment"
-  | "installmentAfter"
   | "taeg"
   | "mtic"
   | "earlyRepaymentFixed"
@@ -107,6 +106,26 @@ type CalculatedKey =
 
 /** The commissions on paying early: a bank's above the law's most is warned about as such. */
 const LAW_CAPPED: readonly CalculatedKey[] = ["earlyRepaymentFixed", "earlyRepaymentVariable"];
+
+/** The periods the term, the rate type and the fixed years make (as before there were periods); null until the term is a number. */
+function defaultPeriods(v: Pick<OfferValues, "term" | "termUnit" | "fixedYears">, rateType: RateType) {
+  const term = Number(v.term.trim());
+  const termMonths = v.termUnit === "months" ? term : term * 12;
+  if (!v.term.trim() || !Number.isInteger(term) || termMonths < 1 || termMonths > TERM_MAX) return null;
+  const years = Number(v.fixedYears.trim());
+  const fixedYears = rateType === "mixed" && v.fixedYears.trim() && Number.isInteger(years) && years >= 1 ? years : null;
+  return legacyPeriods({ rateType, fixedYears, termMonths, installment: null, installmentAfter: null });
+}
+
+/** Whether saved periods are just those the term and the fixed years make, without rates or names of their own. */
+function isDefault(periods: readonly PeriodValues[], defaults: ReturnType<typeof defaultPeriods>): boolean {
+  if (!periods.length) return true;
+  return (
+    defaults != null &&
+    periods.length === defaults.length &&
+    periods.every((p, i) => !p.rate.trim() && !p.label.trim() && p.from === String(defaults[i].fromMonth) && p.to === String(defaults[i].toMonth))
+  );
+}
 
 function OfferFields({
   v,
@@ -131,8 +150,22 @@ function OfferFields({
   const [costs, setCosts] = useState(v.costs);
   const [conditions, setConditions] = useState(v.conditions);
   const [perks, setPerks] = useState(v.perks);
+  const [discounts, setDiscounts] = useState(v.discounts);
+  const [credits, setCredits] = useState(v.credits);
   const m = t.mortgage;
   const applies = RATE_FIELDS[rateType];
+
+  // The periods follow the term, the rate type and the fixed years (one period, or the fixed years
+  // and the rest) until one is added, removed or moved by hand; their rate, installment and name stay.
+  const defaults = defaultPeriods(values, rateType);
+  const [periods, setPeriods] = useState(v.periods);
+  const [followTerm, setFollowTerm] = useState(() => isDefault(v.periods, defaultPeriods(v, RATE_TYPES.find((r) => r === v.rateType) ?? "variable")));
+  const shownPeriods =
+    followTerm && defaults ? defaults.map((d, i) => ({ ...(periods[i] ?? EMPTY_PERIOD), from: String(d.fromMonth), to: String(d.toMonth) })) : periods;
+  const onPeriod = (i: number, patch: Partial<PeriodValues>) => {
+    setPeriods(shownPeriods.map((p, k) => (k === i ? { ...p, ...patch } : p)));
+    if (patch.from !== undefined || patch.to !== undefined) setFollowTerm(false);
+  };
 
   // The ECB's Euribor for the index on the simulation's date (today when it is empty), as saving does.
   const rateIndex = RATE_INDEXES.find((r) => r === values.rateIndex) ?? "euribor_12m";
@@ -140,7 +173,7 @@ function OfferFields({
   const ecb = rateType === "fixed" ? null : euriborOn(history, rateIndex, madeOn);
 
   // What the app works out from what is typed so far.
-  const figures = offerFigures({ ...values, rateType, costs, perks });
+  const figures = offerFigures({ ...values, rateType, costs, perks, periods: shownPeriods, discounts, credits });
   const resolved = figures ? resolveOffer(figures, ecb?.value ?? null) : null;
 
   const set = (key: keyof OfferValues) => (ev: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
@@ -153,7 +186,8 @@ function OfferFields({
   const source = (key: string) => {
     if (!sources) return undefined;
     if (sources[key]) return t.mortgage.inDocument(sources[key]);
-    const rows = { costs: v.costs, conditions: v.conditions, perks: v.perks }[key];
+    const rows = { costs: v.costs, conditions: v.conditions, perks: v.perks, periods: v.periods, discounts: v.discounts, credits: v.credits }[key];
+    if (key === "clawback") return v.clawbackUntil.trim() ? undefined : t.mortgage.notInDocument;
     const sent = rows ? rows.length > 0 : String(v[key as keyof OfferValues] ?? "").trim() !== "";
     return sent ? undefined : t.mortgage.notInDocument;
   };
@@ -358,16 +392,32 @@ function OfferFields({
         </div>
       )}
 
-      <div className="grid gap-5 sm:grid-cols-2">
-        {calculated("tan", f.tan, "%", rateType === "variable" ? c.tanVariable : c.tanFixed)}
-        {calculated("installment", rateType === "mixed" ? f.installmentFixed : f.installment, "€", c.installment)}
-      </div>
-      {rateType === "mixed" && <div className="grid gap-5 sm:grid-cols-2">{calculated("installmentAfter", f.installmentAfter, "€", c.installmentAfter)}</div>}
+      <div className="grid gap-5 sm:grid-cols-2">{calculated("tan", f.tan, "%", rateType === "variable" ? c.tanVariable : c.tanFixed)}</div>
 
       <div className="grid gap-5 sm:grid-cols-2">
         {money("insuranceMonthly", f.insuranceMonthly)}
         {money("otherMonthly", f.otherMonthly, f.otherMonthlyHint)}
       </div>
+
+      <InstallmentRows
+        periods={shownPeriods}
+        onPeriod={onPeriod}
+        addPeriod={() => {
+          setPeriods([...shownPeriods, { ...EMPTY_PERIOD, to: shownPeriods.at(-1)?.to ?? "" }]);
+          setFollowTerm(false);
+        }}
+        removePeriod={(i) => {
+          setPeriods(shownPeriods.filter((_, k) => k !== i));
+          setFollowTerm(false);
+        }}
+        discounts={{ rows: discounts, set: setDiscounts }}
+        credits={{ rows: credits, set: setCredits }}
+        clawback={v}
+        resolved={resolved}
+        ownPeriods={(figures?.installmentPeriods?.length ?? 0) > 0}
+        errors={errors}
+        source={(key) => (sources?.[key] ? t.mortgage.inDocument(sources[key]) : key.includes(".") ? undefined : source(key))}
+      />
 
       <div className="grid gap-5 sm:grid-cols-2">
         {calculated("taeg", f.taeg, "%", c.taeg)}

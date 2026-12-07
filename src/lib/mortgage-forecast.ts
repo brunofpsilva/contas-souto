@@ -5,7 +5,7 @@ import type { Messages } from "@/i18n/config";
 import type { EuriborHistory } from "./euribor";
 import { MAX_MONTHS, type ForecastExpense } from "./forecast";
 import { monthOfDate } from "./milestones";
-import { atDeed, offerEuribor, offerPhases, perMonth, resolveOffer, type House, type OfferFigures, type ResolvedOffer } from "./mortgage";
+import { atDeed, offerEuribor, resolveOffer, type House, type OfferFigures, type ResolvedOffer } from "./mortgage";
 import { addMonths, type Month } from "./months";
 
 /** The payments the app makes at the deed. */
@@ -35,8 +35,8 @@ export interface LoanPlan {
 /**
  * What the simulation puts into a forecast that starts in `from` and runs for at most `months`
  * cycles, with the deed on `deedDate`. The money is lent at the deed and the first installment is
- * paid the cycle after it (decision 1). On a mixed rate, each month takes its stretch's per month;
- * a stretch the app can't work out keeps the first one's. The perks' value at the deed lowers the
+ * paid the cycle after it (decision 1). Each month takes its own from the loan's plan (periods,
+ * campaigns, money paid back). The perks' value at the deed lowers the
  * payments there.
  */
 export function loanPlan(o: OfferFigures, r: ResolvedOffer, house: House, deedDate: string, from: Month, months: number): LoanPlan {
@@ -66,16 +66,13 @@ export function loanPlan(o: OfferFigures, r: ResolvedOffer, house: House, deedDa
           return [{ id, expenseId: id, key, amount, month: deedMonth, status: "planned", atDeed: true }];
         });
 
-  const phases = offerPhases(o, r);
-  const first = perMonth(r.installment.value, o);
   const monthly: LoanPlan["monthly"] = [];
-  for (let k = 1; k <= o.termMonths; k++) {
+  for (const { month: k, total: amount } of r.plan) {
     const month = addMonths(deedMonth, k);
     if (month >= end) break;
     if (month < from) continue;
-    const phase = phases.find((p) => p.from <= k && k <= p.to);
-    const amount = (phase && perMonth(phase.installment.value, o)) ?? first;
-    if (amount != null && amount > 0) monthly.push({ month, amount });
+    // Below zero when the bank pays back more than is paid that month: it still counts.
+    if (amount !== 0) monthly.push({ month, amount });
   }
   return { deedMonth, atDeed: payments, monthly };
 }
