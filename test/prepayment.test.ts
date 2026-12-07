@@ -48,7 +48,7 @@ describe("amortize", () => {
   });
 
   test("paying early and keeping the end: a lower installment from the next one", () => {
-    const r = amortize(200_000, [{ months: 480, rate: 3 }], { after: 12, amount: 20_000, keep: "installment" })!;
+    const r = amortize(200_000, [{ months: 480, rate: 3 }], { after: 12, amount: 20_000, change: "installment" })!;
     const owed = balanceAfter(200_000, 3, 480, 12) - 20_000;
     expect(r.installmentAfter).toBeCloseTo((owed * 0.0025) / (1 - 1.0025 ** -468), 6);
     expect(r.months).toBe(480);
@@ -56,8 +56,8 @@ describe("amortize", () => {
 
   test("paying early and keeping the installment: it ends sooner, with less interest", () => {
     const base = amortize(200_000, [{ months: 480, rate: 3 }])!;
-    const shorter = amortize(200_000, [{ months: 480, rate: 3 }], { after: 12, amount: 20_000, keep: "term" })!;
-    const lower = amortize(200_000, [{ months: 480, rate: 3 }], { after: 12, amount: 20_000, keep: "installment" })!;
+    const shorter = amortize(200_000, [{ months: 480, rate: 3 }], { after: 12, amount: 20_000, change: "term" })!;
+    const lower = amortize(200_000, [{ months: 480, rate: 3 }], { after: 12, amount: 20_000, change: "installment" })!;
     expect(shorter.months).toBeLessThan(480);
     expect(shorter.installmentAfter).toBeCloseTo(annuity(200_000, 3, 480), 1);
     // Keeping the installment pays the debt faster, so it saves more interest.
@@ -66,7 +66,7 @@ describe("amortize", () => {
   });
 
   test("paying all that is owed ends the loan there", () => {
-    const r = amortize(10_000, [{ months: 120, rate: 3 }], { after: 12, amount: 1e9, keep: "term" })!;
+    const r = amortize(10_000, [{ months: 120, rate: 3 }], { after: 12, amount: 1e9, change: "term" })!;
     expect(r).toMatchObject({ months: 12, installmentAfter: 0 });
   });
 

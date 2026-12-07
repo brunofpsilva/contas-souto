@@ -70,8 +70,8 @@ export interface RatePhase {
 export interface Prepayment {
   after: number;
   amount: number;
-  /** What the bank changes: the installment (same end) or the term (same installment). */
-  keep: "term" | "installment";
+  /** What the bank changes: "installment" works it out again and keeps the end; "term" brings the end closer and keeps the installment. */
+  change: "installment" | "term";
 }
 
 /**
@@ -109,7 +109,7 @@ export function amortize(
           installmentAfter = 0;
           break;
         }
-        if (prepayment.keep === "installment") {
+        if (prepayment.change === "installment") {
           installment = pmt(owed, i, end - paid);
         } else if (i > 0) {
           // The months the same installment takes to pay what is left.
