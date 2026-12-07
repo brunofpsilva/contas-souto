@@ -2,7 +2,7 @@ import { createMcpHandler } from "@modelcontextprotocol/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { GET, POST } from "@/app/api/mcp/route";
 import { messagesFor } from "@/i18n/config";
-import { cleanSources, offerChecks, offerInputSchema, SOURCE_MAX, toOfferValues, type OfferInput } from "@/lib/connector";
+import { cleanSources, offerChecks, offerInputSchema, offerUpdateSchema, SOURCE_MAX, toOfferValues, type OfferInput } from "@/lib/connector";
 import { connectorServer } from "@/lib/connector-server";
 import { resolveOffer } from "@/lib/mortgage";
 import { validateOffer } from "@/lib/offer-validation";
@@ -101,6 +101,10 @@ describe("connector: from Claude's fields to an offer", () => {
   });
 
   it("takes null as not in the document", () => {
+    // The lists, as JSON text from a chat with an older copy of the tool, give the same.
+    const lists = ["upfrontCosts", "conditions", "perks"] as const;
+    const asText = { id: 3, ...Object.fromEntries(lists.map((f) => [f, JSON.stringify(MIXED[f])])) };
+    expect(offerUpdateSchema.parse(asText)).toEqual(offerUpdateSchema.parse({ id: 3, ...Object.fromEntries(lists.map((f) => [f, MIXED[f]])) }));
     const input = offerInputSchema.parse({ ...MIXED, mtic: null, validUntil: null, upfrontCosts: null, sources: null });
     const v = toOfferValues(input);
     expect([v.mtic, v.validUntil, v.costs]).toEqual(["", "", []]);
@@ -202,6 +206,13 @@ describe("connector: the MCP server", () => {
     // A change needs only the id: every other field is optional.
     expect(tools[4].inputSchema.required).toEqual(["id"]);
     expect(Object.keys(tools[4].inputSchema.properties)).toEqual(expect.arrayContaining(["id", "bank", "conditions", "perks", "sources", "origin", "documentText"]));
+    // Taken as JSON text too, but published as what they are.
+    const shape = (tool: number, field: string) => (tools[tool].inputSchema.properties[field] as { anyOf: { type: string }[] }).anyOf[0].type;
+    expect((tools[4].inputSchema.properties.installmentDiscounts as { description: string }).description).toMatch(/^Campaigns that lower/);
+    for (const tool of [3, 4]) {
+      expect(["installmentPeriods", "installmentDiscounts", "monthlyCredits", "upfrontCosts", "conditions", "perks"].map((f) => shape(tool, f))).toEqual(Array(6).fill("array"));
+      expect([shape(tool, "clawback"), shape(tool, "sources")]).toEqual(["object", "object"]);
+    }
   });
 });
 
