@@ -366,6 +366,8 @@ export const pt = {
     best: "Melhor",
     bestOfRow: "a melhor",
     moreThanBest: (value: string) => `${value} a mais do que a melhor`,
+    bestUntil: (points: number, text: string, bank: string) =>
+      `Deixa de ser a melhor se a Euribor subir mais de ${text} ${points === 1 ? "ponto" : "pontos"}: passa à frente ${bank}`,
     compare: "Comparar",
     compareCaption: "As simulações lado a lado: uma coluna por banco, a melhor de cada linha marcada.",
     compareFewer: "Para comparar, são precisas pelo menos duas simulações.",

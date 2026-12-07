@@ -23,8 +23,9 @@ import {
   type OfferUpdate,
 } from "./connector";
 import { countOfferDocuments, getOffer, getOfferDocument, getSettings, listBanks, listOfferDocuments, listOffers, listOrigins } from "./data";
+import { BREAK_EVEN_MAX, euriborBreakEven } from "./euribor-break-even";
 import { getEuriborHistory, simulationEuribor } from "./euribor-store";
-import { atDeed, offerEuribor, offerSummary, resolveOffer } from "./mortgage";
+import { atDeed, FIRST_YEARS, offerEuribor, offerSummary, resolveOffer } from "./mortgage";
 import { planSteps } from "./mortgage-plan";
 import { dayOf } from "./months";
 import { isImage } from "./offer-documents";
@@ -78,17 +79,23 @@ export function connectorServer(appUrl: string): McpServer {
   async function list(): Promise<CallToolResult> {
     const [offers, history, settings, documents] = await Promise.all([listOffers(), getEuriborHistory(), getSettings(), countOfferDocuments()]);
     const rows = offers.map((o) => ({ o, ...offerSummary(o, offerEuribor(o, history), settings) }));
+    const today = dayOf(new Date());
+    const breakEven = euriborBreakEven(
+      rows.map((x) => ({ ...x.o, resolved: x.resolved, average: x.average })),
+      today,
+    );
     // As the app lists them: by bank, each where its first simulation is in the order (the first years' average).
     const sorted = groupByBank(
       sortOffers(
         rows.map((x) => ({ ...x, status: x.o.status, bank: x.o.bank, validUntil: x.o.validUntil })),
         (x) => x.average,
-        dayOf(new Date()),
+        today,
       ),
       (x) => x.bank,
     ).flatMap((g) => g.offers);
     return answer({
       house: { price: settings.housePrice, depositPaid: settings.depositPaid, imtJovemShare: settings.youngBuyerShare },
+      euriborBreakEven: breakEven && { ...breakEven, delta: Math.round(breakEven.delta * 100) / 100 },
       simulations: sorted.map(({ o, resolved: r, perMonth, average, steps, campaigns }) => ({
         id: o.id,
         bank: o.bank,
@@ -276,6 +283,9 @@ export function connectorServer(appUrl: string): McpServer {
         "grouped by bank as the app shows them (each bank where its first simulation is in that order), with where each came from (origin), " +
         "how many files are attached to it and whether its document's transcription is saved; " +
         "and the house purchase (price, deposit already paid, the part with IMT Jovem). Figures the app worked out are marked in `calculated`. " +
+        `The averages keep today's Euribor for the whole loan; when the best simulation follows the Euribor in the first ${FIRST_YEARS} years, \`euriborBreakEven\` says by how many points (\`delta\`, up to ${BREAK_EVEN_MAX}) ` +
+        "the Euribor would have to rise, on every simulation that follows it, for another (`otherId`) to have the lower average; null otherwise. " +
+        "The best stays the best in the app: this is only how much it depends on the Euribor. " +
         "For every field of one (conditions, perks, costs, note, the transcription, the files), read it with get_mortgage_simulation.",
       annotations: { readOnlyHint: true, openWorldHint: false },
     },

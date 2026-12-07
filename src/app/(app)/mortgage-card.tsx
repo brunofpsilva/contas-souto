@@ -12,6 +12,7 @@ import type { Messages } from "@/i18n/config";
 import type { EuriborHistory } from "@/lib/euribor";
 import { formatEuros, formatNumber, formatPercent } from "@/lib/format";
 import { isExpired, offerEuribor, offerOrigin, offerSummary, rateLine, rateSummary, type House } from "@/lib/mortgage";
+import { breakEvenText, euriborBreakEven } from "@/lib/euribor-break-even";
 import { isComparable, rankOffers } from "@/lib/offer-ranking";
 import { cn } from "@/lib/utils";
 
@@ -65,6 +66,7 @@ export function MortgageCard({
     (o) => o.average,
     today,
   );
+  const breakEven = euriborBreakEven(rows, today);
   const chosen = rows.find((o) => o.status === "chosen") ?? null;
   const toReview = rows.filter((o) => o.status === "review").length;
   const expired = rows.filter((o) => (o.status === "active" || o.status === "chosen") && isExpired(o, today)).length;
@@ -195,6 +197,7 @@ export function MortgageCard({
                       {figure}
                       <span className="ml-auto self-center">{mark}</span>
                     </span>
+                    {best && breakEven && <span className="text-ink-muted text-sm max-md:hidden">{breakEvenText(t, breakEven, rows)}</span>}
                     <span className="text-ink-muted grid text-sm max-md:hidden">
                       <span>{rateLine(t, o)}</span>
                       {o.after?.perMonth != null && (

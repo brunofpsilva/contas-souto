@@ -119,7 +119,7 @@ Bank simulations arrive as PDFs (the European Standardised Information Sheet, "F
 
 | Tool | What it does |
 |---|---|
-| `list_mortgage_simulations` | the simulations in the app's order, grouped by bank, with their first month and 5-year average, status, origin and documents: Claude checks it first so it doesn't add the same one twice |
+| `list_mortgage_simulations` | the simulations in the app's order, grouped by bank, with their first month and 5-year average, status, origin and documents, and from what rise of the Euribor the best stops being the best (`euriborBreakEven`): Claude checks it first so it doesn't add the same one twice |
 | `get_mortgage_simulation` | every field of one simulation, the sentence of the document each figure came from, what the app worked out, and where its maths disagrees with the bank's |
 | `add_mortgage_simulation` | saves a new simulation, "To review", and answers with the link to review it |
 | `update_mortgage_simulation` | changes only the fields sent, keeping the status; saved only if nobody saved the simulation in the meantime |

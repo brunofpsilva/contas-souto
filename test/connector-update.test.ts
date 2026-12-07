@@ -251,8 +251,10 @@ describe("connector: where a simulation came from", () => {
   it("lists them by bank, with how many files each has", async () => {
     store.files = [{ id: 11, offerId: 3, name: "print.png", type: "image/png", data: Buffer.from("x"), createdBy: null, createdAt: new Date() }];
     const r = await call("list_mortgage_simulations", {});
-    const [sim] = JSON.parse(r.content[0].text!).simulations;
-    expect(sim).toMatchObject({ id: 3, origin: "Banco", documents: 1, hasTranscription: true });
+    const body = JSON.parse(r.content[0].text!);
+    expect(body.simulations[0]).toMatchObject({ id: 3, origin: "Banco", documents: 1, hasTranscription: true });
+    // One simulation: no best, so nothing to say about the Euribor.
+    expect(body.euriborBreakEven).toBeNull();
   });
 });
 
