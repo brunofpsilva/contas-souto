@@ -35,7 +35,7 @@ const ROW_LINK =
  * The house purchase in a few lines (edited on its own page) and the offers received, by bank: one
  * card per bank, the banks with one to review first, then from the one with the lowest per month; in
  * each, its simulations in that order, each with where it came from, how far it is from the best
- * and at most one warning. Under them, the ECB's
+ * and at most one warning. At the bottom, in small print, the ECB's
  * latest Euribor. From md up, "Comparar" opens them side by side (docs/credito-habitacao.md, section 4.1).
  */
 export default async function MortgagePage() {
@@ -221,28 +221,20 @@ export default async function MortgagePage() {
           </Card>
         )}
 
-        {latest && (
-          <Card className="grid gap-2 p-4">
-            <p className="grid">
-              <span className="font-medium">{m.euriborLatest(monthYear(t, latest.month))}</span>
-              <span className="text-ink-muted text-sm">{m.euriborSource}</span>
-            </p>
-            <dl className="grid grid-cols-3 gap-3">
-              {RATE_INDEXES.map((i) => (
-                <KeyFigure key={i} label={m.indexShort[i]}>
-                  {formatPercent(t, latest.values[i])}
-                </KeyFigure>
-              ))}
-            </dl>
-          </Card>
-        )}
-
         <Button asChild className="max-sm:w-full sm:justify-self-start">
           <Link href="/mortgage/new">
             <Plus aria-hidden />
             {m.addOffer}
           </Link>
         </Button>
+
+        {/* A footnote, not a card: it is context, not something to act on. */}
+        {latest && (
+          <p className="text-ink-muted text-sm">
+            {m.euriborLatest(monthYear(t, latest.month))} ({m.euriborSource}):{" "}
+            {RATE_INDEXES.map((i) => `${m.indexShort[i]} ${formatPercent(t, latest.values[i])}`).join(" · ")}
+          </p>
+        )}
       </Section>
     </div>
   );
