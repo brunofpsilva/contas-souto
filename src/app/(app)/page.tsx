@@ -2,7 +2,6 @@ import { ChevronRight, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { Amount } from "@/components/amount";
 import { BalanceChart } from "@/components/balance-chart";
-import { BankLogo } from "@/components/bank-logo";
 import { BudgetBar } from "@/components/budget-bar";
 import { ForecastStatus } from "@/components/forecast-status";
 import { RefreshButton } from "@/components/refresh-button";
@@ -13,9 +12,8 @@ import { computeBudget, totalsByPayee } from "@/lib/budget";
 import { cycleOf } from "@/lib/cycle";
 import { getAccounts, getMilestoneDates, getSettings, getTrend, listOffers, listPayments, listRooms } from "@/lib/data";
 import { getEuriborHistory } from "@/lib/euribor-store";
-import { offerEuribor, perMonth, resolveOffer } from "@/lib/mortgage";
 import { loanNotice, loanPaymentName, planFor } from "@/lib/mortgage-forecast";
-import { inPlay, isComparable, sortOffers } from "@/lib/offer-ranking";
+import { inPlay } from "@/lib/offer-ranking";
 import { computeForecast } from "@/lib/forecast";
 import { simulate } from "@/lib/simulate";
 import { balancePoints } from "@/lib/forecast-view";
@@ -25,6 +23,7 @@ import { dayOf } from "@/lib/months";
 import { syncStatus } from "@/lib/sync";
 import { cn } from "@/lib/utils";
 import { MilestoneTable, type MilestoneRow } from "./milestone-table";
+import { MortgageCard } from "./mortgage-card";
 import { requireUser } from "@/lib/auth";
 
 const TILE = "focus-visible:ring-ring/50 grid min-h-11 content-center rounded-sm outline-none focus-visible:ring-3";
@@ -53,24 +52,9 @@ export default async function HomePage() {
     getSettings(),
   ]);
   const today = dayOf(new Date());
-  // Offers still in play; the cheapest per month among the reviewed ones still valid.
-  const liveOffers = offers.filter(inPlay);
-  // Read by Claude and still to confirm in the app.
-  const toReview = offers.filter((o) => o.status === "review").length;
-  const lowest = sortOffers(
-    liveOffers
-      .filter((o) => isComparable(o, today))
-      .map((o) => {
-        const { installment } = resolveOffer(o, offerEuribor(o, euribor));
-        return { ...o, calculated: installment.calculated, perMonth: perMonth(installment.value, o) };
-      }),
-    (o) => o.perMonth,
-    today,
-  )[0];
   // The chosen simulation in the forecast: its payments at the deed ("Do crédito") and its per month after it.
   const cycle = cycleOf(new Date());
   const chosen = offers.find((o) => o.status === "chosen") ?? null;
-  const chosenInstallment = chosen && resolveOffer(chosen, offerEuribor(chosen, euribor)).installment;
   const plan = chosen && planFor(chosen, euribor, settings, cycle);
   const notice = loanNotice(chosen != null, dates.deedDate, cycle);
   const payments = [
@@ -141,7 +125,8 @@ export default async function HomePage() {
 
   return (
     // Phones: one column in code order (summary, milestones, chart, payees, rooms).
-    // From md up, two rows on the same 5/7 columns (summary and chart, then milestones and rooms), then payees full width.
+    // From md up, two rows on the same 5/7 columns (summary and chart, then milestones and rooms), then the mortgage and
+    // the payees full width.
     <div className="grid gap-6 md:grid-cols-12 md:items-start">
       {/* Summary and chart stretch to the same height, so both cards line up top and bottom. */}
       <Section id="summary" title={t.home.summary} className="md:col-span-5 md:grid-rows-[auto_1fr] md:self-stretch">
@@ -214,9 +199,7 @@ export default async function HomePage() {
         </Card>
       </Section>
 
-      {/* Milestones and the mortgage share the left column (the mortgage pays at the deed). */}
-      <div className="grid content-start gap-6 md:col-span-5 md:row-start-2">
-      <Section id="milestones" title={t.home.milestones}>
+      <Section id="milestones" title={t.home.milestones} className="md:col-span-5 md:row-start-2">
         {steps.length > 0 ? (
           <MilestoneTable rows={steps} reserve={f.reserve} />
         ) : (
@@ -235,45 +218,21 @@ export default async function HomePage() {
         )}
       </Section>
 
-      <Section id="mortgage" title={t.home.mortgage}>
-        <Card>
-          <Link
-            href={liveOffers.length ? "/mortgage" : "/mortgage/new"}
-            className="focus-visible:ring-ring/50 hover:bg-surface-muted/50 flex min-h-14 items-center justify-between gap-3 rounded-xl px-4 py-2 outline-none focus-visible:ring-3"
-          >
-            <span className="flex min-w-0 items-center gap-3">
-              {chosen && <BankLogo bank={chosen.bank} />}
-              <span className="grid min-w-0 gap-0.5">
-                {/* Once one is chosen, it is the one that matters: the bank and what the forecast counts per month. */}
-                <span className={chosen || lowest || toReview ? "font-medium" : undefined}>
-                  {chosen ? chosen.bank : liveOffers.length ? t.mortgage.offerCount(liveOffers.length) : t.mortgage.noOffers}
-                </span>
-                {chosen && chosenInstallment && (
-                  <span className="text-ink-muted text-sm">
-                    {t.mortgage.inForecast} · {chosenInstallment.calculated && t.mortgage.approx}
-                    <Amount v={perMonth(chosenInstallment.value, chosen)} whole />
-                    {t.mortgage.perMonth}
-                  </span>
-                )}
-                {!chosen && lowest && (
-                  <span className="text-ink-muted text-sm">
-                    {t.mortgage.lowest(lowest.bank)} {lowest.calculated && t.mortgage.approx}
-                    <Amount v={lowest.perMonth} whole />
-                    {t.mortgage.perMonth}
-                  </span>
-                )}
-                {toReview > 0 && <span className="text-warning text-sm font-medium">{t.mortgage.toReview(toReview)}</span>}
-                {notice && <span className="text-ink-muted text-sm">{t.mortgage[notice]}</span>}
-              </span>
-            </span>
-            <span className="text-brand flex shrink-0 items-center gap-1 font-medium">
-              {liveOffers.length ? t.common.view : t.mortgage.addOffer}
-              <ChevronRight className="size-4" aria-hidden />
-            </span>
-          </Link>
-        </Card>
+      {/* Full width under milestones and rooms on md up (under the milestones on phones): the loan is paid at the deed. */}
+      <Section
+        id="mortgage"
+        title={t.home.mortgage}
+        className="md:col-span-12 md:row-start-3"
+        action={
+          offers.some(inPlay) && (
+            <Link href="/mortgage" className={LINK}>
+              {t.mortgage.seeOffers}
+            </Link>
+          )
+        }
+      >
+        <MortgageCard t={t} offers={offers.filter(inPlay)} euribor={euribor} house={settings} today={today} notice={notice} />
       </Section>
-      </div>
 
       {s.available != null && f.months.length > 0 && (
         <Section
@@ -302,7 +261,7 @@ export default async function HomePage() {
         <Section
           id="payees"
           title={t.home.payees}
-          className="md:col-span-12 md:row-start-3"
+          className="md:col-span-12 md:row-start-4"
         >
           <Card className="overflow-hidden">
             <table className="w-full text-sm">
