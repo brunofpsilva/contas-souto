@@ -186,7 +186,6 @@ export const pt = {
     changed: "Outra pessoa alterou esta despesa entretanto. Abre-a de novo para ver as alterações.",
     /** One of several payments, from a past month and still to pay. */
     paymentOverdue: (month: string) => `Atrasado · ${month}`,
-    details: "Detalhes",
     note: "Nota",
   },
 

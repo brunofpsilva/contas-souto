@@ -174,7 +174,6 @@ export const en: Messages = {
     gone: "This expense no longer exists.",
     changed: "Someone else changed this expense in the meantime. Open it again to see the changes.",
     paymentOverdue: (month) => `Overdue · ${month}`,
-    details: "Details",
     note: "Note",
   },
 

@@ -35,7 +35,7 @@ function whenText(t: Messages, p: Payment, dates: MilestoneDates): string {
 /**
  * One expense, to read (editing is a page of its own), in the style of a simulation's page: the
  * amount in large type and, in several payments, what is paid and still to pay; each payment down
- * a line of dots; the room, the payee and the note.
+ * a line of dots; the room and the payee beside the amount; the note.
  */
 export default async function ExpensePage({ params }: PageProps<"/expenses/[id]">) {
   await requireUser();
@@ -56,7 +56,8 @@ export default async function ExpensePage({ params }: PageProps<"/expenses/[id]"
   const only = several ? null : payments[0];
 
   return (
-    // Phones: one column. From md up: the amount and the payments on the left, the details on the right.
+    // Phones: one column. From md up: the amount and its details in one card, full width; under it the payments
+    // and the note side by side, both under a title so they line up.
     <div className="grid gap-6 md:grid-cols-12 md:items-start">
       <header className="flex items-start justify-between gap-3 md:col-span-12">
         <div className="grid min-w-0 gap-1">
@@ -71,9 +72,9 @@ export default async function ExpensePage({ params }: PageProps<"/expenses/[id]"
         </Button>
       </header>
 
-      <div className="grid content-start gap-6 md:col-span-7">
-        {/* The one big number: the expense, whole. */}
-        <Card className="grid gap-1 p-4">
+      {/* The one big number, full width, with what it is for beside it (under it on phones): no half-empty column. */}
+      <Card className="md:col-span-12 md:grid md:grid-cols-12">
+        <div className="grid content-start gap-1 p-4 md:col-span-7 md:px-6 md:py-5">
           <h3 className="text-ink-muted text-sm">{several ? t.expenseForm.total : t.expenseForm.amount}</h3>
           <p className="text-figure font-semibold">
             <Amount v={total} />
@@ -101,59 +102,57 @@ export default async function ExpensePage({ params }: PageProps<"/expenses/[id]"
               </p>
             ))
           )}
-        </Card>
+        </div>
+        <dl className="grid content-center gap-2 border-t p-4 md:col-span-5 md:border-t-0 md:border-l md:px-6 md:py-5">
+          <Line label={t.expenses.facets.room} text>{room ?? t.budget.noRoom}</Line>
+          <Line label={t.expenses.facets.payee} text>{e.payee || t.expenses.noPayee}</Line>
+        </dl>
+      </Card>
 
-        {several && (
-          <Section id="payments" title={t.expenseForm.installments}>
-            <Card className="p-4">
-              {/* Dark dot: paid; lighter: still to pay (the two tones of the bar above). */}
-              <Timeline>
-                {payments.map((p, i) => (
-                  <TimelineItem key={p.id} dot={p.status === "paid" ? "dark" : "light"}>
-                    <div className="flex items-baseline justify-between gap-3">
-                      <span className="font-medium">{t.expenseForm.installmentTitle(i + 1)}</span>
-                      <Amount v={p.amount} className="font-semibold" />
-                    </div>
-                    {/* An overdue payment says its month in the warning, so it isn't written twice. */}
-                    {overdue(p) ? (
-                      <span className="text-warning flex items-center gap-1.5 text-sm font-medium">
-                        <TriangleAlert className="size-4 shrink-0" aria-hidden />
-                        {t.expenses.paymentOverdue(longMonth(t, p.month))}
-                      </span>
-                    ) : (
-                      <span className="text-ink-muted text-sm">{whenText(t, p, dates)}</span>
-                    )}
-                    {p.status === "paid" && (
-                      <span className="text-ink-muted flex items-center gap-1.5 text-sm">
-                        <Check className="size-4 shrink-0" aria-hidden />
-                        {paidNote(p) ?? t.expenseForm.paymentPaid}
-                      </span>
-                    )}
-                  </TimelineItem>
-                ))}
-              </Timeline>
-            </Card>
-          </Section>
-        )}
-      </div>
-
-      <div className="grid content-start gap-6 md:col-span-5">
-        <Section id="details" title={t.expenses.details}>
-          <Card className="grid gap-3 p-4">
-            <dl className="grid gap-2">
-              <Line label={t.expenses.facets.room} text>{room ?? t.budget.noRoom}</Line>
-              <Line label={t.expenses.facets.payee} text>{e.payee || t.expenses.noPayee}</Line>
-            </dl>
-            {e.note && (
-              <div className="grid gap-0.5 border-t pt-3">
-                <h3 className="text-ink-muted text-sm">{t.expenses.note}</h3>
-                <p className="wrap-break-word whitespace-pre-line">{e.note}</p>
-              </div>
-            )}
+      {/* Under it, sections that all start with a title, so they line up. */}
+      {several && (
+        <Section id="payments" title={t.expenseForm.installments} className="md:col-span-7">
+          <Card className="p-4">
+            {/* Dark dot: paid; lighter: still to pay (the two tones of the bar above). */}
+            <Timeline>
+              {payments.map((p, i) => (
+                <TimelineItem key={p.id} dot={p.status === "paid" ? "dark" : "light"}>
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="font-medium">{t.expenseForm.installmentTitle(i + 1)}</span>
+                    <Amount v={p.amount} className="font-semibold" />
+                  </div>
+                  {/* An overdue payment says its month in the warning, so it isn't written twice. */}
+                  {overdue(p) ? (
+                    <span className="text-warning flex items-center gap-1.5 text-sm font-medium">
+                      <TriangleAlert className="size-4 shrink-0" aria-hidden />
+                      {t.expenses.paymentOverdue(longMonth(t, p.month))}
+                    </span>
+                  ) : (
+                    <span className="text-ink-muted text-sm">{whenText(t, p, dates)}</span>
+                  )}
+                  {p.status === "paid" && (
+                    <span className="text-ink-muted flex items-center gap-1.5 text-sm">
+                      <Check className="size-4 shrink-0" aria-hidden />
+                      {paidNote(p) ?? t.expenseForm.paymentPaid}
+                    </span>
+                  )}
+                </TimelineItem>
+              ))}
+            </Timeline>
           </Card>
         </Section>
-        {e.createdBy && <p className="text-ink-muted text-xs">{t.expenses.createdBy(name(e.createdBy))}</p>}
-      </div>
+      )}
+
+      {e.note && (
+        <Section id="note" title={t.expenses.note} className={several ? "md:col-span-5" : "md:col-span-7"}>
+          <Card className="p-4">
+            <p className="wrap-break-word whitespace-pre-line">{e.note}</p>
+          </Card>
+        </Section>
+      )}
+
+      {/* Who made it closes the page, full width, instead of hanging under a column. */}
+      {e.createdBy && <p className="text-ink-muted border-t pt-3 text-xs md:col-span-12">{t.expenses.createdBy(name(e.createdBy))}</p>}
     </div>
   );
 }

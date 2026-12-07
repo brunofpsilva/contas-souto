@@ -156,24 +156,25 @@ export default async function OfferPage({ params }: PageProps<"/mortgage/[id]">)
   const prepay = prepaymentExamples(o, r);
 
   return (
-    // From md up: the figures, the forecast, the rate, the loan and paying early on the left; what the bank
+    // From md up: the figures full width; under them the forecast, the rate, the loan and paying early on the left; what the bank
     // asks for, the costs, the perks and the documents on the right. On phones, one column (the two
     // columns' boxes don't count, `contents`) in the order of a decision: the figures, what the bank asks
     // for, what it costs at the deed, the forecast, then the details.
     <div className="grid gap-6 md:grid-cols-12 md:items-start">
-      {/* The logo and the action on one line, so the name has the whole width below them, even on a phone. */}
-      <header className="grid gap-3 md:col-span-12">
-        <div className="flex items-center justify-between gap-3">
+      {/* On a phone, the logo and the action on one line, so the name has the whole width below them.
+          From md up, one line: the logo, the name, the action. */}
+      <header className="grid gap-3 md:col-span-12 md:flex md:items-center md:gap-4">
+        <div className="flex items-center justify-between gap-3 md:contents">
           <BankLogo bank={o.bank} size="lg" />
           {/* Read by Claude and not confirmed yet: reviewing it is the next step. */}
-          <Button asChild variant={o.status === "review" ? "default" : "outline"} className="shrink-0">
+          <Button asChild variant={o.status === "review" ? "default" : "outline"} className="shrink-0 md:order-last">
             <Link href={`/mortgage/${o.id}/edit`}>
               <Pencil aria-hidden />
               {o.status === "review" ? m.review : t.common.edit}
             </Link>
           </Button>
         </div>
-        <div className="grid min-w-0 gap-1">
+        <div className="grid min-w-0 gap-1 md:flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-2xl font-semibold wrap-break-word">{o.bank}</h2>
             {(o.status === "review" || o.status === "chosen") && (
@@ -196,9 +197,10 @@ export default async function OfferPage({ params }: PageProps<"/mortgage/[id]">)
         </div>
       </header>
 
-      <div className="grid content-start gap-6 max-md:contents md:col-span-7">
-        {/* The one big number: what leaves the accounts every month, at first. */}
-        <Card className="grid gap-1 p-4 max-md:order-1">
+      {/* The one big number, full width: what leaves the accounts every month, at first; the TAEG and the
+          total beside it from md up, under it on phones. Both columns below then start with a title. */}
+      <Card className="grid gap-1 p-4 max-md:order-1 md:col-span-12 md:grid-cols-12 md:items-end md:gap-6 md:px-6 md:py-5">
+        <div className="grid gap-1 md:col-span-6">
           <h3 className="text-ink-muted text-sm">{heroLabel}</h3>
           <p className="text-figure font-semibold">
             {approx(r.installment.calculated)}
@@ -209,18 +211,20 @@ export default async function OfferPage({ params }: PageProps<"/mortgage/[id]">)
               {parts.map((p) => `${p.label} ${formatEuros(t, p.v, { whole: true })}`).join(" · ")}
             </p>
           )}
-          <dl className="mt-3 grid grid-cols-2 gap-3 border-t pt-3">
-            <KeyFigure label={f.taeg}>
-              {approx(r.taeg.calculated)}
-              {formatPercent(t, r.taeg.value)}
-            </KeyFigure>
-            <KeyFigure label={m.totalToPay}>
-              {approx(r.mtic.calculated)}
-              <Amount v={mtic} whole />
-            </KeyFigure>
-          </dl>
-        </Card>
+        </div>
+        <dl className="mt-3 grid grid-cols-2 gap-3 border-t pt-3 md:col-span-6 md:mt-0 md:gap-6 md:border-t-0 md:pt-0 md:[&_dd]:text-xl md:[&_dd]:font-semibold md:[&>div]:border-l md:[&>div]:pl-6">
+          <KeyFigure label={f.taeg}>
+            {approx(r.taeg.calculated)}
+            {formatPercent(t, r.taeg.value)}
+          </KeyFigure>
+          <KeyFigure label={m.totalToPay}>
+            {approx(r.mtic.calculated)}
+            <Amount v={mtic} whole />
+          </KeyFigure>
+        </dl>
+      </Card>
 
+      <div className="grid content-start gap-6 max-md:contents md:col-span-7">
         {usable && (
           <Section id="forecast" title={m.withThisOffer} className="max-md:order-4">
             <Card className="grid gap-3 p-4">
@@ -509,9 +513,10 @@ export default async function OfferPage({ params }: PageProps<"/mortgage/[id]">)
             )}
           </Card>
         </Section>
-
-        {meta.length > 0 && <p className="text-ink-muted text-xs max-md:order-11">{meta.join(" · ")}</p>}
       </div>
+
+      {/* Where it came from closes the page, full width, instead of hanging under a column. */}
+      {meta.length > 0 && <p className="text-ink-muted border-t pt-3 text-xs max-md:order-11 md:col-span-12">{meta.join(" · ")}</p>}
     </div>
   );
 }
