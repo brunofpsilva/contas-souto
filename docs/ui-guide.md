@@ -8,7 +8,7 @@ Portuguese (`pt`, European) is the default language; English (`en`) has the same
 
 ## 1. Writing
 
-**Tone.** Calm, direct and impersonal. The app describes what is happening; buttons say what to do. In Portuguese, no "tu" and no "vocês". A few older messages still use "tu" ("Escolhe um ficheiro.", "Abre-a de novo…", "Revê-a primeiro."): don't add more.
+**Tone.** Calm, direct and impersonal. The app describes what is happening; buttons say what to do. In Portuguese, no "tu" and no "vocês". In English, no "you": describe what is needed ("It has to be reviewed first.").
 
 | Instead of | Write |
 |---|---|
