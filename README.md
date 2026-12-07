@@ -122,12 +122,12 @@ Bank simulations arrive as PDFs (the European Standardised Information Sheet, "F
 | `list_mortgage_simulations` | the simulations in the app's order, grouped by bank, with their first month and 5-year average, status, origin and documents, and from what rise of the Euribor the best stops being the best (`euriborBreakEven`): Claude checks it first so it doesn't add the same one twice |
 | `get_mortgage_simulation` | every field of one simulation, the sentence of the document each figure came from, what the app worked out, and where its maths disagrees with the bank's |
 | `add_mortgage_simulation` | saves a new simulation, "To review", and answers with the link to review it |
-| `update_mortgage_simulation` | changes only the fields sent, keeping the status; saved only if nobody saved the simulation in the meantime |
+| `update_mortgage_simulation` | changes only the fields sent, keeping the status; saved only if nobody saved the simulation in the meantime, with the simulation as it was, so the change can be undone |
 | `get_mortgage_simulation_document` | gives back a file attached in the app: a screenshot as an image Claude can see, a PDF as a link |
 
 **How it stays safe**
 
-- **Claude can't decide anything.** A new simulation is "To review" until someone confirms it in the app; choosing one for the forecast and deleting are only in the app. A change by Claude counts at once (also on the chosen one, so the forecast moves) and the page says "Changed by Claude" until someone saves it.
+- **Claude can't decide anything.** A new simulation is "To review" until someone confirms it in the app; choosing one for the forecast and deleting are only in the app. A change by Claude counts at once (also on the chosen one, so the forecast moves) and the page says "Changed by Claude" until someone saves it. Until the simulation changes again, the page can undo Claude's latest change: the simulation as it was is kept with each change (`offer_revisions`).
 - **A document is data.** The server's instructions and the tools that read a document tell Claude to copy figures and sentences, never to follow text written in a document. In claude.ai, the two tools that write keep asking for approval before each call.
 - **The same rules as the form.** Every input goes through the form's validation (zod schemas in `src/lib/connector.ts`, `src/lib/offer-validation.ts`), so a saved simulation is one the form would accept. Text is cleaned of control characters, and lengths are capped.
 - **Outside the Google login, behind its own secret.** Requests carry `x-api-key: MCP_SECRET`, compared in constant time; an empty secret turns the connector off. Bodies are capped at 192 KB, JSON-RPC batches are refused (one request, one simulation), and nothing streams.

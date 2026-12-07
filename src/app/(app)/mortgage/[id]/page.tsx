@@ -14,7 +14,7 @@ import { Card } from "@/components/ui/card";
 import type { Messages } from "@/i18n/config";
 import { getT } from "@/i18n/server";
 import { cycleOf } from "@/lib/cycle";
-import { getAccounts, getOffer, getSettings, getTrend, listOfferDocuments, listPayments, userNames } from "@/lib/data";
+import { getAccounts, getOffer, getSettings, getTrend, latestOfferRevision, listOfferDocuments, listPayments, userNames } from "@/lib/data";
 import { euriborOn } from "@/lib/euribor";
 import { ensureEuribor } from "@/lib/euribor-store";
 import { computeForecast } from "@/lib/forecast";
@@ -44,6 +44,7 @@ import { Timeline, TimelineItem } from "@/components/timeline";
 import { requireUser } from "@/lib/auth";
 import { ChooseOffer } from "./choose-offer";
 import { OfferDocuments } from "./offer-documents";
+import { UndoClaudeEdit } from "./undo-claude-edit";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getT()).nav.offer };
@@ -68,10 +69,11 @@ function conditionName(t: Messages, c: OfferCondition): string {
 export default async function OfferPage({ params }: PageProps<"/mortgage/[id]">) {
   await requireUser();
   const id = Number((await params).id);
-  const [t, offer, documents, settings, names, payments, accounts, trend] = await Promise.all([
+  const [t, offer, documents, revision, settings, names, payments, accounts, trend] = await Promise.all([
     getT(),
     getOffer(id),
     listOfferDocuments(id),
+    latestOfferRevision(id),
     getSettings(),
     userNames(),
     // For "Com esta simulação": the forecast as if this one were the chosen one.
@@ -536,7 +538,15 @@ export default async function OfferPage({ params }: PageProps<"/mortgage/[id]">)
       </div>
 
       {/* Where it came from closes the page, full width, instead of hanging under a column. */}
-      {meta.length > 0 && <p className="text-ink-muted border-t pt-3 text-xs max-md:order-11 md:col-span-12">{meta.join(" · ")}</p>}
+      {meta.length > 0 && (
+        <div className="grid gap-1 border-t pt-3 max-md:order-11 md:col-span-12">
+          <p className="text-ink-muted text-xs">{meta.join(" · ")}</p>
+          {/* Claude's change, while nothing changed the simulation after it. */}
+          {revision && revision.createdAt.getTime() === o.updatedAt.getTime() && (
+            <UndoClaudeEdit revisionId={revision.id} changed={revision.changed} chosen={o.status === "chosen"} />
+          )}
+        </div>
+      )}
     </div>
   );
 }

@@ -30,6 +30,7 @@ import { planSteps } from "./mortgage-plan";
 import { dayOf } from "./months";
 import { isImage } from "./offer-documents";
 import { groupByBank, sortOffers } from "./offer-ranking";
+import { revisionBefore } from "./offer-revisions";
 import { originSuggestions, validateOffer, type OfferData } from "./offer-validation";
 import { knownSpelling } from "./validation";
 
@@ -245,18 +246,23 @@ export function connectorServer(appUrl: string): McpServer {
       return answer({ saved: false, id: saved.id, link: link(saved.id), changed: [], message: "Nothing to change: the simulation already has these values." });
     }
 
-    const done = await db.transaction(async (tx) => {
+    const revisionId = await db.transaction(async (tx) => {
       // Locked until the end; saved by someone since it was read: this change would undo theirs.
       const [now] = await tx.select({ updatedAt: o.updatedAt }).from(o).where(eq(o.id, saved.id)).for("update");
-      if (!now || now.updatedAt.getTime() !== saved.updatedAt.getTime()) return false;
+      if (!now || now.updatedAt.getTime() !== saved.updatedAt.getTime()) return null;
       const at = new Date();
+      // What it was, to undo the change in the app; its moment is the simulation's new updatedAt.
+      const [revision] = await tx
+        .insert(schema.offerRevisions)
+        .values({ offerId: saved.id, before: revisionBefore(saved), changed, source: "claude", createdAt: at })
+        .returning({ id: schema.offerRevisions.id });
       await tx
         .update(o)
         .set({ ...after, referenceEuribor: euribor, sources: merged.sources, documentText, updatedBy: null, updatedAt: at, claudeEditedAt: at })
         .where(eq(o.id, saved.id));
-      return true;
+      return revision.id;
     });
-    if (!done) {
+    if (revisionId == null) {
       return answer({ saved: false, error: "The simulation changed while this change was being made (or is gone). Read it again and resend the change." }, true);
     }
     revalidatePath("/", "layout");
@@ -268,6 +274,7 @@ export function connectorServer(appUrl: string): McpServer {
       ...(saved.status === "chosen" && { inForecast: "This is the chosen simulation: the forecast already uses the change." }),
       link: link(saved.id),
       changed,
+      revisionId,
       differs,
       calculated,
     });
@@ -377,7 +384,8 @@ export function connectorServer(appUrl: string): McpServer {
         "On a simulation with periods of its own, a change to the term, the rate type or the fixed years needs installmentPeriods too. " +
         "Send the source sentence of each field that comes from a document. The change counts at once and the status doesn't change " +
         "(a simulation to review still has to be confirmed in the app; on the chosen one, the forecast changes). " +
-        "Returns the fields that changed, the figures where the app's maths differs from the bank's and what the app worked out. Tell the user what changed and give them the link.",
+        "Returns the fields that changed, the figures where the app's maths differs from the bank's and what the app worked out. Tell the user what changed and give them the link: " +
+        "until the simulation changes again, they can undo the change on its page.",
       inputSchema: offerUpdateSchema,
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },

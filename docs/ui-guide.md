@@ -27,7 +27,7 @@ Portuguese (`pt`, European) is the default language; English (`en`) has the same
 
 **Errors.** What happened and, when there is one, how to fix it. No technical names (no `WALLET_API_TOKEN`, no "error 500"); the detail goes to the server log.
 
-**Confirmations.** Only before deleting (`ConfirmDialog`). The title asks with the name ("Apagar «Sofá»?") and the button repeats the action ("Apagar despesa").
+**Confirmations.** Only before deleting, or undoing a change by Claude, whose values are lost (`ConfirmDialog`). The title asks with the name ("Apagar «Sofá»?") and the button repeats the action ("Apagar despesa").
 
 **Names in quotes.** Through `t.quote`: «Sofá» in Portuguese, “Sofa” in English. Plurals inside the dictionary: a text that takes a number is a function there (`expenseCount`, `roomsOver`…), never `n + "s"` in a component.
 
@@ -173,7 +173,7 @@ Use these before writing new markup.
 | A form field with label, hint and error | `Field`; `UnitInput` for a value with a unit |
 | Form buttons | `ActionBar` |
 | The result of an action | `ActionMessage` (announced to screen readers) |
-| Confirming a delete | `ConfirmDialog` |
+| Confirming a delete or an undo | `ConfirmDialog` |
 | An explanation on demand | `HelpPopover` (the "(i)") |
 | The forecast state | `ForecastStatus` |
 | Paid / still to pay against a limit | `BudgetBar`, `BarLegend` |

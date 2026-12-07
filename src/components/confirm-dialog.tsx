@@ -13,19 +13,22 @@ import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n/client";
 
 /**
- * Confirmation before deleting: the title asks with the name ("Delete “Sofa”?") and the button
- * repeats the action ("Delete expense"). The child is the button that opens the dialog.
+ * Confirmation before deleting or undoing (what goes is lost): the title asks with the name ("Delete “Sofa”?")
+ * and the button repeats the action ("Delete expense"). The child is the button that opens the dialog.
  */
 export function ConfirmDialog({
   title,
   description,
   confirmText,
+  pendingText,
   onConfirm,
   children,
 }: {
   title: string;
   description?: string;
   confirmText: string;
+  /** While it runs; "A apagar…" when left out. */
+  pendingText?: string;
   onConfirm: () => void | Promise<void>;
   children: React.ReactNode;
 }) {
@@ -58,7 +61,7 @@ export function ConfirmDialog({
               })
             }
           >
-            {pending ? t.common.deleting : confirmText}
+            {pending ? (pendingText ?? t.common.deleting) : confirmText}
           </Button>
         </div>
       </AlertDialogContent>

@@ -8,6 +8,8 @@ const store = vi.hoisted(() => ({
   /** What the locked row says when the change is saved. */
   lockedAt: null as Date | null,
   writes: [] as Record<string, unknown>[],
+  /** The revisions inserted, to undo a change. */
+  revisions: [] as Record<string, unknown>[],
   /** The files attached to simulation 3. */
   files: [] as { id: number; offerId: number; name: string; type: string; data: Buffer; createdBy: null; createdAt: Date }[],
 }));
@@ -16,6 +18,11 @@ vi.mock("@/db", async () => {
   const schema = await import("@/db/schema");
   const tx = {
     select: () => ({ from: () => ({ where: () => ({ for: async () => (store.lockedAt ? [{ updatedAt: store.lockedAt }] : []) }) }) }),
+    insert: () => ({
+      values: (values: Record<string, unknown>) => ({
+        returning: async () => [{ id: store.revisions.push(values) }],
+      }),
+    }),
     update: () => ({
       set: (values: Record<string, unknown>) => ({
         where: async () => {
@@ -129,6 +136,7 @@ beforeEach(() => {
   store.saved = structuredClone(SAVED);
   store.lockedAt = new Date(UPDATED);
   store.writes = [];
+  store.revisions = [];
   store.files = [];
 });
 
@@ -180,6 +188,15 @@ describe("connector: update_mortgage_simulation", () => {
     expect(w.claudeEditedAt).toBeInstanceOf(Date);
   });
 
+  it("keeps the simulation as it was, once per change, at the moment it leaves", async () => {
+    const { body } = await update({ id: 3, spread: 0.6, sources: { spread: "Spread: 0,60%" } });
+    expect(body.revisionId).toBe(1);
+    expect(store.revisions).toHaveLength(1);
+    const r = store.revisions[0];
+    const { id: _id, status: _s, source: _src, createdBy: _cb, createdAt: _ca, updatedBy: _ub, updatedAt: _ua, legacyConditions: _lc, ...columns } = SAVED;
+    expect(r).toEqual({ offerId: 3, before: { ...columns, claudeEditedAt: null }, changed: ["spread"], source: "claude", createdAt: store.writes[0].updatedAt });
+  });
+
   it("empties a field sent as null, and the app works it out again", async () => {
     const { body } = await update({ id: 3, mtic: null });
     expect(body).toMatchObject({ saved: true, changed: ["mtic"] });
@@ -191,6 +208,7 @@ describe("connector: update_mortgage_simulation", () => {
     const { body } = await update({ id: 3, spread: 0.65 });
     expect(body).toMatchObject({ saved: false, changed: [] });
     expect(store.writes).toHaveLength(0);
+    expect(store.revisions).toHaveLength(0);
   });
 
   it("refuses what the form would refuse", async () => {
@@ -199,6 +217,7 @@ describe("connector: update_mortgage_simulation", () => {
     expect(isError).toBe(true);
     expect(body).toMatchObject({ saved: false, errors: { "condition.0": "Falta dizer qual é a condição." } });
     expect(store.writes).toHaveLength(0);
+    expect(store.revisions).toHaveLength(0);
   });
 
   it("doesn't undo a change saved since it was read", async () => {
@@ -207,6 +226,7 @@ describe("connector: update_mortgage_simulation", () => {
     expect(isError).toBe(true);
     expect(body.saved).toBe(false);
     expect(store.writes).toHaveLength(0);
+    expect(store.revisions).toHaveLength(0);
   });
 
   it("says so when the simulation isn't there", async () => {
@@ -214,6 +234,7 @@ describe("connector: update_mortgage_simulation", () => {
     expect(isError).toBe(true);
     expect(body).toMatchObject({ saved: false });
     expect(store.writes).toHaveLength(0);
+    expect(store.revisions).toHaveLength(0);
   });
 });
 
