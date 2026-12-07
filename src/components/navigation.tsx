@@ -31,7 +31,7 @@ export function Header() {
   const path = usePathname();
   const route = routeOf(path);
   return (
-    <header className="bg-canvas/90 supports-backdrop-filter:bg-canvas/75 sticky top-0 z-20 border-b pt-[env(safe-area-inset-top)] backdrop-blur">
+    <header className="[view-transition-name:app-header] bg-canvas/90 supports-backdrop-filter:bg-canvas/75 sticky top-0 z-20 border-b pt-[env(safe-area-inset-top)] backdrop-blur">
       <div className={cn("mx-auto flex h-14 w-full max-w-5xl items-center gap-1", SIDES)}>
         <div className="flex min-w-0 flex-1 items-center md:hidden">
           <Title route={route} className="text-lg" />
@@ -129,14 +129,14 @@ export function BottomNav() {
   return (
     <nav
       aria-label={t.nav.main}
-      className="bg-surface/95 supports-backdrop-filter:bg-surface/85 fixed inset-x-0 bottom-0 z-20 border-t pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] backdrop-blur md:hidden"
+      className="[view-transition-name:app-nav] bg-surface/95 supports-backdrop-filter:bg-surface/85 fixed inset-x-0 bottom-0 z-20 border-t pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] backdrop-blur md:hidden"
     >
       <ul className="mx-auto grid h-16 max-w-md grid-cols-5 px-1">
         <TabItem tab={home} active={route.tab === home.href} />
         <TabItem tab={expenses} active={route.tab === expenses.href} />
         <li>
           <NewExpenseLink aria-label={t.common.addExpense} className="group flex h-16 items-center justify-center outline-none">
-            <span className="bg-brand text-on-brand group-focus-visible:ring-ring/50 flex size-12 items-center justify-center rounded-full group-focus-visible:ring-3">
+            <span className="bg-brand text-on-brand group-focus-visible:ring-ring/50 flex size-12 items-center justify-center rounded-full transition-transform group-focus-visible:ring-3 group-active:scale-90">
               <Plus className="size-6" aria-hidden />
             </span>
           </NewExpenseLink>
@@ -163,7 +163,7 @@ function TabItem({ tab, active }: { tab: (typeof TABS)[number]; active: boolean 
       >
         <span
           className={cn(
-            "group-focus-visible:ring-ring/50 flex h-7 w-12 items-center justify-center rounded-full transition-colors group-focus-visible:ring-3",
+            "group-focus-visible:ring-ring/50 flex h-7 w-12 items-center justify-center rounded-full transition-[color,background-color,scale] group-focus-visible:ring-3 group-active:scale-90",
             active && "bg-brand-muted text-brand",
           )}
         >

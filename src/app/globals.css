@@ -188,5 +188,47 @@
       animation-duration: 0.01ms !important;
       animation-iteration-count: 1 !important;
     }
+    ::view-transition-group(*),
+    ::view-transition-old(*),
+    ::view-transition-new(*) {
+      animation: none !important;
+    }
+  }
+}
+
+/* Screen transitions (PageTransition): the old screen leaves fast, the new one rises in. Kept short:
+   while they run, taps on the header, the bottom bar and the content are lost. */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-old(.page-exit) {
+  animation: 100ms ease-in both page-fade-out;
+}
+::view-transition-new(.page-enter) {
+  animation: 200ms cubic-bezier(0.2, 0, 0, 1) 40ms both page-rise-in;
+}
+/* The header and the bottom bar stay still, above the content that moves. */
+::view-transition-group(app-header),
+::view-transition-group(app-nav) {
+  animation: none;
+  z-index: 1;
+}
+::view-transition-old(app-header),
+::view-transition-old(app-nav) {
+  display: none;
+}
+::view-transition-new(app-header),
+::view-transition-new(app-nav) {
+  animation: none;
+}
+@keyframes page-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes page-rise-in {
+  from {
+    opacity: 0;
+    translate: 0 8px;
   }
 }
