@@ -401,9 +401,9 @@ export function prepaymentExamples(o: OfferFigures, r: ResolvedOffer, amount = P
   return moments.flatMap(({ after, kind }): PrepaymentExample[] => {
     if (after < 1) return [];
     // What is still owed then: the example can't pay more than that.
-    const now = amortize(o.amount, rates, { after, amount: 0, keep: "installment" });
-    const lower = amortize(o.amount, rates, { after, amount, keep: "installment" });
-    const shorter = amortize(o.amount, rates, { after, amount, keep: "term" });
+    const now = amortize(o.amount, rates, { after, amount: 0, change: "installment" });
+    const lower = amortize(o.amount, rates, { after, amount, change: "installment" });
+    const shorter = amortize(o.amount, rates, { after, amount, change: "term" });
     if (!now?.installmentAfter || !lower || lower.installmentAfter == null || !shorter) return [];
     const rate = kind === "fixed" ? r.earlyRepaymentFixed : r.earlyRepaymentVariable;
     const fee = round2(((amount * (rate.value ?? 0)) / 100) * (1 + COMMISSION_STAMP_DUTY));
